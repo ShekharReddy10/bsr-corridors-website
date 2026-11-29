@@ -196,17 +196,4 @@
   {% endif %}
 </section>
 
-<details class="card danger-zone">
-  <summary>Change revenue password</summary>
-  {% if env_password %}
-    <p class="muted small">The password is set by <code>REVENUE_PASSWORD</code> in Render’s environment settings — change it there.</p>
-  {% else %}
-  <form method="post" action="{% url 'revenue_password' %}" class="form-grid">{% csrf_token %}
-    <div class="field span-2"><label for="rp-cur">Current password</label><input id="rp-cur" type="password" name="current_password" required autocomplete="current-password"></div>
-    <div class="field"><label for="rp-new">New password</label><input id="rp-new" type="password" name="new_password" required minlength="6" autocomplete="new-password"></div>
-    <div class="field"><label for="rp-confirm">Repeat new password</label><input id="rp-confirm" type="password" name="confirm" required minlength="6" autocomplete="new-password"></div>
-    <div class="span-2"><button class="btn btn-outline btn-sm">Change password</button></div>
-  </form>
-  {% endif %}
-</details>
 {% endblock %}

@@ -17,7 +17,7 @@ DRIVE = ["drive_folder"]
 
 
 class ItemForm(forms.ModelForm):
-    # No money password here: the property's owner sets it (and their authenticator) at their first unlock.
+    # Money: the property's owner sets up their authenticator at their first unlock.
 
     class Meta:
         model = Item

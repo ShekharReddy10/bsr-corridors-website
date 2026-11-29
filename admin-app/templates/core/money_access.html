@@ -2,7 +2,7 @@
 {% block title %}Money access{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>Money access — {{ HOTEL_NAME }}</h1>
-  <p class="muted">Who can see {{ HOTEL_NAME }}’s amounts (revenue, bills, payments, rent, expenses). Each of them opens them with the money password and their own authenticator code.</p></div></div>
+  <p class="muted">Who can see {{ HOTEL_NAME }}’s amounts (revenue, bills, payments, rent, expenses). Each of them opens them with the code from their own authenticator app.</p></div></div>
 {% if not controlled %}
 <div class="msg msg-warning">{{ HOTEL_NAME }} has no owner with an authenticator yet, so the main admin sets this up the first time. Tick the owner(s) below{% if is_admin and not admin_member %}, or make yourself the owner{% endif %}. Once an owner has set up their authenticator, only owners can change this page — the main admin can’t.</div>
 {% endif %}

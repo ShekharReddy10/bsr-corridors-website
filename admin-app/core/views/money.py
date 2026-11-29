@@ -1,9 +1,8 @@
-"""Seeing a property's money: unlock (money password + the person's own authenticator code), lock, and the Money access
+"""Seeing a property's money: unlock (the person's own authenticator code), lock, and the Money access
 page where the property's owner decides who may see it. The rules are in cluster/money.py."""
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth.hashers import make_password
 from django.core.cache import cache
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -14,9 +13,8 @@ from cluster import money
 from cluster.current import local
 from cluster.models import Activity, Membership, MoneyAuth
 
-from ..models import AppSetting, AuditLog
+from ..models import AuditLog
 from .auth import _client_ip
-from .revenue import HASH_KEY, MIN_LENGTH, _has_password, _password_ok
 
 R = Membership.Role
 
@@ -33,8 +31,8 @@ def _next(request) -> str:
 
 
 def unlock(request):
-    """Ask for the property's money password and the person's authenticator code (setting the authenticator up the
-    first time — and the money password, if the property has none yet and they are its owner)."""
+    """Ask for the person's 6-digit authenticator code (setting the authenticator up the first time). No separate
+    money password: the login plus their own phone's code is enough (decided with the user, 2026-11-29)."""
     item, user = request.item, request.user
     if not money.has_access(user, item):
         return render(request, "core/money_unlock.html", {"no_access": True, "may_manage": money.may_manage(user, item)})
@@ -45,31 +43,18 @@ def unlock(request):
     if setting_up and not auth.secret:
         auth.secret = money.new_secret()
         auth.save(update_fields=["secret"])
-    has_password = _has_password()
-    m = money.membership(user, item)
-    may_set_password = not has_password and (m.role == R.OWNER or money.may_manage(user, item))
     if request.method == "POST":
         fail_key = f"money-fail:{_client_ip(request)}:{item.code}:{user.pk}"
-        password, code = request.POST.get("password", ""), request.POST.get("code", "")
         problem = ""
         if cache.get(fail_key, 0) >= settings.LOGIN_MAX_ATTEMPTS:
             problem = f"Too many wrong tries. Try again in {settings.LOGIN_LOCKOUT_SECONDS // 60} minutes."
-        elif not has_password and not may_set_password:
-            problem = "This property has no money password yet — its owner sets it first."
-        elif not has_password and (len(password) < MIN_LENGTH or password != request.POST.get("confirm", "")):
-            problem = f"Choose a money password of at least {MIN_LENGTH} characters, typed the same twice."
-        elif has_password and not _password_ok(password):
-            problem = "Wrong money password or code."
-        elif not money.check_code(auth, code):
-            problem = "Wrong money password or code." if has_password else "That code isn’t right — try the current one."
+        elif not money.check_code(auth, request.POST.get("code", "")):
+            problem = "That code isn’t right — type the current one from your authenticator app."
         if problem:
             cache.set(fail_key, cache.get(fail_key, 0) + 1, settings.LOGIN_LOCKOUT_SECONDS)
             messages.error(request, problem)
             return redirect(request.get_full_path())
         cache.delete(fail_key)
-        if not has_password:
-            AppSetting.put(HASH_KEY, make_password(password))
-            AuditLog.record("revenue_password", f"Money password set by {_name(user)} (owner)")
         if setting_up:
             auth.confirmed_at, auth.reset_by, auth.reset_at = timezone.now(), "", None
             auth.save(update_fields=["confirmed_at", "reset_by", "reset_at"])
@@ -79,9 +64,9 @@ def unlock(request):
         return redirect(_next(request))
     uri = money.setup_uri(auth) if setting_up else ""
     return render(request, "core/money_unlock.html", {
-        "setting_up": setting_up, "has_password": has_password, "may_set_password": may_set_password,
+        "setting_up": setting_up,
         "qr": money.qr_svg(uri) if uri else "", "secret": " ".join(auth.secret[i:i + 4] for i in range(0, len(auth.secret), 4)),
-        "reset": auth if auth.reset_at else None, "min_length": MIN_LENGTH, "next": _next(request),
+        "reset": auth if auth.reset_at else None, "next": _next(request),
         "hours": money.UNLOCK_SECONDS // 3600,
     })
 

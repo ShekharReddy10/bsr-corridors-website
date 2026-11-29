@@ -1,18 +1,11 @@
-"""Revenue page, behind a second password (separate from the login).
+"""Revenue pages: only for people with money access at the property, once they have opened the amounts with their
+own authenticator code (cluster/money.py). There is no separate money password any more (2026-11-29)."""
 
-The password is stored only as a hash in AppSetting — never in the code (the repo is public).
-The first visit asks to set it. If REVENUE_PASSWORD is set in the environment it wins, so a
-forgotten password can be reset from Render's settings (the free plan has no shell).
-"""
-
-import hmac
-import os
 from datetime import date
 from functools import wraps
 from urllib.parse import quote
 
 from django.contrib import messages
-from django.contrib.auth.hashers import check_password, make_password
 from django.db.models import Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -24,48 +17,18 @@ from cluster.current import local, name as hotel_name
 
 from .. import gdrive, revenue
 from ..forms import SettlementForm
-from ..models import AppSetting, AuditLog, Expense, Settlement
+from ..models import AuditLog, Expense, Settlement
 from ..services import partner_shares, share_text, today
-from .auth import _client_ip
-
-HASH_KEY = "revenue_password_hash"
-SESSION_KEY = "revenue_unlocked_until"
-UNLOCK_SECONDS = 30 * 60
-MIN_LENGTH = 6
-
-
-def _env_password() -> str:
-    """REVENUE_PASSWORD in Render resets BSR Corridors' money password only; other cluster items: the admin resets it."""
-    item = cluster_current.get()
-    return os.environ.get("REVENUE_PASSWORD", "") if item is None or item.is_default else ""
-
-
-def _has_password() -> bool:
-    return bool(AppSetting.get(HASH_KEY) or _env_password())
-
-
-def _password_ok(password: str) -> bool:
-    """The owner's own money password wins; REVENUE_PASSWORD in Render only counts until the owner has set one."""
-    stored = AppSetting.get(HASH_KEY)
-    if stored:
-        return check_password(password, stored)
-    env = _env_password()
-    return bool(env) and hmac.compare_digest(password.encode(), env.encode())
 
 
 def _unlocked(request) -> bool:
-    """Money access for this property, opened with the money password and the person's authenticator code."""
+    """Money access for this property, opened with the person's authenticator code."""
     from cluster import money
     return money.unlocked(request)
 
 
 def _unlock_url(request) -> str:
     return local("/money/unlock/") + f"?next={quote(request.get_full_path())}"
-
-
-def _fail_key(request) -> str:
-    item = cluster_current.get()
-    return f"revenue-fail:{_client_ip(request)}" + ("" if item is None or item.is_default else f":{item.code}")
 
 
 def revenue_unlocked(view):
@@ -120,7 +83,6 @@ def revenue_page(request, year=None, month_no=None):
         "weekly": revenue.weekly_chart(r),
         "types": revenue.bar_rows(r.by_type),
         "sources": revenue.bar_rows(r.by_source),
-        "env_password": bool(os.environ.get("REVENUE_PASSWORD")),
     })
 
 
@@ -154,31 +116,6 @@ def revenue_lock(request):
     from cluster import money
     money.lock(request, request.item)
     return redirect("dashboard")
-
-
-@require_POST
-def revenue_change_password(request):
-    """Only the property's owners change its money password (the main admin can't)."""
-    from cluster import money
-    from cluster.models import Membership
-    if not _unlocked(request):
-        return redirect("revenue")
-    m = money.membership(request.user, request.item)
-    if m is None or m.role != Membership.Role.OWNER:
-        messages.error(request, "Only an owner of this property can change its money password.")
-        return redirect("revenue")
-    new = request.POST.get("new_password", "")
-    if not _password_ok(request.POST.get("current_password", "")):
-        messages.error(request, "Current password is wrong.")
-    elif len(new) < MIN_LENGTH:
-        messages.error(request, f"Use at least {MIN_LENGTH} characters.")
-    elif new != request.POST.get("confirm", ""):
-        messages.error(request, "The two new passwords don’t match.")
-    else:
-        AppSetting.put(HASH_KEY, make_password(new))
-        AuditLog.record("revenue_password", "Revenue password changed")
-        messages.success(request, "Revenue password changed.")
-    return redirect("revenue")
 
 
 @require_POST

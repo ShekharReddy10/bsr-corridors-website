@@ -1,5 +1,5 @@
 """Logins: one per person for the whole cluster (Cluster → Users, admin only), with a role at each cluster item, and
-"Change my password" for everyone. Money pages still need the item's money password on top of the login."""
+"Change my password" for everyone. Money pages also need the person's own authenticator code."""
 
 from functools import wraps
 

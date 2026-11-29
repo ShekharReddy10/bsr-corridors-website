@@ -715,31 +715,29 @@ class RevenueTests(TestCase):
         bsr = Item.objects.get(is_default=True)
         user = Membership.objects.get(item=bsr).user
         self.assertRedirects(self.client.get("/revenue/"), "/money/unlock/?next=/revenue/", fetch_redirect_response=False)
-        # First time: set up the authenticator (QR / key), choose the money password (an owner), confirm with a code.
+        # First time: set up the authenticator (QR / key) and confirm with a code — no money password any more.
         page = self.client.get("/money/unlock/?next=/revenue/")
         self.assertContains(page, "Set up your authenticator")
-        self.assertContains(page, "Choose the money password")
+        self.assertNotContains(page, "password")
         auth = MoneyAuth.objects.get(user=user, item=bsr)
         self.assertFalse(auth.ready)
-        self.client.post("/money/unlock/", {"password": "secret1", "confirm": "secret1", "code": "000000"})
+        self.client.post("/money/unlock/", {"code": "000000"})
         self.assertFalse(money.controlled(bsr))  # wrong code: nothing set up
-        r = self.client.post("/money/unlock/?next=/revenue/", {"password": "secret1", "confirm": "secret1",
-                                                               "code": code_now(user, bsr)})
+        r = self.client.post("/money/unlock/?next=/revenue/", {"code": code_now(user, bsr)})
         self.assertRedirects(r, "/revenue/", fetch_redirect_response=False)
         self.assertContains(self.client.get("/revenue/"), "Previous months")
-        self.assertNotIn("secret1", AppSetting.get("revenue_password_hash"))
         self.assertTrue(money.controlled(bsr))  # this owner now decides who sees the money
-        # Hidden again: password + a fresh code (the same code can't be used twice).
+        # Hidden again: a fresh code (the same code can't be used twice).
         self.client.post("/money/lock/")
         self.assertContains(self.client.get("/money/unlock/"), "Open the amounts")
-        self.client.post("/money/unlock/", {"password": "secret1", "code": code_now(user, bsr)})
+        self.client.post("/money/unlock/", {"code": code_now(user, bsr)})
         self.assertRedirects(self.client.get("/revenue/"), "/money/unlock/?next=/revenue/", fetch_redirect_response=False)
         auth.refresh_from_db()
         auth.last_step -= 1  # (as if the next 30 seconds had passed)
         auth.save()
         for _ in range(5):
-            self.client.post("/money/unlock/", {"password": "wrong", "code": "123456"})
-        self.client.post("/money/unlock/", {"password": "secret1", "code": code_now(user, bsr)})
+            self.client.post("/money/unlock/", {"code": "123456"})
+        self.client.post("/money/unlock/", {"code": code_now(user, bsr)})
         self.assertRedirects(self.client.get("/revenue/"), "/money/unlock/?next=/revenue/",
                              fetch_redirect_response=False)  # locked out after 5 wrong tries
 
@@ -898,7 +896,7 @@ class ExpenseTests(TestCase):
         user = Membership.objects.get(item=bsr).user
         self.client.get("/money/unlock/")  # makes the authenticator key
         r = self.client.post("/money/unlock/?next=/expenses/new/",
-                             {"password": "secret1", "confirm": "secret1", "code": code_now(user, bsr)})
+                             {"code": code_now(user, bsr)})
         self.assertRedirects(r, "/expenses/new/", fetch_redirect_response=False)
         r = self.client.get("/money/unlock/?next=https://evil.example/")  # already open: never sent elsewhere
         self.assertRedirects(r, "/revenue/", fetch_redirect_response=False)
@@ -2238,8 +2236,7 @@ class MoneyPrivacyTests(TestCase):
         self.assertContains(page, "the main admin sets this up the first time")
         self.client.post("/money/access/", {"action": "add-me"})
         self.client.get("/money/unlock/")
-        self.client.post("/money/unlock/", {"password": "owner-pass-1", "confirm": "owner-pass-1",
-                                            "code": code_now(self.admin, self.bsr)})
+        self.client.post("/money/unlock/", {"code": code_now(self.admin, self.bsr)})
         self.assertIn("5,678", self.client.get(f"/stays/{self.s.pk}/").content.decode())
         self.assertTrue(money.controlled(self.bsr))
         # The owner gives the front desk money access, confirming with a fresh code.
@@ -2257,14 +2254,14 @@ class MoneyPrivacyTests(TestCase):
         desk_m.refresh_from_db()
         self.assertTrue(desk_m.money_access)
         self.assertTrue(Activity.objects.filter(summary__contains="money access").exists())
-        # The front desk still needs the money password and their own authenticator.
+        # The front desk still needs their own authenticator.
         self.client.force_login(self.desk)
         self.assertNotIn("5,678", self.client.get(f"/stays/{self.s.pk}/").content.decode())
         self.assertContains(self.client.get(f"/stays/{self.s.pk}/"), "Check money")
         self.client.get("/money/unlock/")
-        self.client.post("/money/unlock/", {"password": "owner-pass-1", "code": code_now(self.desk, self.bsr)})
+        self.client.post("/money/unlock/", {"code": code_now(self.desk, self.bsr)})
         self.assertIn("5,678", self.client.get(f"/stays/{self.s.pk}/").content.decode())
-        # Not an owner: can't change money access, nor the money password.
+        # Not an owner: can't change money access.
         self.client.post("/money/access/", {f"money-{desk_m.pk}": "1", "code": code_now(self.desk, self.bsr)})
         self.assertContains(self.client.get("/money/access/"), "Only")
 

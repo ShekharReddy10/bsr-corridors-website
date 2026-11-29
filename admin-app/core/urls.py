@@ -66,7 +66,6 @@ urlpatterns = [
     path("revenue/lock/", revenue.revenue_lock, name="revenue_lock"),
     path("revenue/settle/", revenue.settle, name="settle"),
     path("revenue/settle/<int:pk>/delete/", revenue.settlement_delete, name="settlement_delete"),
-    path("revenue/password/", revenue.revenue_change_password, name="revenue_password"),
     path("expenses/", expenses.expense_list, name="expense_list"),
     path("expenses/new/", expenses.expense_form, name="expense_new"),
     path("expenses/<int:pk>/", expenses.expense_form, name="expense_edit"),

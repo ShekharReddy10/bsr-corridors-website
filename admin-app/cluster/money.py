@@ -1,8 +1,8 @@
 """Who may see a property's money, and when (decided with the user, 2026-11-28).
 
 - A person sees amounts only for a property where they have **money access**. The main admin is no exception.
-- Seeing them needs that property's **money password** (set by its owner) and a 6-digit code from the person's own
-  **authenticator app** for that property — owners too. It then stays open for 6 hours, for that property only.
+- Seeing them needs a 6-digit code from the person's own **authenticator app** for that property — owners too (no
+  separate money password since 2026-11-29: the login plus their own phone is enough). It then stays open for 6 hours, for that property only.
 - Money access (and who is an owner) is given on the property's Money access page: by an **owner** of the property who
   has set up their authenticator, confirming with a code. Until the property has such an owner, the main admin sets
   it up (that's how the first owner is named). The main admin can reset someone's authenticator; it is logged.

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Money{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Money — {{ HOTEL_NAME }}</h1><p class="muted">Amounts are hidden until you open them with this property’s money password and your own authenticator code.</p></div></div>
+<div class="page-head"><div><h1>Money — {{ HOTEL_NAME }}</h1><p class="muted">Amounts are hidden until you open them with the 6-digit code from your own authenticator app.</p></div></div>
 <section class="card lock-card">
 {% if no_access %}
   <h2>You don’t have money access here</h2>
@@ -18,14 +18,6 @@
     <li>It shows <b>{{ HOTEL_NAME }}</b> with a 6-digit code that changes every 30 seconds. Type the current code below.</li>
   </ol>
   <form method="post" class="form-grid lock-form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-    {% if has_password %}
-      <div class="field"><label for="m-pw">Money password of {{ HOTEL_NAME }}</label><input id="m-pw" type="password" name="password" required autocomplete="current-password"></div>
-    {% elif may_set_password %}
-      <div class="field"><label for="m-pw">Choose the money password <small class="muted">(at least {{ min_length }} characters)</small></label><input id="m-pw" type="password" name="password" required minlength="{{ min_length }}" autocomplete="new-password"></div>
-      <div class="field"><label for="m-pw2">Repeat it</label><input id="m-pw2" type="password" name="confirm" required minlength="{{ min_length }}" autocomplete="new-password"></div>
-    {% else %}
-      <p class="muted span-2">{{ HOTEL_NAME }} has no money password yet — its owner sets it first.</p>
-    {% endif %}
     <div class="field"><label for="m-code">6-digit code from the app</label><input id="m-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></div>
     <div class="span-2"><button class="btn btn-primary">Set up and open</button></div>
   </form>
@@ -33,8 +25,7 @@
 {% else %}
   <h2>Open the amounts</h2>
   <form method="post" class="form-grid lock-form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-    <div class="field"><label for="m-pw">Money password</label><input id="m-pw" type="password" name="password" required autofocus autocomplete="current-password"></div>
-    <div class="field"><label for="m-code">Code from your authenticator app <small class="muted">({{ HOTEL_NAME }})</small></label><input id="m-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></div>
+    <div class="field"><label for="m-code">Code from your authenticator app <small class="muted">({{ HOTEL_NAME }})</small></label><input id="m-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus></div>
     <div class="span-2"><button class="btn btn-primary">Open</button></div>
   </form>
   <p class="muted small">Stays open for {{ hours }} hours, for {{ HOTEL_NAME }} only (then the code is asked again — for owners too). Lost your phone? Ask the main admin to reset your authenticator, then set it up again.</p>

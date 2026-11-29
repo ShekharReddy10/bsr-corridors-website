@@ -85,7 +85,7 @@ Roles are given **per property**: a user can be Manager at one and Front desk at
 
 Extra switches per user per property [Suggested]: **Money access**, **Can see full ID numbers**, **Can delete**.
 
-### 3.3 Money password per property [Asked]
+### 3.3 Money password per property [Asked] — replaced by the authenticator code (§11a, 2026-11-29)
 
 - Each property has **its own money password** (today's revenue password), set while configuring the
   item.
@@ -504,6 +504,10 @@ Each property is a client: its amounts belong to its owner.
 - **Limits, said plainly:** whoever controls the hosting (Render), the database (Supabase) or a Drive backup can still
   read the data directly; WhatsApp messages carry the amounts the guest must see. The app makes every money view
   personal and logged; for stronger protection the owner should hold the Drive account of their property.
+
+**Update 2026-11-29 [Asked]:** no separate money password any more. Amounts open with the login plus the 6-digit
+code from the person's own authenticator app for that property (open for 6 hours). The "Change revenue password"
+form and `REVENUE_PASSWORD` are no longer used.
 
 ## 11b. Same-day re-booking, and files [Asked, 2026-11-28]
 
