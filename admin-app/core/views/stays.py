@@ -427,33 +427,47 @@ def shift_room(request, pk):
     t = services.today()
     earliest = max(stay.check_in, t) if stay.status == Stay.Status.CHECKED_IN else stay.check_in
     data = request.POST if request.method == "POST" else request.GET
+    co = stay.check_out
+    # "Stays until": a later date also extends the stay in the new room (e.g. leaving today but staying on elsewhere)
+    until = parse_date(data.get("until") or "") or (co + timedelta(days=1) if co and earliest >= co else co)
+    if co and (until is None or until < co):
+        until = co
     at = parse_date(data.get("at") or "") or earliest
-    if at < earliest or (stay.check_out and at >= stay.check_out):
-        at = earliest
-    rooms = list(services.free_rooms(at, stay.check_out, exclude_room=stay.room, exclude_ids=[stay.pk]))
+    last_at = co if co and until > co else (co - timedelta(days=1) if co else None)
+    if at < earliest or (last_at and at > last_at):
+        at = min(earliest, last_at) if last_at else earliest
+    extra_nights = (until - co).days if co else 0
+    rate = (stay.total / stay.nights).quantize(Decimal("1")) if co and stay.nights else Decimal(0)
+    rooms = list(services.free_rooms(at, until, exclude_room=stay.room, exclude_ids=[stay.pk]))
     before, after = services.split_amount(stay, at)
+    extra = rate * extra_nights
     if request.method == "POST":
         room = next((r for r in rooms if str(r.pk) == request.POST.get("room")), None)
         if room is None:
-            messages.error(request, "Choose a room that is free from that date.")
+            messages.error(request, "Choose a room that is free for those dates.")
         else:
             if money.visible():
                 before = _money_in(request.POST.get("amount_before"), before)
                 after = _money_in(request.POST.get("amount_after"), after)
+                extra = _money_in(request.POST.get("extra"), extra)
             try:
-                old_room = stay.room.number
-                now = services.shift_room(stay, room, at, before, after)
+                old_room, due_before = stay.room.number, whatsapp.due(stay)
+                now = services.shift_room(stay, room, at, before, after, until, extra)
                 whatsapp.record_shift(now, old_room, at)
-                messages.success(request, f"{stay.guest.name} shifts to {room} from {at:%d-%m-%Y}. "
-                                          "The invoice shows both rooms.")
+                if extra_nights:
+                    whatsapp.record_extension(now, co, until, extra, due_before)
+                messages.success(request, f"{stay.guest.name} shifts to {room} from {at:%d-%m-%Y}"
+                                          + (f" and stays until {until:%d-%m-%Y} (+{extra_nights} night"
+                                             f"{'s' if extra_nights != 1 else ''})" if extra_nights else "")
+                                          + ". The invoice shows both rooms.")
                 return redirect(local(f"/stays/{now.pk}/?shifted=1"))
             except (services.StayConflict, ValueError) as exc:
                 messages.error(request, str(exc))
     return render(request, "core/stay_rooms.html", {
-        "stay": stay, "mode": "shift", "rooms": rooms, "at": at, "earliest": earliest,
-        "before": before, "after": after,
+        "stay": stay, "mode": "shift", "rooms": rooms, "at": at, "earliest": earliest, "until": until,
+        "last_at": last_at, "before": before, "after": after, "extra": extra, "extra_nights": extra_nights,
         "nights_before": max(0, (at - stay.check_in).days),
-        "nights_after": (stay.check_out - at).days if stay.check_out else None,
+        "nights_after": (until - at).days if until else None,
     })
 
 

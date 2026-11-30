@@ -2297,6 +2297,27 @@ class RoomShiftTests(TestCase):
                          [("102", s.check_in, T, 3000), ("201", T, T + timedelta(days=2), 3600)])
         self.assertContains(self.client.get(f"/stays/{new.pk}/"), "All rooms of this stay")
 
+    def test_shift_and_extend_on_the_last_day(self):
+        """Booked 29 → 30 in 304; on the 30th the guest stays 2 more nights, but in another room."""
+        from core import whatsapp
+        s = stay(make_guest(name="Rohit"), self.rooms["101"], -1, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        services.add_payment(s, Decimal(1500), "upi")
+        r = self.client.get(f"/stays/{s.pk}/shift/")
+        self.assertEqual((r.context["at"], r.context["until"], r.context["extra_nights"]), (T, T + timedelta(days=1), 1))
+        r = self.client.get(f"/stays/{s.pk}/shift/?at={T:%Y-%m-%d}&until={T + timedelta(days=2):%Y-%m-%d}")
+        self.assertContains(r, 'name="extra" value="3000"')  # 2 nights at the stay's rate
+        self.client.post(f"/stays/{s.pk}/shift/", {"at": f"{T:%Y-%m-%d}", "until": f"{T + timedelta(days=2):%Y-%m-%d}",
+                                                   "room": self.rooms["201"].pk, "amount_before": "1500",
+                                                   "amount_after": "0", "extra": "2800"})
+        s.refresh_from_db()
+        new = Stay.objects.get(linked_to=s)
+        self.assertEqual((s.status, s.check_out, s.total, s.amount_paid), (Stay.Status.CHECKED_OUT, T, 1500, 1500))
+        self.assertEqual((new.room.number, new.status, new.check_in, new.check_out, new.total),
+                         ("201", Stay.Status.CHECKED_IN, T, T + timedelta(days=2), 2800))
+        self.assertIn(self.rooms["101"], services.free_rooms(T, T + timedelta(days=1)))
+        self.assertEqual(whatsapp.extension(new)["nights"], 2)
+        self.assertEqual(whatsapp.shift(new)["from"], "101")
+
     def test_room_shifted_whatsapp_message(self):
         from urllib.parse import parse_qs, urlparse
         g = make_guest(name="Guest B")

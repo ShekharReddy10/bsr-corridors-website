@@ -498,29 +498,37 @@ def _move_paid(src: Stay, dst: Stay, amount: Decimal) -> None:
 
 
 def shift_room(stay: Stay, room: Room, at: date, amount_before: Decimal | None = None,
-               amount_after: Decimal | None = None) -> Stay:
+               amount_after: Decimal | None = None, until: date | None = None, extra: Decimal = Decimal(0)) -> Stay:
     """The guest moves to `room` from `at` (the night of `at` is in the new room) until their check-out.
     The nights before stay in the old room: the stay is split in two linked stays, each with its own price, so the
     invoice shows both rooms with their dates and amounts. Paid money beyond the old room's part goes with the guest.
-    Shifting on (or before) the arrival day just changes the room. Returns the stay now holding the guest."""
+    Shifting on (or before) the arrival day just changes the room. `until` later than the check-out also extends the
+    stay in the new room (`extra` = the amount for those extra nights) — e.g. leaving today, staying 2 more nights
+    elsewhere because the room is booked. Returns the stay now holding the guest."""
+    end = until if until and stay.check_out and until > stay.check_out else stay.check_out
+    extra = extra if end != stay.check_out else Decimal(0)
     if not stay.is_active:
         raise ValueError("Only an upcoming or checked-in stay can shift room.")
     if room.pk == stay.room_id:
         raise ValueError("Choose a different room.")
-    if stay.check_out and at >= stay.check_out:
-        raise ValueError("The shift date must be before the check-out date.")
+    if stay.check_out and (at > stay.check_out or (at == stay.check_out and end == stay.check_out)):
+        raise ValueError("The shift date must be before the check-out date (or set a later “Stays until”).")
     if stay.status == Stay.Status.CHECKED_IN and at < today():
         raise ValueError("A guest in the room shifts today or later.")
     if amount_before is None or amount_after is None:
         amount_before, amount_after = split_amount(stay, at)
     with atomic():
         if at <= stay.check_in:  # before any night was spent: the same stay, another room
-            old = stay.room
+            old, old_co = stay.room, stay.check_out
             stay.room = room
-            stay.total_amount = amount_before + amount_after
-            return save_stay(stay, action="move", summary=f"Room changed {old} → {room}")
+            stay.total_amount = amount_before + amount_after + extra
+            if end != old_co:
+                _mark_direct(stay, old_co, extra, True)
+                stay.check_out = end
+            return save_stay(stay, action="move", summary=f"Room changed {old} → {room}"
+                             + (f", extended to {end:%d-%m-%Y} · +₹{extra:,.0f}" if end != old_co else ""))
         _lock_room(room)
-        clash = conflicts(room, at, stay.check_out, exclude_ids=[stay.pk])
+        clash = conflicts(room, at, end, exclude_ids=[stay.pk])
         if clash.exists():
             raise StayConflict(clash)
         now_moving = stay.status == Stay.Status.CHECKED_IN and at <= today()
@@ -532,14 +540,18 @@ def shift_room(stay: Stay, room: Room, at: date, amount_before: Decimal | None =
             stay.checked_out_at = timezone.now()
         save_stay(stay, action="move", summary=f"Shifted to {room} from {at:%d-%m-%Y}: {stay.room} until then"
                                                f" · ₹{amount_before:,.0f}")
-        new = Stay(guest=stay.guest, room=room, check_in=at, check_out=old_check_out, num_guests=stay.num_guests,
-                   kind=stay.kind, monthly_rent=stay.monthly_rent, total_amount=amount_after, amount_paid=Decimal(0),
+        new = Stay(guest=stay.guest, room=room, check_in=at, check_out=end, num_guests=stay.num_guests,
+                   kind=stay.kind, monthly_rent=stay.monthly_rent, total_amount=amount_after + extra, amount_paid=Decimal(0),
                    payment_mode=stay.payment_mode, source=stay.source, source_ref=stay.source_ref, host=stay.host,
                    status=Stay.Status.CHECKED_IN if now_moving else Stay.Status.UPCOMING,
                    checked_in_at=timezone.now() if now_moving else None, form_c_filed=stay.form_c_filed,
                    linked_to=stay.root, notes=f"Shifted from {stay.room}.")
+        if end != old_check_out:
+            _mark_direct(new, old_check_out, extra, True)
         save_stay(new, action="move", summary=f"Shifted in from {stay.room} on {at:%d-%m-%Y}"
-                                              f" · ₹{amount_after:,.0f}")
+                                              f" · ₹{amount_after + extra:,.0f}"
+                                              + (f" (extended {old_check_out:%d-%m} → {end:%d-%m-%Y}, +₹{extra:,.0f})"
+                                                 if end != old_check_out else ""))
         _copy_people(stay, new)
         surplus = (stay.amount_paid or Decimal(0)) - amount_before
         if surplus > 0:

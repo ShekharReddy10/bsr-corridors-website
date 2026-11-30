@@ -10,27 +10,31 @@
 {% if mode == 'shift' %}
 <form method="get" class="card form-grid">
   <div class="field"><label for="sh-at">Shift from (first night in the new room)</label>
-    <input id="sh-at" type="date" name="at" value="{{ at|date:'Y-m-d' }}" min="{{ earliest|date:'Y-m-d' }}"{% if stay.check_out %} max="{{ stay.check_out|date:'Y-m-d' }}"{% endif %} onchange="this.form.submit()"></div>
-  <p class="muted small span-2">{{ stay.room }}: {{ nights_before }} night{{ nights_before|pluralize }}{% if nights_before %} ({{ stay.check_in|date:"d-m" }} → {{ at|date:"d-m" }}){% endif %} · new room: {% if nights_after is not None %}{{ nights_after }} night{{ nights_after|pluralize }} ({{ at|date:"d-m" }} → {{ stay.check_out|date:"d-m" }}){% else %}from {{ at|date:"d-m" }}, open{% endif %}</p>
+    <input id="sh-at" type="date" name="at" value="{{ at|date:'Y-m-d' }}" min="{{ earliest|date:'Y-m-d' }}"{% if last_at %} max="{{ last_at|date:'Y-m-d' }}"{% endif %} onchange="this.form.submit()"></div>
+  {% if stay.check_out %}<div class="field"><label for="sh-until">Stays until (check-out)</label>
+    <input id="sh-until" type="date" name="until" value="{{ until|date:'Y-m-d' }}" min="{{ stay.check_out|date:'Y-m-d' }}" onchange="this.form.submit()">
+    <small class="muted">Later than {{ stay.check_out|date:"d-m" }} = extend the stay in the new room.</small></div>{% endif %}
+  <p class="muted small span-2">{{ stay.room }}: {{ nights_before }} night{{ nights_before|pluralize }}{% if nights_before %} ({{ stay.check_in|date:"d-m" }} → {{ at|date:"d-m" }}){% endif %} · new room: {% if nights_after is not None %}{{ nights_after }} night{{ nights_after|pluralize }} ({{ at|date:"d-m" }} → {{ until|date:"d-m" }}){% else %}from {{ at|date:"d-m" }}, open{% endif %}{% if extra_nights %} · <b>+{{ extra_nights }} extra night{{ extra_nights|pluralize }}</b>{% endif %}</p>
 </form>
 
-<form method="post" class="card">{% csrf_token %}<input type="hidden" name="at" value="{{ at|date:'Y-m-d' }}">
-  <h2>Free rooms from {{ at|date:"D d-m-Y" }}</h2>
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="at" value="{{ at|date:'Y-m-d' }}"><input type="hidden" name="until" value="{{ until|date:'Y-m-d' }}">
+  <h2>Free rooms {{ at|date:"D d-m" }} → {{ until|date:"D d-m-Y" }}</h2>
   {% if rooms %}
   <div class="field"><label for="sh-room">New room</label>
     <select id="sh-room" name="room" required>{% for r in rooms %}<option value="{{ r.pk }}">{{ r.number }} — {{ r.room_type.name }}</option>{% endfor %}</select></div>
   {% if money_open %}
   <div class="form-grid">
     <div class="field"><label for="sh-before">Amount for {{ stay.room }} ({{ nights_before }} night{{ nights_before|pluralize }}) ₹</label><input id="sh-before" name="amount_before" value="{{ before|floatformat:0 }}" inputmode="decimal"></div>
-    <div class="field"><label for="sh-after">Amount for the new room ₹</label><input id="sh-after" name="amount_after" value="{{ after|floatformat:0 }}" inputmode="decimal"></div>
+    <div class="field"><label for="sh-after">Amount for the new room ₹{% if extra_nights %} (booked nights){% endif %}</label><input id="sh-after" name="amount_after" value="{{ after|floatformat:0 }}" inputmode="decimal"></div>
+    {% if extra_nights %}<div class="field"><label for="sh-extra">Amount for the {{ extra_nights }} extra night{{ extra_nights|pluralize }} ₹</label><input id="sh-extra" name="extra" value="{{ extra|floatformat:0 }}" inputmode="decimal"></div>{% endif %}
   </div>
   <p class="muted small">Filled in by sharing today’s total by nights — change either if the new room costs more or less. What was already paid beyond the first room’s part moves with the guest.</p>
   {% else %}
-  <p class="muted small">The total is shared between the two rooms by nights. (Open the money to set different prices.)</p>
+  <p class="muted small">The total is shared between the two rooms by nights{% if extra_nights %}; the extra nights are charged at the same rate per night{% endif %}. (Open the money to set different prices.)</p>
   {% endif %}
   <div class="form-actions"><button class="btn btn-primary">Shift {{ stay.guest.name }}</button></div>
   {% else %}
-  <p class="muted">No room is free from {{ at|date:"d-m-Y" }}{% if stay.check_out %} to {{ stay.check_out|date:"d-m-Y" }}{% endif %}. Try another date.</p>
+  <p class="muted">No room is free from {{ at|date:"d-m-Y" }}{% if until %} to {{ until|date:"d-m-Y" }}{% endif %}. Try other dates.</p>
   {% endif %}
   <p class="muted small">{% if stay.status == 'checked_in' %}Shifting today: {{ stay.room }} is checked out now and the new room checked in, and {{ stay.room }} is free again. Shifting on a later day: the new room is booked from then; check the guest in to it that day.{% else %}The booking moves to the new room from that date.{% endif %} The invoice lists both rooms with their dates and amounts.</p>
 </form>
