@@ -166,7 +166,8 @@ def id_photos_upload(request, pk):
                 done.append(f"{saved} for {person}")
         if done:
             AuditLog.record("stay", f"ID files saved: {', '.join(done)}", stay=stay)
-            messages.success(request, f"ID files saved: {', '.join(done)}.")
+            messages.success(request, f"ID files saved: {', '.join(done)}. Tap each number to check the photo is clear "
+                                      f"and nothing is cut off — while the guest is still at the desk.")
         if already:
             AuditLog.record("stay", f"ID photo sent again, not stored twice — ticked for this stay: "
                                     f"{', '.join(already)}", stay=stay)

@@ -153,6 +153,17 @@
       <input name="date" type="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" aria-label="Payment date">
       <button class="btn btn-primary btn-sm">Record payment</button>
     </form>
+    {% if not stay.is_void %}
+    <details class="refund"><summary class="link-btn small">Add a charge or discount (late check-out, early check-in, extra bed…)</summary>
+      <form method="post" action="{% url 'stay_action' stay.pk 'charge' %}" class="pay-form">{% csrf_token %}
+        <select name="kind" aria-label="What for">{% for k, l in charges.items %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+        <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="₹" required aria-label="Amount">
+        <input name="note" placeholder="Note (optional)" aria-label="Note" maxlength="100">
+        <button class="btn btn-outline btn-sm">Add to bill</button>
+      </form>
+      {% if night_rate %}{% money_shown as mo2 %}{% if mo2 %}<p class="muted small">One night here is {{ night_rate|inr }}; half a night ₹{% widthratio night_rate 2 1 %} (usual for a late check-out).</p>{% endif %}{% endif %}
+    </details>
+    {% endif %}
     {% if stay.amount_paid > 0 %}
     <details class="refund"><summary class="link-btn small">Refund (money given back)</summary>
       <form method="post" action="{% url 'stay_action' stay.pk 'refund' %}" class="pay-form" data-confirm="Record this refund? It is taken off what was paid.">{% csrf_token %}

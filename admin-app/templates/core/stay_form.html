@@ -136,6 +136,7 @@
     </div>
     {% endif %}
 
+    {% if stay and stay.is_active %}<p class="muted small">Making the stay longer? <a href="{% url 'stay_extend' stay.pk %}">Use Extend</a> — it offers another room for the extra nights when this one is taken.</p>{% endif %}
     {% if not clash.moves and not clash.rooms and not clash.split_rooms %}
     <p class="alert">No other {{ clash.room.room_type.name }} room is free for these dates. Change the dates or pick a different room type.</p>
     {% endif %}

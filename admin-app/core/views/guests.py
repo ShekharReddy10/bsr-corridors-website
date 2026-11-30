@@ -30,4 +30,10 @@ def guest_detail(request, pk):
         "guest": guest, "stays": stays, "total": total, "paid": paid, "balance": total - paid,
         "nights": sum(s.nights for s in live),
         "id_photos": guest.id_photos.prefetch_related("stays"),
+        "wa_invoice": _invoice_template() if guest.phone else None,
     })
+
+
+def _invoice_template():
+    from .stays import _invoice_message
+    return _invoice_message()

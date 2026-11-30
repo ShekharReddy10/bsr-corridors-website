@@ -40,6 +40,21 @@
     btn.textContent = left ? `Remind next (${left} left)` : "All reminded ✓";
   });
 
+  // Dates: the weekday shows next to every date box ("Sat 05-12"), so a wrong month or day is seen at once
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const showDay = (input) => {
+    let tag = input.nextElementSibling;
+    if (!tag || !tag.classList.contains("weekday")) {
+      tag = document.createElement("small");
+      tag.className = "weekday muted";
+      input.after(tag);
+    }
+    const d = input.valueAsDate;
+    tag.textContent = d ? ` ${DAYS[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : "";
+  };
+  document.querySelectorAll('input[type="date"]').forEach((i) => { if (i.value) showDay(i); });
+  document.addEventListener("change", (e) => { if (e.target.matches && e.target.matches('input[type="date"]')) showDay(e.target); });
+
   // WhatsApp buttons tick themselves off when tapped (the Today page also remembers who was messaged today)
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest('a.btn[target="whatsapp"]');
@@ -439,7 +454,7 @@
           if (!win) toast(`<a class="btn btn-primary btn-sm" href="${d.url}" target="whatsapp">Open WhatsApp</a>`);
         };
         const copied = d.text && navigator.clipboard ? navigator.clipboard.writeText(d.text) : Promise.reject();
-        copied.then(() => { toast("Message copied — if WhatsApp doesn’t fill it in, press <b>Ctrl+V</b> in the chat."); go(); }, go)
+        copied.then(() => { toast("Message copied — if WhatsApp doesn’t fill it in, press <b>Ctrl+V</b> in the chat. WhatsApp Web shows a QR code? On the desk phone: WhatsApp → <b>Linked devices</b> → Link a device, and scan it once."); go(); }, go)
           .then(() => { if (after) setTimeout(after, 1500); });
       })
       .catch(fallback);

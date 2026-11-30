@@ -266,6 +266,8 @@ def stay_detail(request, pk):
         "just_checked_out": request.GET.get("departed") == "1" and stay.status == Stay.Status.CHECKED_OUT,
         "wa_shifted": whatsapp.shift_message() if request.GET.get("shifted") == "1" and whatsapp.shift(stay) else None,
         # "Room shifted" is sent from the stay in the room the guest moved to
+        "charges": services.CHARGES,
+        "night_rate": (stay.total / stay.nights).quantize(Decimal("1")) if stay.check_out and stay.nights else None,
         "next_room": services.next_part(stay) if stay.status == Stay.Status.CHECKED_IN else None,
         "now_part": next((p for p in reversed(stay.chain()) if not p.is_void
                           and p.room.number == (whatsapp.shift(stay) or {}).get("to")), stay),
@@ -424,6 +426,11 @@ def stay_action(request, pk, action):
             keep = _money_in(request.POST.get("keep"), stay.amount_paid or Decimal(0))
             services.mark_no_show(stay, keep, by=request.user.get_full_name() or request.user.get_username())
             messages.success(request, f"Marked as no-show. {stay.room} is free again.")
+        elif action == "charge":
+            amount = _money_in(request.POST.get("amount"), Decimal(0))
+            services.add_charge(stay, request.POST.get("kind", ""), amount, request.POST.get("note", ""))
+            messages.success(request, f"{services.CHARGES.get(request.POST.get('kind'), 'Charge')} of ₹{amount:,.0f} "
+                                      f"{'taken off' if request.POST.get('kind') == 'discount' else 'added'}.")
         elif action == "charge-stayed":
             total = services.charge_nights_stayed(stay)
             messages.success(request, f"Total is now ₹{total:,.0f} for the nights stayed."

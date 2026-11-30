@@ -785,6 +785,25 @@ def delete_payment(payment: Payment) -> Stay:
                          summary=f"Deleted payment of ₹{payment.amount:,.0f} from {payment.date:%d-%m-%Y}")
 
 
+CHARGES = {"late_checkout": "Late check-out", "early_checkin": "Early check-in", "extra_bed": "Extra bed / guest",
+           "food": "Food / laundry", "damage": "Damage", "other": "Other charge", "discount": "Discount"}
+
+
+def add_charge(stay: Stay, kind: str, amount: Decimal, note: str = "") -> Stay:
+    """Late check-out, early check-in, extra bed, food, damage… added to the bill — or a discount taken off it — with
+    what it was for, so the price and the reason stay on record."""
+    if kind not in CHARGES or amount <= 0:
+        raise ValueError("Choose what it is for and enter the amount.")
+    sign = -1 if kind == "discount" else 1
+    if sign < 0 and amount > stay.total:
+        raise ValueError("A discount can’t be more than the total.")
+    old = stay.total
+    stay.total_amount = old + sign * amount
+    label = CHARGES[kind] + (f" ({note.strip()})" if note.strip() else "")
+    return save_stay(stay, action="charge", summary=f"{label}: {'−' if sign < 0 else '+'}₹{amount:,.0f} "
+                                                    f"(total ₹{old:,.0f} → ₹{stay.total_amount:,.0f})")
+
+
 def refund(stay: Stay, amount: Decimal, mode: str = "", reason: str = "", by: str = "") -> Stay:
     """Money given back to the guest (advance, deposit, early leaving): a minus entry in the payments, with the reason."""
     if amount <= 0:

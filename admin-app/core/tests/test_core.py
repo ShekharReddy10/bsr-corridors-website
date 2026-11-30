@@ -2707,3 +2707,25 @@ class BookingSiteAndGroupTests(TestCase):
                                                       "amount": "3000", "num_guests": "2"})
         extra = Stay.objects.filter(linked_to=s).order_by("room__number")
         self.assertEqual([(x.room.number, x.total) for x in extra], [("102", 3000), ("103", 3000)])
+
+
+class SmallPainPointTests(TestCase):
+    def setUp(self):
+        _, _, self.rooms = make_rooms()
+        self.client.force_login(staff("small-admin"))
+        open_money(self.client)
+
+    def test_late_check_out_charge_and_discount(self):
+        s = stay(make_guest(name="Late"), self.rooms["101"], -1, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.client.post(f"/stays/{s.pk}/charge/", {"kind": "late_checkout", "amount": "750"})
+        self.client.post(f"/stays/{s.pk}/charge/", {"kind": "discount", "amount": "250", "note": "regular guest"})
+        s.refresh_from_db()
+        self.assertEqual(s.total, 2000)
+        self.assertTrue(AuditLog.objects.filter(stay=s, summary__startswith="Discount (regular guest)").exists())
+
+    def test_guest_page_sends_invoice(self):
+        from core import invoice
+        s = stay(make_guest(name="Inv"), self.rooms["101"], -1, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.client.post(f"/stays/{s.pk}/check-out/")
+        self.assertTrue(invoice.has_invoice(s))
+        self.assertContains(self.client.get(f"/guests/{s.guest.pk}/"), "Send on WhatsApp")
