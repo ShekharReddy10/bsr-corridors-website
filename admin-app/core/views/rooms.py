@@ -126,6 +126,14 @@ def blocks(request):
     from .. import services
     from ..models import RoomBlock
     if request.method == "POST":
+        if request.POST.get("sync"):
+            from .. import ical
+            errors = ical.sync_all()
+            for e in errors:
+                messages.error(request, e)
+            if not errors:
+                messages.success(request, "Booking sites’ calendars brought in.")
+            return redirect(local("/rooms/blocks/"))
         if request.POST.get("delete"):
             b = get_object_or_404(RoomBlock, pk=request.POST["delete"])
             AuditLog.record("rooms", f"Unblocked {b.room} {b.start:%d-%m-%Y} → {b.end:%d-%m-%Y}")
@@ -148,4 +156,22 @@ def blocks(request):
         "blocks": RoomBlock.objects.filter(end__gt=t).select_related("room"),
         "rooms": Room.objects.filter(is_active=True), "today": t,
         "room_pk": request.GET.get("room", ""),
+        "feeds": [(r, request.build_absolute_uri(local(f"/ical/{_ical_token(r)}.ics"))) for r in Room.objects.filter(is_active=True)],
+        "synced": Room.objects.filter(is_active=True).exclude(ical_url="").exists(),
     })
+
+
+def _ical_token(room):
+    from .. import ical
+    return ical.token(room)
+
+
+def ical_feed(request, token):
+    """Public, private-link calendar of one room's taken nights — for Airbnb / Booking.com / MakeMyTrip to import."""
+    from django.http import Http404, HttpResponse
+    from cluster.current import name as hotel_name
+    from .. import ical
+    room = ical.room_for(token.removesuffix(".ics"))
+    if room is None:
+        raise Http404
+    return HttpResponse(ical.export(room, hotel_name()), content_type="text/calendar; charset=utf-8")

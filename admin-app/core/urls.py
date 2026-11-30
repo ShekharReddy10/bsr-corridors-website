@@ -56,6 +56,7 @@ urlpatterns = [
     path("rooms/room/<int:pk>/log/", rooms.room_log, name="room_log"),
     path("rooms/room/<int:pk>/cleaned/", rooms.cleaned, name="room_cleaned"),
     path("rooms/blocks/", rooms.blocks, name="room_blocks"),
+    path("ical/<str:token>", rooms.ical_feed, name="room_ical"),
     path("rooms/log/<int:pk>/done/", rooms.log_done, name="maintenance_done"),
     path("rooms/log/<int:pk>/delete/", rooms.log_delete, name="maintenance_delete"),
     path("rooms/<str:kind>/<int:pk>/delete/", rooms.delete, name="room_delete"),

@@ -2660,3 +2660,50 @@ class DeskPainPointP2Tests(TestCase):
         r = self.client.post("/export/", {"start": f"{T:%Y-%m-%d}", "end": f"{T:%Y-%m-%d}", "action": "register"})
         self.assertEqual(r["Content-Type"], "application/pdf")
         self.assertTrue(r.content.startswith(b"%PDF"))
+
+
+class BookingSiteAndGroupTests(TestCase):
+    def setUp(self):
+        _, _, self.rooms = make_rooms()
+        self.client.force_login(staff("ical-admin"))
+        open_money(self.client)
+
+    def test_room_calendar_link_lists_booked_nights_without_login(self):
+        from core import ical
+        stay(make_guest(name="Secret Name"), self.rooms["101"], 1, 2)
+        url = f"/ical/{ical.token(self.rooms['101'])}.ics"
+        self.client.logout()
+        r = self.client.get(url)
+        body = r.content.decode()
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(f"DTSTART;VALUE=DATE:{T + timedelta(days=1):%Y%m%d}", body)
+        self.assertNotIn("Secret Name", body)  # no guest names leave the hotel
+        self.assertEqual(self.client.get("/ical/1-forged.ics").status_code, 404)
+
+    def test_booking_site_nights_become_blocks_and_its_own_booking_replaces_them(self):
+        from unittest import mock
+        from core import ical
+        from core.models import RoomBlock
+        a, b = T + timedelta(days=2), T + timedelta(days=4)
+        feed = (f"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:{a:%Y%m%d}\r\nDTEND;VALUE=DATE:{b:%Y%m%d}\r\n"
+                f"SUMMARY:Airbnb (Not available)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+        room = self.rooms["102"]
+        room.ical_url = "https://example.invalid/cal.ics"
+        room.save()
+        resp = mock.MagicMock()
+        resp.__enter__.return_value.read.return_value = feed.encode()
+        with mock.patch("urllib.request.urlopen", return_value=resp):
+            self.assertEqual(ical.sync(room), (1, ""))
+        self.assertNotIn(room, services.free_rooms(a, b))
+        with self.assertRaises(services.StayConflict):
+            stay(make_guest(name="Walk"), room, 2, 1, source="walk_in")
+        stay(make_guest(name="Air", phone="+91 90000 00077"), room, 2, 2, source="airbnb")  # the site's own booking
+        self.assertFalse(RoomBlock.objects.filter(room=room, source="ical").exists())
+
+    def test_add_several_rooms_for_a_group(self):
+        s = stay(make_guest(name="Group Lead"), self.rooms["101"], 0, 2, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.client.post(f"/stays/{s.pk}/add-room/", {"start": f"{T:%Y-%m-%d}", "end": f"{T + timedelta(days=2):%Y-%m-%d}",
+                                                      "room": [self.rooms["102"].pk, self.rooms["103"].pk],
+                                                      "amount": "3000", "num_guests": "2"})
+        extra = Stay.objects.filter(linked_to=s).order_by("room__number")
+        self.assertEqual([(x.room.number, x.total) for x in extra], [("102", 3000), ("103", 3000)])

@@ -24,6 +24,22 @@
     if (e.persisted) document.querySelectorAll("button.is-busy").forEach((b) => { b.disabled = false; b.classList.remove("is-busy"); });
   });
 
+  // "Remind next" (PG rent): each tap sends the next reminder not yet sent from this list (one WhatsApp each)
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest && e.target.closest("[data-remind-next]");
+    if (!btn) return;
+    const card = btn.closest(".card");
+    // one reminder per resident: the first message form of each row
+    const forms = Array.from(card.querySelectorAll(".stay-line")).map((r) => r.querySelector('form[target="whatsapp"]')).filter(Boolean);
+    const form = forms.find((f) => !f.classList.contains("is-sent"));
+    if (!form) { btn.textContent = "All reminded ✓"; btn.disabled = true; return; }
+    form.classList.add("is-sent");
+    form.querySelectorAll("button").forEach((b) => b.classList.add("is-sent"));
+    form.requestSubmit();
+    const left = forms.filter((f) => !f.classList.contains("is-sent")).length;
+    btn.textContent = left ? `Remind next (${left} left)` : "All reminded ✓";
+  });
+
   // WhatsApp buttons tick themselves off when tapped (the Today page also remembers who was messaged today)
   document.addEventListener("click", (e) => {
     const a = e.target.closest && e.target.closest('a.btn[target="whatsapp"]');

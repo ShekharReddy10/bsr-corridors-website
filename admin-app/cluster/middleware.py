@@ -24,7 +24,7 @@ HOTEL_ONLY = {"dashboard", "confirm_check", "calendar", "room_month", "stay_list
               "stay_pay_link", "wa_in_house", "id_photos_upload", "id_photos_use", "id_photo_unuse", "id_photo_person",
               "id_photo", "id_photo_delete", "whatsapp", "wa_template_new", "wa_template_edit",
               "wa_template_delete"}
-NO_CHECK = {"pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link"}
+NO_CHECK = {"pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical"}
 
 
 def split(path: str) -> tuple[str | None, str]:

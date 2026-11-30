@@ -40,6 +40,8 @@ class Room(models.Model):
     sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first in the calendar.")
     is_active = models.BooleanField(default=True, help_text="Inactive rooms are hidden but keep their history.")
     notes = models.TextField(blank=True)
+    ical_url = models.URLField("Booking site calendar link (iCal)", max_length=500, blank=True,
+                               help_text="From Airbnb / Booking.com / MMT: their nights are blocked here automatically")
     needs_cleaning = models.BooleanField("Needs cleaning", default=False,
                                          help_text="Set at check-out; housekeeping taps Cleaned")
 
@@ -626,6 +628,7 @@ class RoomBlock(models.Model):
     start = models.DateField("From")
     end = models.DateField("Until (free again on)")
     reason = models.CharField(max_length=120, blank=True, help_text="e.g. painting, AC repair, owner's family")
+    source = models.CharField(max_length=20, blank=True, help_text="'ical' when it came from a booking site's calendar")
     by = models.CharField(max_length=60, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

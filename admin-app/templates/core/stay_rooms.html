@@ -50,12 +50,12 @@
   <h2>Free rooms {{ start|date:"d-m" }} → {{ end|date:"d-m" }}{% if nights %} · {{ nights }} night{{ nights|pluralize }}{% endif %}</h2>
   {% if rooms %}
   <div class="form-grid">
-    <div class="field"><label for="ar-room">Room</label>
-      <select id="ar-room" name="room" required>{% for r in rooms %}<option value="{{ r.pk }}">{{ r.number }} — {{ r.room_type.name }}</option>{% endfor %}</select></div>
-    <div class="field"><label for="ar-guests">Guests in it</label><input id="ar-guests" name="num_guests" type="number" min="1" value="1" inputmode="numeric"></div>
-    {% if money_open %}<div class="field"><label for="ar-amount">Amount for this room ₹</label><input id="ar-amount" name="amount" value="" inputmode="decimal" placeholder="0"></div>{% endif %}
+    <fieldset class="field span-2"><legend>Rooms <small class="muted">(tick several for a group)</small></legend>
+      <div class="chips">{% for r in rooms %}<label class="chip"><input type="checkbox" name="room" value="{{ r.pk }}"> {{ r.number }} — {{ r.room_type.name }}</label>{% endfor %}</div></fieldset>
+    <div class="field"><label for="ar-guests">Guests in each</label><input id="ar-guests" name="num_guests" type="number" min="1" value="1" inputmode="numeric"></div>
+    {% if money_open %}<div class="field"><label for="ar-amount">Amount for each room ₹</label><input id="ar-amount" name="amount" value="" inputmode="decimal" placeholder="0"></div>{% endif %}
   </div>
-  <div class="form-actions"><button class="btn btn-primary">Add room</button></div>
+  <div class="form-actions"><button class="btn btn-primary">Add rooms</button></div>
   {% else %}
   <p class="muted">No room is free for these dates.</p>
   {% endif %}

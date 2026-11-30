@@ -837,3 +837,4 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 #history > summary h2 { display: inline; }
 #history > summary::after { content: " ▾"; color: var(--ink-soft); }
 .btn.is-sent { opacity: .6; }
+.copy-field { width: 100%; max-width: 560px; font: inherit; font-size: .8rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }

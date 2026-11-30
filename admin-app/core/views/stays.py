@@ -552,16 +552,20 @@ def add_room(request, pk):
     rooms = list(services.free_rooms(start, end, exclude_room=stay.room))
     nights = (end - start).days if end else None
     if request.method == "POST":
-        room = next((r for r in rooms if str(r.pk) == request.POST.get("room")), None)
-        if room is None:
+        picked = set(request.POST.getlist("room"))  # a group: several rooms at once, each with the same price
+        chosen = [r for r in rooms if str(r.pk) in picked]
+        if not chosen:
             messages.error(request, "Choose a room that is free for those dates.")
         else:
             amount = _money_in(request.POST.get("amount"), Decimal(0)) if money.visible() else Decimal(0)
             guests = int(request.POST.get("num_guests") or 1) if (request.POST.get("num_guests") or "1").isdigit() else 1
             try:
-                services.add_room(stay, room, start, end, amount, guests)
-                messages.success(request, f"{room} added for {stay.guest.name} ({start:%d-%m-%Y} → "
-                                          f"{end:%d-%m-%Y}). It’s on the same invoice." if end else f"{room} added.")
+                with atomic():
+                    for room in chosen:
+                        services.add_room(stay, room, start, end, amount, guests)
+                names = ", ".join(str(r) for r in chosen)
+                messages.success(request, f"{names} added for {stay.guest.name} ({start:%d-%m-%Y} → "
+                                          f"{end:%d-%m-%Y}). All on the same invoice." if end else f"{names} added.")
                 return redirect("stay_detail", pk=pk)
             except (services.StayConflict, ValueError) as exc:
                 messages.error(request, str(exc))

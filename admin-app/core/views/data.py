@@ -76,6 +76,12 @@ def backup_hook(request):
         try:
             with current.using(item):
                 services.add_recurring_expenses()
+                if item.kind == "hotel":
+                    try:  # booking sites' calendars → blocked nights (never stops the backup)
+                        from .. import ical
+                        ical.sync_all()
+                    except Exception:
+                        pass
                 if not gdrive.is_configured():
                     results[item.code] = "Google Drive not connected — no backup"
                     ok = ok and not item.is_default  # BSR Corridors without Drive is a failure, as before

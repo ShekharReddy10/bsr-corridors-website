@@ -313,7 +313,7 @@ class RoomTypeForm(forms.ModelForm):
 class RoomForm(forms.ModelForm):
     class Meta:
         model = Room
-        fields = ["number", "floor", "room_type", "status", "sort_order", "is_active", "notes"]
+        fields = ["number", "floor", "room_type", "status", "sort_order", "is_active", "notes", "ical_url"]
         widgets = {"notes": forms.Textarea(attrs={"rows": 2})}
 
     def __init__(self, *args, **kwargs):

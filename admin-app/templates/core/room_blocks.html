@@ -23,4 +23,10 @@
   </div>
   {% empty %}<p class="muted">No room is blocked.</p>{% endfor %}
 </section>
+<section class="card">
+  <h2>Booking sites (Airbnb, Booking.com, MakeMyTrip…)</h2>
+  <p class="muted small"><b>So a room is never sold twice:</b> paste each room’s link below into the booking site’s calendar settings (“import calendar” / “sync calendars”) — the site then sees the nights booked here. And paste the site’s own calendar link into the room (Rooms → the room → “Booking site calendar link”): its bookings show here as blocked nights, refreshed every night{% if synced %} — or now:{% else %}.{% endif %}</p>
+  {% if synced %}<form method="post">{% csrf_token %}<button class="btn btn-outline btn-sm" name="sync" value="1">Sync now</button></form>{% endif %}
+  {% for r, url in feeds %}<p class="small"><b>{{ r.number }}</b> <input class="copy-field" value="{{ url }}" readonly onclick="this.select()" aria-label="Calendar link for {{ r }}"></p>{% endfor %}
+</section>
 {% endblock %}

@@ -134,6 +134,8 @@ def save_stay(stay: Stay, *, action: str, summary: str) -> Stay:
             if clash.exists():
                 raise StayConflict(clash)
             held = blocks(stay.room, stay.check_in, stay.check_out)
+            if not stay.is_direct_booking:  # the booking site's own booking being entered: it replaces its block
+                held.filter(source="ical").delete()
             if held.exists():
                 raise RoomBlocked(held)
         try:
