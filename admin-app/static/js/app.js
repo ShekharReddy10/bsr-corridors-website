@@ -14,7 +14,19 @@
     // Check in / out: open the welcome / departure message in WhatsApp in the same tap, in the "whatsapp"
     // tab (reused for every message, so WhatsApp Web isn't opened twice), while the form still goes through.
     const wa = e.target.dataset && e.target.dataset.waOpen;
-    if (wa && !PHONE) window.open(wa, "whatsapp");
+    if (wa && PHONE) {
+      // Phones: iPhone (Safari and Chrome) jumps to WhatsApp and stops the page's own form send, so the check-out
+      // was lost. Send it as a "keep-alive" request instead (finished even after the browser goes to the background),
+      // then open WhatsApp in the same tap. Back in the browser, the stay page shows the result.
+      e.preventDefault();
+      const form = e.target;
+      fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", keepalive: true })
+        .then((r) => { location.href = r.url || location.href; })
+        .catch(() => form.submit());
+      window.open(wa, "whatsapp");
+      return;
+    }
+    if (wa) window.open(wa, "whatsapp");
     if (e.target.dataset && e.target.dataset.busy) busy(e.target.dataset.busy, false);  // the page itself moves on to the result
   });
 
