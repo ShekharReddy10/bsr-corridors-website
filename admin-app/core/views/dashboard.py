@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib import messages
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -36,6 +37,9 @@ def _drive_health():
 def dashboard(request):
     t = today()
     services.add_recurring_expenses(t)  # monthly fixed expenses, on their day
+    if "pay" in getattr(request, "caps", set()):
+        for s in services.add_due_rents(t):  # monthly guests: the new month's rent goes on the bill by itself
+            messages.info(request, f"Month’s rent added to {s.guest.name}’s bill ({s.room}).")
     live = Stay.objects.live().select_related("guest", "room", "room__room_type")
     in_house = live.filter(status=Stay.Status.CHECKED_IN).order_by("check_out", "room__number")
     tomorrow = t + timedelta(days=1)
@@ -104,6 +108,9 @@ def dashboard(request):
             Q(kind=MaintenanceLog.Kind.PROBLEM) | Q(next_due__lte=t + timedelta(days=7))).select_related("room")
             .order_by("next_due", "date")),
         "missed": list(upcoming.filter(check_out__lte=t).order_by("check_in")),
+        # WhatsApp sent today, per stay: the Today lists tick those guests off (nobody messaged twice or missed)
+        "wa_sent": set(AuditLog.objects.filter(action="whatsapp", at__date=t, stay__isnull=False)
+                       .values_list("stay_id", flat=True)),
         "last_backup": BackupRun.objects.filter(kind=BackupRun.Kind.BACKUP).first(),
         "last_good_backup": BackupRun.objects.filter(kind=BackupRun.Kind.BACKUP, ok=True).first(),
         "drive": _drive_health(),

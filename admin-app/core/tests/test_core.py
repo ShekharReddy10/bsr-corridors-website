@@ -840,11 +840,12 @@ class RevenueTests(TestCase):
         services.save_stay(s, action="create", summary="test")
         self.assertEqual(revenue.rent_not_added(T), [(s, 2, Decimal(8000))])  # month 2 started, not added
         missed = stay(make_guest("M", "+91 90000 00005"), self.rooms["101"], -5, 2, amount_paid=Decimal(500))
-        page = self.client.get("/")
-        self.assertContains(page, "Monthly rent to add")
+        page = self.client.get("/")  # the Today page adds the new month's rent by itself now
+        self.assertContains(page, "Month’s rent added to")
         self.assertContains(page, "Never checked in")
-        self.client.post(f"/stays/{s.pk}/add-rent/", {"next": "/"})
         self.assertEqual(revenue.rent_not_added(T), [])
+        s.refresh_from_db()
+        self.assertEqual(s.total, Decimal(16000))
         self.assertEqual(missed.status, Stay.Status.UPCOMING)
 
     def test_by_room_shows_nights_still_due(self):

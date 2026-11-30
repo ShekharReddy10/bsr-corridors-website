@@ -108,7 +108,7 @@ class StayForm(forms.ModelForm):
         model = Stay
         fields = ["source", "source_ref", "kind", "room", "check_in", "check_out", "num_guests",
                   "total_amount", "amount_paid", "payment_mode", "monthly_rent", "deposit_amount", "direct_from",
-                  "direct_amount", "host", "notes"]
+                  "direct_amount", "host", "notes", "bill_company", "bill_gstin", "bill_address"]
         widgets = {
             "check_in": DATE,
             "check_out": DATE,

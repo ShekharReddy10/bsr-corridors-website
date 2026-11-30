@@ -180,6 +180,10 @@ class Stay(models.Model):
     transferred_to = models.CharField("Transferred to (hotel)", max_length=120, blank=True)
     transfer_reason = models.CharField("Reason for transfer", max_length=200, blank=True)
     form_c_filed = models.BooleanField("Form C filed", default=False)
+    bill_company = models.CharField("Bill to company", max_length=120, blank=True,
+                                    help_text="Corporate guest: the company name printed on the invoice")
+    bill_gstin = models.CharField("Company GSTIN", max_length=20, blank=True)
+    bill_address = models.CharField("Company address", max_length=250, blank=True)
     no_show = models.BooleanField("No-show", default=False, help_text="Never arrived: the amount kept is charged as one night")
     # Which of us is looking after this guest (just a label; the list of names is in AppSetting "hosts").
     host = models.CharField(max_length=40, blank=True)

@@ -24,6 +24,12 @@
     if (e.persisted) document.querySelectorAll("button.is-busy").forEach((b) => { b.disabled = false; b.classList.remove("is-busy"); });
   });
 
+  // WhatsApp buttons tick themselves off when tapped (the Today page also remembers who was messaged today)
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest('a.btn[target="whatsapp"]');
+    if (a) a.classList.add("is-sent");
+  });
+
   // Confirm before submitting forms marked data-confirm="…"
   document.addEventListener("submit", (e) => {
     const msg = e.target.dataset && e.target.dataset.confirm;

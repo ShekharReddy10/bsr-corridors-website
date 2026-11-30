@@ -71,6 +71,9 @@
       <p class="span-2 total-line" id="total-line"></p>
       {% field sform.host %}
       {% field sform.notes "span-2" %}
+      <details class="span-2"{% if sform.bill_company.value %} open{% endif %}><summary class="link-btn small">Bill to a company (corporate guest)</summary>
+        <div class="form-grid">{% field sform.bill_company %}{% field sform.bill_gstin %}{% field sform.bill_address "span-2" %}</div>
+      </details>
     </div>
   </section>
 

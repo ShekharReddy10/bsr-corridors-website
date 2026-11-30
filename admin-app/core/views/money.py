@@ -35,7 +35,10 @@ def unlock(request):
     money password: the login plus their own phone's code is enough (decided with the user, 2026-11-29)."""
     item, user = request.item, request.user
     if not money.has_access(user, item):
-        return render(request, "core/money_unlock.html", {"no_access": True, "may_manage": money.may_manage(user, item)})
+        owners = [m.user.get_full_name() or m.user.get_username()
+                  for m in money.controllers(item).select_related("user")]
+        return render(request, "core/money_unlock.html", {"no_access": True, "may_manage": money.may_manage(user, item),
+                                                          "owners": owners})
     if money.unlocked(request):
         return redirect(_next(request))
     auth = money.auth_for(user, item, create=True)

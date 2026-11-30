@@ -748,6 +748,18 @@ def add_month_rent(stay: Stay) -> Stay:
     return save_stay(stay, action="rent", summary=f"Added a month’s rent ₹{stay.monthly_rent:,.0f} to the total")
 
 
+def add_due_rents(t: date) -> list[Stay]:
+    """Monthly guests: each month's rent is added to the bill when the month starts (like the fixed expenses) — no
+    more forgotten "Add month's rent". Returns the stays changed."""
+    from .revenue import rent_not_added
+    done = []
+    for s, n, missing in rent_not_added(t):
+        s.total_amount = (s.total_amount or Decimal(0)) + missing
+        save_stay(s, action="rent", summary=f"Rent for month {n} added automatically: +₹{missing:,.0f}")
+        done.append(s)
+    return done
+
+
 def add_payment(stay: Stay, amount: Decimal, mode: str, collected_by: str = "", day: date | None = None,
                 note: str = "") -> Stay:
     if amount <= 0:

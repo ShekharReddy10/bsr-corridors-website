@@ -5,7 +5,7 @@
 <section class="card lock-card">
 {% if no_access %}
   <h2>You don’t have money access here</h2>
-  <p class="muted">Amounts at {{ HOTEL_NAME }} are only for the people its owner chooses. Ask the owner to give you money access on the property’s <b>Money access</b> page.</p>
+  <p class="muted">Amounts at {{ HOTEL_NAME }} are only for the people its owner chooses. Ask {% if owners %}<b>{{ owners|join:", " }}</b>{% else %}the owner{% endif %} to give you money access: on {{ HOTEL_NAME }}, open <b>Settings &amp; log → Who can see the money</b> and tick your name. Then come back here and enter your authenticator code.</p>
   {% if may_manage %}<p><a class="btn btn-primary" href="{% url 'money_access' %}">Set up money access</a></p>{% endif %}
 {% elif setting_up %}
   {% if reset %}<div class="msg msg-warning">Your authenticator for {{ HOTEL_NAME }} was reset by {{ reset.reset_by|default:"the main admin" }} on {{ reset.reset_at|date:"d M Y, h:i A" }}. Set it up again below.</div>{% endif %}

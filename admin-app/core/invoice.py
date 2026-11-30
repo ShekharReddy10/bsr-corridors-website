@@ -348,6 +348,9 @@ def pdf(stay: Stay) -> bytes:
     else:  # a platform booking extended with us: only our nights are on it
         source = "Direct"
     billed = [("Name", guest.name), ("Phone", guest.phone), ("Address", guest.address)]
+    if first.bill_company:  # corporate guest: the company is billed, the guest is named under it
+        billed = [("Company", first.bill_company), ("GSTIN", first.bill_gstin), ("Address", first.bill_address),
+                  ("Guest", guest.name), ("Phone", guest.phone)]
     stay_rows = [("Room", f"{rooms} - {inv.stay.room.room_type.name}"),
                  ("Check-in", f"{start:%d-%m-%Y} ({start:%a})" + (f" {came:%I:%M %p}" if (came := arrived_at(inv.parts)) else "")),
                  ("Check-out", (f"{end:%d-%m-%Y} ({end:%a})" + (f" {went:%I:%M %p}" if (went := left_at(inv.parts)) else ""))

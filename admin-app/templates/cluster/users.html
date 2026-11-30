@@ -22,7 +22,7 @@
                 <option value="">No access</option>
                 {% for value, label in roles %}{% if value != 'owner' or i.pk not in controlled %}<option value="{{ value }}" {% if m and m.role == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
               </select>{% endif %}</td>
-              {% for p in permissions %}<td data-label="{{ p.name }}">{% if p.owner_controlled and i.pk in controlled %}{% if m and p.code in m.perms %}<span class="ok" title="Given by the owner">✓</span>{% else %}<span class="muted" title="Given by the owner">—</span>{% endif %}{% else %}<input type="checkbox" name="perm-{{ i.pk }}-{{ p.code }}" value="1" {% if m and p.code in m.perms %}checked{% endif %} aria-label="{{ p.name }} at {{ i.name }}">{% endif %}</td>{% endfor %}
+              {% for p in permissions %}<td data-label="{{ p.name }}">{% if p.owner_controlled and i.pk in controlled %}{% if m and p.code in m.perms %}<span class="ok" title="Given by the owner">✓</span>{% else %}<span class="muted" title="Not given. Only the property’s owner can give this — on that property: Settings &amp; log → Who can see the money">— <small>(owner gives)</small></span>{% endif %}{% else %}<input type="checkbox" name="perm-{{ i.pk }}-{{ p.code }}" value="1" {% if m and p.code in m.perms %}checked{% endif %} aria-label="{{ p.name }} at {{ i.name }}">{% endif %}</td>{% endfor %}
             </tr>
           {% endfor %}
           </tbody>
