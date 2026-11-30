@@ -2257,7 +2257,7 @@ class RoomShiftTests(TestCase):
                                                        "amount_before": "3000", "amount_after": "3600"})
         s.refresh_from_db()
         new = Stay.objects.get(linked_to=s)
-        self.assertRedirects(r, f"/stays/{new.pk}/", fetch_redirect_response=False)
+        self.assertRedirects(r, f"/stays/{new.pk}/?shifted=1", fetch_redirect_response=False)
         self.assertEqual((s.status, s.check_out, s.total, s.amount_paid), (Stay.Status.CHECKED_OUT, T, 3000, 3000))
         self.assertEqual((new.status, new.room, new.check_in, new.total, new.amount_paid),
                          (Stay.Status.CHECKED_IN, self.rooms["201"], T, 3600, 3000))
@@ -2268,6 +2268,23 @@ class RoomShiftTests(TestCase):
         self.assertEqual([(p.stay.room.number, p.start, p.end, p.amount) for p in parts],
                          [("102", s.check_in, T, 3000), ("201", T, T + timedelta(days=2), 3600)])
         self.assertContains(self.client.get(f"/stays/{new.pk}/"), "All rooms of this stay")
+
+    def test_room_shifted_whatsapp_message(self):
+        from urllib.parse import parse_qs, urlparse
+        g = make_guest(name="Guest B")
+        s = stay(g, self.rooms["102"], -2, 4, status=Stay.Status.CHECKED_IN, source="walk_in")
+        t = MessageTemplate.objects.get(name="Room shifted")
+        self.assertContains(self.client.get(f"/stays/{s.pk}/whatsapp/?t={t.pk}"), "", status_code=302)  # not shifted yet
+        self.assertFalse(Stay.objects.filter(linked_to=s).exists())
+        self.client.post(f"/stays/{s.pk}/shift/", {"at": f"{T:%Y-%m-%d}", "room": self.rooms["201"].pk})
+        new = Stay.objects.get(linked_to=s)
+        page = self.client.get(f"/stays/{new.pk}/?shifted=1").content.decode()
+        self.assertIn("Room shifted. Tell Guest B on WhatsApp", page)
+        self.assertIn(f'/stays/{new.pk}/whatsapp/?t={t.pk}', page)
+        loc = self.client.get(f"/stays/{new.pk}/whatsapp/?t={t.pk}")["Location"]
+        text = parse_qs(urlparse(loc).query)["text"][0]
+        self.assertIn(f"changed from Room 102 to Room 201, from {T:%a %d-%m-%Y}", text)
+        self.assertIn(f"until {new.check_out:%a %d-%m-%Y}", text)
 
     def test_add_a_room_and_give_it_up_early(self):
         g = make_guest(name="Family")

@@ -51,6 +51,8 @@ STAY_FIELDS = {
     "ext_nights": "Extension: number of extra nights",
     "ext_amount": "Extension: amount for the extra nights",
     "prev_balance": "Extension: balance already due before it (the line is left out when there was none)",
+    "old_room": "Room shift: the room the guest moved from (only in the “Room shifted” message)",
+    "shift_date": "Room shift: the date of the move (first night in the new room)",
     "total_due": "Total still to pay for the whole stay (extension + any earlier balance, less payments)",
     "host": "Host looking after the guest",
     "hotel": "Hotel name",
@@ -109,6 +111,8 @@ def context(stay: Stay, amount=None, base_url: str = "") -> dict[str, str]:
         ctx.update({"ext_from": f"{ext['from']:%a %d-%m-%Y}", "ext_to": f"{ext['to']:%a %d-%m-%Y}",
                     "ext_nights": str(ext["nights"]), "ext_amount": _money(ext["amount"]),
                     "prev_balance": _money(ext["prev"]) if ext["prev"] > 0 else ""})
+    if stay.pk and (sh := shift(stay)):
+        ctx.update({"old_room": sh["from"], "shift_date": f"{sh['at']:%a %d-%m-%Y}"})
     # Hotel info may use stay placeholders too, e.g. a Wi-Fi name "BSR {floor}".
     return {**{k: render(v, ctx) for k, v in hotel_info().items()}, **ctx}
 
@@ -185,3 +189,30 @@ def extension_message():
     from .models import MessageTemplate
     with_ext = [t for t in MessageTemplate.objects.all() if "{ext_amount}" in t.body]
     return next((t for t in with_ext if t.name.strip().lower() == "stay extended"), with_ext[0] if with_ext else None)
+
+
+# ── Room shifts: the latest one per stay, for the "Room shifted" message ──
+
+SHIFT_FIELDS = ("{old_room}", "{shift_date}")
+
+
+def record_shift(stay: Stay, old_room: str, at) -> None:
+    import json
+    AppSetting.put(f"shift_{stay.root.pk}", json.dumps({"from": old_room, "to": stay.room.number, "at": at.isoformat()}))
+
+
+def shift(stay: Stay) -> dict | None:
+    import json
+    from datetime import date
+    raw = AppSetting.get(f"shift_{stay.root.pk}")
+    if not raw:
+        return None
+    d = json.loads(raw)
+    return {"from": d["from"], "to": d["to"], "at": date.fromisoformat(d["at"])}
+
+
+def shift_message():
+    """The message sent after a room shift: the one named “Room shifted”, else any with {old_room}."""
+    from .models import MessageTemplate
+    with_shift = [t for t in MessageTemplate.objects.all() if "{old_room}" in t.body]
+    return next((t for t in with_shift if t.name.strip().lower() == "room shifted"), with_shift[0] if with_shift else None)

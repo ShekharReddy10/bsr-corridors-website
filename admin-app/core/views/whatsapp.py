@@ -135,6 +135,10 @@ def send(request, pk):
             messages.info(request, "This stay hasn’t been extended yet — the “Stay extended” message opens after "
                                    "you extend it.")
             return redirect("stay_detail", pk=pk)
+        if any(f in template.body for f in whatsapp.SHIFT_FIELDS) and not whatsapp.shift(stay):
+            messages.info(request, "This guest hasn’t shifted room — the “Room shifted” message opens after "
+                                   "you use Shift room.")
+            return redirect("stay_detail", pk=pk)
         if "{invoice_link}" in template.body or "{invoice_no}" in template.body:
             invoice.ensure(stay)  # departure / check-out details: make the invoice first, so the link goes with it
         name, text = template.name, whatsapp.render(template.body, whatsapp.context(stay, amount, request.build_absolute_uri(local("/"))))

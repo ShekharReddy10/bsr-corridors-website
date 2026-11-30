@@ -60,6 +60,10 @@
   <div class="alert">Checked out. Send the <b>departure message</b> on WhatsApp:
     <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t=checkout" target="whatsapp"{% if invoice_pending %} data-busy="Generating the invoice…"{% endif %}>Send departure message</a></div>
 {% endif %}
+{% if wa_shifted and g.phone %}
+  <div class="alert">Room shifted. Tell {{ g.name }} on WhatsApp:
+    <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t={{ wa_shifted.pk }}" target="whatsapp">Send “{{ wa_shifted.name }}”</a></div>
+{% endif %}
 
 {% if stay.form_c_due %}
   <div class="alert"><b>Form C due.</b> Foreign national — file Form C with the FRRO within 24 hours of check-in.

@@ -236,6 +236,7 @@ def stay_detail(request, pk):
         "just_paid": int(request.GET["paid"]) if request.GET.get("paid", "").isdigit() else None,
         "just_checked_in": request.GET.get("welcome") == "1" and stay.status == Stay.Status.CHECKED_IN,
         "just_checked_out": request.GET.get("departed") == "1" and stay.status == Stay.Status.CHECKED_OUT,
+        "wa_shifted": whatsapp.shift_message() if request.GET.get("shifted") == "1" and whatsapp.shift(stay) else None,
     }
     if stay.status == Stay.Status.CHECKED_OUT:
         context["booked_check_out"] = services.booked_check_out(stay)
@@ -413,10 +414,12 @@ def shift_room(request, pk):
                 before = _money_in(request.POST.get("amount_before"), before)
                 after = _money_in(request.POST.get("amount_after"), after)
             try:
+                old_room = stay.room.number
                 now = services.shift_room(stay, room, at, before, after)
+                whatsapp.record_shift(now, old_room, at)
                 messages.success(request, f"{stay.guest.name} shifts to {room} from {at:%d-%m-%Y}. "
                                           "The invoice shows both rooms.")
-                return redirect("stay_detail", pk=now.pk)
+                return redirect(local(f"/stays/{now.pk}/?shifted=1"))
             except (services.StayConflict, ValueError) as exc:
                 messages.error(request, str(exc))
     return render(request, "core/stay_rooms.html", {
