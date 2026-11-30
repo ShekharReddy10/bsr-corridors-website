@@ -7,6 +7,11 @@ from cluster.current import name as hotel_name
 from .models import MessageTemplate
 
 
+import re
+
+_PHONE = re.compile(r"iPhone|iPad|iPod|Android|Mobile|CriOS|FxiOS", re.I)
+
+
 def app(request):
     # Callables (cached per request), so the queries run only on pages with a Check-in / Check-out button.
     @cache
@@ -44,5 +49,8 @@ def app(request):
 
     return {"item_logo": logo_url(item), "money_until": money_until,"HOTEL_NAME": hotel_name(), "wa_welcome": wa_welcome, "wa_departure": wa_departure,
             "open_complaints": open_complaints if item is not None and item.kind != "hotel" else 0,
-            "wa_buttons": wa_buttons, "item": item, "caps": getattr(request, "caps", set()),
+            "wa_buttons": wa_buttons,
+            # Phones (iPhone Safari and Chrome alike): actions never open WhatsApp in the same tap — the tab switch
+            # drops the action. The page offers "Send message" after the action instead.
+            "is_phone": bool(_PHONE.search(request.META.get("HTTP_USER_AGENT", ""))), "item": item, "caps": getattr(request, "caps", set()),
             "theme": item.colors if item else None, "my_items": my_items, "CLUSTER_NAME": settings.CLUSTER_NAME}

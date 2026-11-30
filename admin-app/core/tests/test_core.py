@@ -1139,6 +1139,18 @@ class HostSettlementWhatsAppTests(TestCase):
         self.assertIn("Room 101", text)
         self.assertEqual(text.count("- BSR Corridors"), 1)
 
+    def test_iphone_check_out_goes_through_then_offers_message(self):
+        """iPhone (Safari or Chrome): no WhatsApp in the same tap — the check-out is done, then "Send" is offered."""
+        s = stay(make_guest(), self.rooms["101"], -2, 2, status=Stay.Status.CHECKED_IN)
+        for ua in ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1",
+                   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 CriOS/131.0 Mobile/15E148 Safari/604.1"):
+            page = self.client.get(f"/stays/{s.pk}/", HTTP_USER_AGENT=ua).content.decode()
+            self.assertNotIn("data-wa-open", page)
+        self.client.post(f"/stays/{s.pk}/check-out/", HTTP_USER_AGENT=ua)
+        s.refresh_from_db()
+        self.assertEqual(s.status, Stay.Status.CHECKED_OUT)
+        self.assertContains(self.client.get(f"/stays/{s.pk}/?departed=1", HTTP_USER_AGENT=ua), "Send departure message")
+
     def test_payment_done_message_with_amount(self):
         open_money(self.client)  # amounts are shown only once money is opened
         from urllib.parse import parse_qs, urlparse
