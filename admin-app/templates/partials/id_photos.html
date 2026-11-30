@@ -10,7 +10,8 @@ this stay (tap to view), "+ Upload Aadhaar file" for each person — the files w
     <span class="photo-person">{{ row.person }}</span>
     {% for p in row.used %}<a class="idp-chip idp-{{ p.kind }}" href="{% url 'id_photo' p.pk %}" target="_blank" rel="noopener" title="{{ p.name }}" data-viewer="ids" data-kind="{{ p.kind }}">{{ forloop.counter }}</a>{% empty %}<span class="idp-none">no ID</span>{% endfor %}
     <input type="hidden" name="person-{{ forloop.counter }}" value="{{ row.person }}">
-    <label class="btn btn-outline btn-sm idp-add" title="Add {{ row.person }}’s Aadhaar (photo or PDF)">+ Upload Aadhaar file<input type="file" name="photo-{{ forloop.counter }}" multiple hidden data-stage-input accept="image/*,application/pdf"></label>
+    <label class="btn btn-outline btn-sm idp-add" title="Add {{ row.person }}’s Aadhaar (photo or PDF)">+ Upload Aadhaar file<input type="file" name="photo-{{ forloop.counter }}" multiple hidden data-stage-input accept="image/*"></label>
+    <button type="button" class="link-btn small" data-pick="application/pdf" title="Pick PDF files instead of photos">PDF</button>
     <div class="stage-list" data-stage-list hidden></div>
   </div>
 {% endfor %}
