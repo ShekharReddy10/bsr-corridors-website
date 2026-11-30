@@ -2,9 +2,10 @@
 (function () {
   "use strict";
   const $ = (sel, root = document) => root.querySelector(sel);
-  // Phones (iPhone especially): never open WhatsApp in the same tap as an action. Safari switches to the new tab and
-  // drops the action (e.g. Check out didn't happen). The action is done first; the page then offers "Send message".
-  const PHONE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  // iPhone / iPad (Safari and Chrome — both Apple's engine): opening WhatsApp in the same tap as a form send switches
+  // to WhatsApp and the send is dropped (Check out didn't happen). Only these are handled differently below;
+  // Android and computers work as they always did.
+  const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);  // iPad in desktop mode
 
   // Confirm before submitting forms marked data-confirm="…"
@@ -14,8 +15,8 @@
     // Check in / out: open the welcome / departure message in WhatsApp in the same tap, in the "whatsapp"
     // tab (reused for every message, so WhatsApp Web isn't opened twice), while the form still goes through.
     const wa = e.target.dataset && e.target.dataset.waOpen;
-    if (wa && PHONE) {
-      // Phones: iPhone (Safari and Chrome) jumps to WhatsApp and stops the page's own form send, so the check-out
+    if (wa && IOS) {
+      // iPhone (Safari and Chrome) jumps to WhatsApp and stops the page's own form send, so the check-out
       // was lost. Send it as a "keep-alive" request instead (finished even after the browser goes to the background),
       // then open WhatsApp in the same tap. Back in the browser, the stay page shows the result.
       e.preventDefault();
@@ -35,7 +36,7 @@
   // is saved, so the message shows the new paid / balance. Without JS the form posts normally.
   document.addEventListener("submit", (e) => {
     const form = e.target;
-    if (PHONE || !form.matches || !form.matches("form[data-pay-wa]") || e.defaultPrevented) return;  // phones: posts normally
+    if (IOS || !form.matches || !form.matches("form[data-pay-wa]") || e.defaultPrevented) return;  // iPhone: posts normally, then "Send"
     e.preventDefault();
     const win = window.open("", "whatsapp");
     busy("Recording the payment…", false);
@@ -55,7 +56,7 @@
   // so the page shows it — nothing was changed by the first try.
   document.addEventListener("submit", (e) => {
     const form = e.target;
-    if (PHONE || !form.matches || !form.matches("form[data-extend-wa]") || e.defaultPrevented) return;  // phones: posts normally
+    if (IOS || !form.matches || !form.matches("form[data-extend-wa]") || e.defaultPrevented) return;  // iPhone: posts normally, then "Send"
     e.preventDefault();
     const win = window.open("", "whatsapp");
     busy(form.dataset.busyText || "Extending the stay…", false);
