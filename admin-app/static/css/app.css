@@ -819,10 +819,20 @@ details.waive > summary { cursor: pointer; color: var(--ink-soft); }
 .chip-dirty { border-style: dashed; }
 button.chip { cursor: pointer; font: inherit; }
 
-/* Search in the top bar; the property's colour band so nobody works in the wrong property */
-.in-item .topbar { border-top: 4px solid var(--gold); }
-.top-search { flex: 1 1 220px; max-width: 360px; }
-.top-search input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font: inherit; }
+/* Search: in the side menu on computers, its own line under the top bar on phones. On phones the top bar carries
+   the property's colour band (on computers the side menu already shows which property it is). */
+.side-search { display: none; }
+.top-search { order: 3; flex: 1 1 100%; margin-top: 8px; }
+.top-search input, .side-search input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
+                                       background: var(--card); color: var(--ink); font: inherit; }
+.topbar { flex-wrap: wrap; }
+@media (max-width: 767px) { .in-item .topbar { border-top: 4px solid var(--gold); padding-top: 8px; } }
+@media (min-width: 768px) {
+  .top-search { display: none; }
+  .side-search { display: block; }
+  .side-search input { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); color: #fff; }
+  .side-search input::placeholder { color: #9fb0b6; }
+}
 label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; font-size: .92rem; }
 
 /* Stay page on phones: a sticky row of shortcuts to the long page's sections */
