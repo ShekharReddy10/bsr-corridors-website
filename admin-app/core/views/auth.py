@@ -38,7 +38,10 @@ class ThrottledLoginView(LoginView):
 
     def form_valid(self, form):
         cache.delete_many(self._keys())
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        if self.request.POST.get("remember"):  # own phone: stay signed in for 30 days (money still needs its code)
+            self.request.session.set_expiry(30 * 24 * 60 * 60)
+        return response
 
 
 def healthz(request):

@@ -2615,3 +2615,47 @@ class DeskPainPointTests(TestCase):
 
     def test_today_page_warns_when_drive_is_not_connected(self):
         self.assertContains(self.client.get("/"), "Google Drive isn’t connected")
+
+
+class DeskPainPointP2Tests(TestCase):
+    def setUp(self):
+        _, _, self.rooms = make_rooms()
+        self.client.force_login(staff("desk-p2"))
+        open_money(self.client)
+
+    def test_left_early_can_be_charged_for_nights_stayed(self):
+        s = stay(make_guest(name="Early"), self.rooms["101"], -1, 3, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.client.post(f"/stays/{s.pk}/check-out/")
+        self.assertContains(self.client.get(f"/stays/{s.pk}/"), "Charge only the 1 night stayed (₹1,500)")
+        self.client.post(f"/stays/{s.pk}/charge-stayed/")
+        s.refresh_from_db()
+        self.assertEqual(s.total, 1500)
+
+    def test_room_to_clean_after_check_out_then_cleaned(self):
+        s = stay(make_guest(name="Leaver"), self.rooms["101"], -1, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.client.post(f"/stays/{s.pk}/check-out/")
+        self.rooms["101"].refresh_from_db()
+        self.assertTrue(self.rooms["101"].needs_cleaning)
+        self.assertContains(self.client.get("/"), "101 — Cleaned")
+        self.client.post(f"/rooms/room/{self.rooms['101'].pk}/cleaned/")
+        self.rooms["101"].refresh_from_db()
+        self.assertFalse(self.rooms["101"].needs_cleaning)
+
+    def test_blocked_room_cannot_be_booked(self):
+        self.client.post("/rooms/blocks/", {"room": self.rooms["102"].pk, "start": f"{T:%Y-%m-%d}",
+                                            "end": f"{T + timedelta(days=3):%Y-%m-%d}", "reason": "Painting"})
+        self.assertNotIn(self.rooms["102"], services.free_rooms(T, T + timedelta(days=1)))
+        with self.assertRaises(services.StayConflict):
+            stay(make_guest(name="Nope"), self.rooms["102"], 1, 1)
+        self.assertContains(self.client.get("/calendar/"), "Blocked · Painting")
+
+    def test_search_by_room_and_booking_ref(self):
+        s = stay(make_guest(name="Findme"), self.rooms["103"], 0, 1, source="airbnb", source_ref="HMXYZ9")
+        self.assertContains(self.client.get("/stays/?q=HMXYZ9"), "Findme")
+        self.assertContains(self.client.get("/stays/?q=103"), "Findme")
+
+    def test_guest_register_pdf(self):
+        s = stay(make_guest(name="Registered"), self.rooms["101"], 0, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        r = self.client.post("/export/", {"start": f"{T:%Y-%m-%d}", "end": f"{T:%Y-%m-%d}", "action": "register"})
+        self.assertEqual(r["Content-Type"], "application/pdf")
+        self.assertTrue(r.content.startswith(b"%PDF"))

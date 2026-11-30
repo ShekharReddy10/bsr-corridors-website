@@ -23,7 +23,7 @@
 </section>
 
 <section class="card">
-  <div class="card-head"><h2>Rooms</h2><a class="btn btn-primary btn-sm" href="{% url 'room_new' %}">+ Add room</a></div>
+  <div class="card-head"><h2>Rooms</h2><span><a class="btn btn-outline btn-sm" href="{% url 'room_blocks' %}">Block a room</a> <a class="btn btn-primary btn-sm" href="{% url 'room_new' %}">+ Add room</a></span></div>
   {% if rooms %}
   <div class="table-wrap"><table class="table table-cards">
     <thead><tr><th>Room</th><th>Floor</th><th>Type</th><th>Status</th><th>Stays</th><th></th></tr></thead>

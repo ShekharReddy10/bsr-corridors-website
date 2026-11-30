@@ -81,6 +81,11 @@ def tape_chart(request):
             }
         )
 
+    from ..models import RoomBlock
+    held = {}
+    for b in RoomBlock.objects.filter(room__in=rooms, end__gt=start, start__lt=end):
+        first, last = max(b.start, start), min(b.end, end)
+        held.setdefault(b.room_id, []).append({"block": b, "col": (first - start).days + 2, "span": (last - first).days})
     plus = _free_after_checkout(stays, start, end, t)
     day_list = [
         {"date": d, "is_today": d == t, "is_weekend": d.weekday() >= 5, "col": i + 2}
@@ -89,7 +94,7 @@ def tape_chart(request):
     context = {
         "days": day_list,
         "day_count": days,
-        "rows": [{"room": r, "bars": bars[r.pk],
+        "rows": [{"room": r, "bars": bars[r.pk], "blocks": held.get(r.pk, []),
                   "plus": [{"date": d, "col": (d - start).days + 2} for d in sorted(plus.get(r.pk, ()))]} for r in rooms],
         "start": start,
         "prev": start - timedelta(days=days),

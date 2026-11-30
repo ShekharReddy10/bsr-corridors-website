@@ -27,6 +27,22 @@ class StayConflict(Exception):
         super().__init__(f"Room is already booked for some of these nights: {names or 'another stay'}.")
 
 
+class RoomBlocked(StayConflict):
+    """The room is blocked (repairs, owner's use) for some of the nights."""
+
+    def __init__(self, blocks):
+        self.conflicts = []
+        self.blocks = list(blocks)
+        Exception.__init__(self, "Room is blocked for some of these nights: " + ", ".join(
+            f"{b.start:%d-%m} → {b.end:%d-%m}{' (' + b.reason + ')' if b.reason else ''}" for b in self.blocks) + ".")
+
+
+def blocks(room: Room, start: date, end: date | None):
+    from .models import RoomBlock
+    qs = RoomBlock.objects.filter(room=room, end__gt=start)
+    return qs.filter(start__lt=end) if end else qs
+
+
 def today() -> date:
     return timezone.localdate()
 
@@ -94,7 +110,9 @@ def conflicts(room: Room, start: date, end: date | None, exclude_ids=()):
 def free_rooms(start: date, end: date | None, *, room_type=None, exclude_room=None, exclude_ids=()):
     """Active rooms with no live stay in [start, end) (ignoring the stays in exclude_ids)."""
     busy = Stay.objects.occupying().overlapping(start, end).exclude(pk__in=[i for i in exclude_ids if i]).values("room_id")
-    rooms = Room.objects.filter(is_active=True, status=Room.Status.ACTIVE).exclude(pk__in=busy)
+    from .models import RoomBlock
+    held = RoomBlock.objects.filter(end__gt=start, **({"start__lt": end} if end else {})).values("room_id")
+    rooms = Room.objects.filter(is_active=True, status=Room.Status.ACTIVE).exclude(pk__in=busy).exclude(pk__in=held)
     if room_type is not None:
         rooms = rooms.filter(room_type=room_type)
     if exclude_room is not None:
@@ -115,6 +133,9 @@ def save_stay(stay: Stay, *, action: str, summary: str) -> Stay:
             clash = conflicts(stay.room, stay.check_in, stay.check_out, exclude_ids=[stay.pk])
             if clash.exists():
                 raise StayConflict(clash)
+            held = blocks(stay.room, stay.check_in, stay.check_out)
+            if held.exists():
+                raise RoomBlocked(held)
         try:
             with atomic():
                 stay.save()
@@ -616,6 +637,19 @@ def check_in(stay: Stay, move_on: bool = True) -> Stay:
                      + (f" (moved from {prev.room})" if getattr(stay, "_moved_from", None) else ""))
 
 
+def block_room(room: Room, start: date, end: date, reason: str = "", by: str = ""):
+    """Keep a room out of use from `start` until `end` (free again that day). Refused if a booking has those nights."""
+    from .models import RoomBlock
+    if end <= start:
+        raise ValueError("“Until” must be after “From”.")
+    clash = conflicts(room, start, end)
+    if clash.exists():
+        raise StayConflict(clash)
+    b = RoomBlock.objects.create(room=room, start=start, end=end, reason=reason.strip()[:120], by=by)
+    AuditLog.record("rooms", f"Blocked {room} {start:%d-%m-%Y} → {end:%d-%m-%Y}{' — ' + b.reason if b.reason else ''}")
+    return b
+
+
 def check_out(stay: Stay, move_on: bool = True) -> Stay:
     """Check out now. If the guest leaves before the booked date, the stay is shortened (early checkout).
     If the stay continues in another room from today (shift / split), the guest is checked in there: stay._moved_to."""
@@ -634,11 +668,27 @@ def check_out(stay: Stay, move_on: bool = True) -> Stay:
         note += f" — left the same day; room free again from {timezone.localtime(stay.checked_out_at):%I:%M %p}"
     with atomic():
         save_stay(stay, action="check_out", summary=f"Checked out of {stay.room}{note}")
+        Room.objects.filter(pk=stay.room_id).update(needs_cleaning=True)  # housekeeping: room to clean
         cont = next_part(stay) if move_on else None
         if cont and cont.check_in <= t:
             check_in(cont, move_on=False)
             stay._moved_to = cont
     return stay
+
+
+def charge_nights_stayed(stay: Stay) -> Decimal:
+    """Left early: the total becomes the nights actually stayed at the booked rate per night. Returns the new total."""
+    booked = booked_check_out(stay)
+    if stay.status != Stay.Status.CHECKED_OUT or not booked or not stay.check_out or booked <= stay.check_out:
+        raise ValueError("This stay didn’t end early.")
+    booked_nights = (booked - stay.check_in).days
+    stayed = max(1, (stay.check_out - stay.check_in).days)
+    new_total = (stay.total * stayed / booked_nights).quantize(Decimal("1"))
+    old = stay.total
+    stay.total_amount = new_total
+    save_stay(stay, action="update", summary=f"Charged only the {stayed} night{'s' if stayed != 1 else ''} stayed "
+                                             f"(booked {booked_nights}): ₹{old:,.0f} → ₹{new_total:,.0f}")
+    return new_total
 
 
 def booked_check_out(stay: Stay) -> date | None:

@@ -815,3 +815,24 @@ details.waive > summary { cursor: pointer; color: var(--ink-soft); }
 .head-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .refund summary, .no-show summary { cursor: pointer; }
 .refund[open] .pay-form { margin-top: 8px; }
+.tape-bar.tape-block { background: repeating-linear-gradient(45deg, #b9b5ad, #b9b5ad 6px, #a8a49c 6px, #a8a49c 12px); color: #222; }
+.chip-dirty { border-style: dashed; }
+button.chip { cursor: pointer; font: inherit; }
+
+/* Search in the top bar; the property's colour band so nobody works in the wrong property */
+.in-item .topbar { border-top: 4px solid var(--gold); }
+.top-search { flex: 1 1 220px; max-width: 360px; }
+.top-search input { width: 100%; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font: inherit; }
+label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; font-size: .92rem; }
+
+/* Stay page on phones: a sticky row of shortcuts to the long page's sections */
+.stay-jump { display: none; }
+@media (max-width: 767px) {
+  .stay-jump { display: flex; gap: 6px; overflow-x: auto; position: sticky; top: 0; z-index: 6; background: var(--bg);
+               padding: 8px 0; margin: 0 0 8px; scrollbar-width: none; }
+  .stay-jump a { flex: none; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+                 color: var(--ink); text-decoration: none; font-size: .85rem; }
+}
+#history > summary { cursor: pointer; list-style: none; }
+#history > summary h2 { display: inline; }
+#history > summary::after { content: " ▾"; color: var(--ink-soft); }

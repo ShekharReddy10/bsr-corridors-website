@@ -13,6 +13,9 @@
   <a class="btn btn-outline" href="{% url 'stay_edit' stay.pk %}">Edit</a>
 </div>
 
+<nav class="stay-jump" aria-label="Jump to">
+  <a href="#payment">₹ Payment</a><a href="#id-photos">ID files</a><a href="#whatsapp">WhatsApp</a>{% if g.phone %}<a href="tel:{{ g.phone }}">Call</a>{% endif %}<a href="#history">History</a>
+</nav>
 <div class="action-bar">
   {% if stay.status == 'upcoming' %}
     <form method="post" action="{% url 'stay_action' stay.pk 'check-in' %}"{% if wa_welcome and g.has_contact_details %} data-wa-open="{% url 'stay_whatsapp' stay.pk %}?t=checkin"{% endif %}>{% csrf_token %}<button class="btn btn-primary">Check in{% if wa_welcome and g.has_contact_details %} &amp; send welcome{% endif %}</button></form>
@@ -72,6 +75,11 @@
 {% if wa_shifted and g.phone %}
   <div class="alert">Room shifted. Tell {{ g.name }} on WhatsApp:
     <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' now_part.pk %}?t={{ wa_shifted.pk }}" target="whatsapp">Send “{{ wa_shifted.name }}”</a></div>
+{% endif %}
+
+{% if left_early %}
+  <div class="alert">Left early: booked {{ left_early.booked }} night{{ left_early.booked|pluralize }}, stayed {{ left_early.stayed }}. The total is still for all the nights booked.
+    <form method="post" action="{% url 'stay_action' stay.pk 'charge-stayed' %}" class="inline-form" data-confirm="Charge only the {{ left_early.stayed }} night{{ left_early.stayed|pluralize }} stayed?">{% csrf_token %}<button class="btn btn-sm btn-outline">Charge only the {{ left_early.stayed }} night{{ left_early.stayed|pluralize }} stayed ({{ left_early.fair|inr }})</button></form></div>
 {% endif %}
 
 {% if stay.form_c_due %}
@@ -236,12 +244,12 @@
 
 {% if stay.notes %}<section class="card"><h2>Notes</h2><p>{{ stay.notes|linebreaksbr }}</p></section>{% endif %}
 
-<section class="card">
-  <h2>History</h2>
+<details class="card" id="history">
+  <summary><h2>History</h2></summary>
   <ul class="log">
     {% for l in logs %}<li><time>{{ l.at|date:"d-m-Y H:i" }}</time> {{ l.summary|hide_money }}</li>{% empty %}<li class="muted">No history.</li>{% endfor %}
   </ul>
-</section>
+</details>
 
 <details class="card danger-zone">
   <summary>More actions</summary>

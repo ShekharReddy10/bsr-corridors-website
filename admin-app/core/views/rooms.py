@@ -106,3 +106,46 @@ def log_delete(request, pk):
     AuditLog.record("maintenance", f"{entry.room}: deleted log entry — {entry.what}")
     entry.delete()
     return redirect("room_log", pk=entry.room_id)
+
+
+@require_POST
+def cleaned(request, pk):
+    """Housekeeping: the room is clean and ready again."""
+    room = get_object_or_404(Room, pk=pk)
+    Room.objects.filter(pk=pk).update(needs_cleaning=False)
+    AuditLog.record("rooms", f"{room} cleaned")
+    messages.success(request, f"{room} is clean and ready.")
+    nxt = request.POST.get("next", "")
+    return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else local("/"))
+
+
+def blocks(request):
+    """Block a room for some nights (repairs, painting, owner's use) — and the list of blocks from today."""
+    from datetime import date as _date
+    from django.utils.dateparse import parse_date
+    from .. import services
+    from ..models import RoomBlock
+    if request.method == "POST":
+        if request.POST.get("delete"):
+            b = get_object_or_404(RoomBlock, pk=request.POST["delete"])
+            AuditLog.record("rooms", f"Unblocked {b.room} {b.start:%d-%m-%Y} → {b.end:%d-%m-%Y}")
+            b.delete()
+            messages.success(request, f"{b.room} is no longer blocked for those nights.")
+        else:
+            room = Room.objects.filter(pk=request.POST.get("room") or 0).first()
+            start, end = parse_date(request.POST.get("start") or ""), parse_date(request.POST.get("end") or "")
+            try:
+                if not (room and start and end):
+                    raise ValueError("Choose the room and both dates.")
+                services.block_room(room, start, end, request.POST.get("reason", ""),
+                                    by=request.user.get_full_name() or request.user.get_username())
+                messages.success(request, f"{room} blocked {start:%d-%m} → {end:%d-%m-%Y}.")
+            except (services.StayConflict, ValueError) as exc:
+                messages.error(request, str(exc))
+        return redirect(local("/rooms/blocks/"))
+    t = services.today()
+    return render(request, "core/room_blocks.html", {
+        "blocks": RoomBlock.objects.filter(end__gt=t).select_related("room"),
+        "rooms": Room.objects.filter(is_active=True), "today": t,
+        "room_pk": request.GET.get("room", ""),
+    })

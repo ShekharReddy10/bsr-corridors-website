@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Block a room{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Block a room</h1>
+  <p class="muted">Keep a room out of bookings for some nights — repairs, painting, the owner’s family. It shows grey on the calendar.</p></div>
+  <a class="btn btn-ghost" href="{% url 'rooms' %}">Rooms</a>
+</div>
+<form method="post" class="card form-grid">{% csrf_token %}
+  <div class="field"><label for="bl-room">Room</label>
+    <select id="bl-room" name="room" required>{% for r in rooms %}<option value="{{ r.pk }}"{% if r.pk|stringformat:"s" == room_pk %} selected{% endif %}>{{ r.number }} — {{ r.room_type.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="bl-reason">Why</label><input id="bl-reason" name="reason" maxlength="120" placeholder="Painting, AC repair…"></div>
+  <div class="field"><label for="bl-start">From</label><input id="bl-start" type="date" name="start" value="{{ today|date:'Y-m-d' }}" required></div>
+  <div class="field"><label for="bl-end">Until (free again on)</label><input id="bl-end" type="date" name="end" required></div>
+  <div class="form-actions span-2"><button class="btn btn-primary">Block room</button></div>
+</form>
+<section class="card">
+  <h2>Blocked rooms</h2>
+  {% for b in blocks %}
+  <div class="stay-line"><span class="stay-line-main"><span class="room-badge">{{ b.room.number }}</span>
+    <span><b>{{ b.start|date:"D d-m" }} → {{ b.end|date:"D d-m-Y" }}</b><small>{{ b.reason|default:"No reason given" }}{% if b.by %} · by {{ b.by }}{% endif %}</small></span></span>
+    <form method="post" data-confirm="Unblock {{ b.room }} for these nights?">{% csrf_token %}<button class="btn btn-ghost btn-sm" name="delete" value="{{ b.pk }}">Unblock</button></form>
+  </div>
+  {% empty %}<p class="muted">No room is blocked.</p>{% endfor %}
+</section>
+{% endblock %}

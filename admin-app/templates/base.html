@@ -7,6 +7,11 @@
   <meta name="theme-color" content="{% if theme %}{{ theme.2 }}{% else %}#1f2a30{% endif %}">
   <title>{% block title %}Admin{% endblock %} · {% if item %}{{ HOTEL_NAME }}{% else %}{{ CLUSTER_NAME }}{% endif %}</title>
   <link rel="icon" href="{% static 'img/icon.png' %}">
+  <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+  <link rel="apple-touch-icon" href="{% static 'img/icon-192.png' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="BSR Admin">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
@@ -92,6 +97,7 @@
       {% else %}
       <a class="topbar-brand" href="{% url 'cluster_home' %}"><img src="{% static 'img/icon.png' %}" alt="" width="28" height="28"> {{ CLUSTER_NAME }}</a>
       {% endif %}
+      {% if item and item.kind == 'hotel' %}<form class="top-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search name, phone, room, booking ref" aria-label="Search stays"></form>{% endif %}
       {% if item and 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-top" %}{% endif %}
       {% block actions %}{% endblock %}
     </header>

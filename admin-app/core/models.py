@@ -40,6 +40,8 @@ class Room(models.Model):
     sort_order = models.PositiveIntegerField(default=0, help_text="Lower numbers show first in the calendar.")
     is_active = models.BooleanField(default=True, help_text="Inactive rooms are hidden but keep their history.")
     notes = models.TextField(blank=True)
+    needs_cleaning = models.BooleanField("Needs cleaning", default=False,
+                                         help_text="Set at check-out; housekeeping taps Cleaned")
 
     class Meta:
         db_table = "rooms"
@@ -611,3 +613,21 @@ class CashEntry(models.Model):
     class Meta:
         db_table = "cash_entries"
         ordering = ["-at"]
+
+
+class RoomBlock(models.Model):
+    """A room kept out of use for some nights (repairs, painting, owner's use): no booking can take those nights."""
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="blocks")
+    start = models.DateField("From")
+    end = models.DateField("Until (free again on)")
+    reason = models.CharField(max_length=120, blank=True, help_text="e.g. painting, AC repair, owner's family")
+    by = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "room_blocks"
+        ordering = ["start"]
+
+    def __str__(self):
+        return f"{self.room} blocked {self.start:%d-%m} → {self.end:%d-%m-%Y}"

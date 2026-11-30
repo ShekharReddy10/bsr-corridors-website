@@ -24,7 +24,7 @@ ALL = set().union(*ROLE_CAPS.values())
 _money = ["day_close", "revenue", "revenue_month", "revenue_overall", "revenue_month_share", "revenue_month_report", "revenue_lock",
           "settle", "revenue_password"]
 _expenses = ["expense_list", "expense_new", "expense_edit", "expense_receipt", "recurring_new", "recurring_edit"]
-_manage = ["rooms", "roomtype_new", "roomtype_edit", "room_new", "room_edit", "whatsapp", "wa_template_new",
+_manage = ["room_blocks", "rooms", "roomtype_new", "roomtype_edit", "room_new", "room_edit", "whatsapp", "wa_template_new",
            "wa_template_edit", "backups"]
 _deletes = {"payment_delete": "pay", "id_photo_delete": "work", "expense_delete": "expenses",
             "expense_receipt_delete": "expenses", "recurring_delete": "expenses", "settlement_delete": "money",
@@ -50,7 +50,7 @@ RULES.update({"pg_messages": ({"view"}, {"manage"}), "pg_message_new": ({"manage
 PG_TENANCY_ACTIONS = {"refund": {"pay"}}
 PG_RENT_ACTIONS = {"pay": {"pay"}, "pay-delete": {"pay", "delete"}, "link-ok": {"pay"}, "link-no": {"pay"},
                    "message": {"work"}}
-STAY_ACTIONS = {"payment": {"pay"}, "pay-not-received": {"pay"}, "refund": {"pay"}, "no-show": {"pay"},
+STAY_ACTIONS = {"payment": {"pay"}, "pay-not-received": {"pay"}, "refund": {"pay"}, "no-show": {"pay"}, "charge-stayed": {"pay"},
                 "delete": {"work", "delete"}}
 
 

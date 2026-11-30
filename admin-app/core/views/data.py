@@ -27,6 +27,12 @@ def export(request):
     if request.method == "POST" and form.is_valid():
         start, end, full = form.cleaned_data["start"], form.cleaned_data["end"], form.cleaned_data["include_full_ids"]
         AuditLog.record("export", f"Exported stays {start:%d-%m-%Y} → {end:%d-%m-%Y}{' with full IDs' if full else ''}")
+        if request.POST.get("action") == "register":
+            from cluster.current import name as hotel_name
+            from .. import register
+            response = HttpResponse(register.build(start, end, hotel_name(), full), content_type="application/pdf")
+            response["Content-Disposition"] = f'attachment; filename="guest-register-{start:%Y%m%d}-{end:%Y%m%d}.pdf"'
+            return response
         if request.POST.get("action") == "drive":
             run = gdrive.export_to_drive(start, end, full)
             (messages.success if run.ok else messages.error)(request, run.message)

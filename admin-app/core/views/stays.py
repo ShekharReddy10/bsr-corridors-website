@@ -27,7 +27,7 @@ def stay_list(request):
     q = request.GET.get("q", "").strip()
     if q:
         digits = "".join(c for c in q if c.isdigit())
-        cond = Q(guest__name__icontains=q)
+        cond = Q(guest__name__icontains=q) | Q(source_ref__icontains=q) | Q(room__number__iexact=q)
         if len(digits) >= 3:
             cond |= Q(guest__phone__icontains=digits[-10:]) | Q(guest__phone__icontains=q)
         stays = stays.filter(cond)
@@ -272,7 +272,13 @@ def stay_detail(request, pk):
     }
     context["checkout_confirm"] = _checkout_confirm(stay, context["next_room"])
     if stay.status == Stay.Status.CHECKED_OUT:
-        context["booked_check_out"] = services.booked_check_out(stay)
+        context["booked_check_out"] = booked = services.booked_check_out(stay)
+        if booked and stay.check_out and booked > stay.check_out and not stay.no_show:
+            booked_nights = (booked - stay.check_in).days
+            stayed = max(1, (stay.check_out - stay.check_in).days)
+            fair = (stay.total * stayed / booked_nights).quantize(Decimal("1"))
+            if fair < stay.total:
+                context["left_early"] = {"booked": booked_nights, "stayed": stayed, "fair": fair}
     return render(request, "core/stay_detail.html", context)
 
 
@@ -418,6 +424,10 @@ def stay_action(request, pk, action):
             keep = _money_in(request.POST.get("keep"), stay.amount_paid or Decimal(0))
             services.mark_no_show(stay, keep, by=request.user.get_full_name() or request.user.get_username())
             messages.success(request, f"Marked as no-show. {stay.room} is free again.")
+        elif action == "charge-stayed":
+            total = services.charge_nights_stayed(stay)
+            messages.success(request, f"Total is now ₹{total:,.0f} for the nights stayed."
+                             + (" Use Refund if money is to be given back." if stay.balance < 0 else ""))
         elif action == "refund":
             amount = _money_in(request.POST.get("amount"), Decimal(0))
             services.refund(stay, amount, request.POST.get("mode", ""), request.POST.get("reason", ""),

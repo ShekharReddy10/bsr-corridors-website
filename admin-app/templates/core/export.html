@@ -9,6 +9,7 @@
   <p class="muted small">Without “full ID numbers”, only the last 4 digits are included.</p>
   <div class="form-actions">
     <button class="btn btn-primary" name="action" value="download" data-no-busy>Download Excel</button>
+    <button class="btn btn-outline" name="action" value="register" data-no-busy title="Arrival, name, address, nationality, ID, room, persons, departure, phone — for the police">Guest register (PDF)</button>
     <button class="btn btn-outline" name="action" value="drive" {% if not drive_ready %}disabled title="Connect Google Drive first (see Settings)"{% endif %}>Save to Google Drive</button>
   </div>
   {% if not drive_ready %}<p class="muted small">Google Drive isn’t connected yet — see <a href="{% url 'settings' %}">Settings</a>.</p>{% endif %}
