@@ -11,12 +11,12 @@
 </div>
 
 <div class="stats day-stats">
-  <div class="stat"><small>Check-ins</small><b>{{ d.arrived|length }}</b></div>
-  <div class="stat"><small>Check-outs</small><b>{{ d.left|length }}</b></div>
-  {% if d.no_shows %}<div class="stat"><small>No-shows</small><b>{{ d.no_shows|length }}</b></div>{% endif %}
-  <div class="stat"><small>In-house tonight</small><b>{{ d.in_house }}</b></div>
-  <div class="stat"><small>Collected</small><b>{{ d.collected|inr }}</b></div>
-  <div class="stat"><small>Expenses</small><b>{{ d.spent|inr }}</b></div>
+  <div class="stat"><b>{{ d.arrived|length }}</b><span>Check-ins</span></div>
+  <div class="stat"><b>{{ d.left|length }}</b><span>Check-outs</span></div>
+  {% if d.no_shows %}<div class="stat"><b>{{ d.no_shows|length }}</b><span>No-shows</span></div>{% endif %}
+  <div class="stat"><b>{{ d.in_house }}</b><span>In-house tonight</span></div>
+  <div class="stat"><b>{{ d.collected|inr }}</b><span>Collected</span></div>
+  <div class="stat"><b>{{ d.spent|inr }}</b><span>Expenses</span></div>
 </div>
 
 <section class="card">

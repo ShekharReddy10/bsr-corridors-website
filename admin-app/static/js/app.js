@@ -43,11 +43,14 @@
   // Dates: the weekday shows next to every date box ("Sat 05-12"), so a wrong month or day is seen at once
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const showDay = (input) => {
-    let tag = input.nextElementSibling;
-    if (!tag || !tag.classList.contains("weekday")) {
+    // in the box's own label (never as an extra item in a row of buttons)
+    const label = input.id && document.querySelector(`label[for="${input.id}"]`);
+    if (!label) return;
+    let tag = label.querySelector(".weekday");
+    if (!tag) {
       tag = document.createElement("small");
       tag.className = "weekday muted";
-      input.after(tag);
+      label.append(tag);
     }
     const d = input.valueAsDate;
     tag.textContent = d ? ` ${DAYS[d.getUTCDay()]} ${String(d.getUTCDate()).padStart(2, "0")}-${String(d.getUTCMonth() + 1).padStart(2, "0")}` : "";

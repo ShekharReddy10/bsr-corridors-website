@@ -810,7 +810,6 @@ details.waive > summary { cursor: pointer; color: var(--ink-soft); }
 .photo-upload > .stage-actions { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 
 /* Day close */
-.day-stats .stat:last-child { grid-column: auto; }
 .big-number { font-size: 2rem; font-weight: 700; margin: 4px 0; }
 .head-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .refund summary, .no-show summary { cursor: pointer; }
@@ -848,3 +847,10 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 #history > summary::after { content: " ▾"; color: var(--ink-soft); }
 .btn.is-sent { opacity: .6; }
 .copy-field { width: 100%; max-width: 560px; font: inherit; font-size: .8rem; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+
+/* Today counters: 3 a row on tablets (6 in a row only when there's room) */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .stats { grid-template-columns: repeat(3, 1fr); }
+  .stats .stat:last-child { grid-column: auto; }
+}
+.weekday { font-weight: 400; margin-left: 6px; }

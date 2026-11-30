@@ -44,7 +44,7 @@
     {% else %}
     {% if 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-side" %}{% endif %}
     {% if 'work' in caps %}<a class="btn btn-primary sidebar-new" href="{% url 'stay_new' %}">+ New stay</a>{% endif %}
-    <form class="side-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search name, phone, room…" aria-label="Search stays"></form>
+    <form class="side-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search guest or room" aria-label="Search stays"></form>
     <nav>
       <a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}>Today</a>
       <a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}>Calendar</a>
