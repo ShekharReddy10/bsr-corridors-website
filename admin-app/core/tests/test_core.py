@@ -216,7 +216,7 @@ class ExtensionTests(TestCase):
         plan = services.plan_extension(s, s.check_out + timedelta(days=2))
         self.assertEqual(plan.full_nights, [T + timedelta(days=2)])
         self.assertFalse(plan.can_extend_in_place)
-        self.assertEqual(plan.split_rooms, [])  # no AC room free for the extra nights
+        self.assertEqual([r.number for r in plan.split_rooms], ["201"])  # no AC room free: other types offered too
         self.assertEqual([r.number for r in plan.move_rooms], ["201"])  # other type offered
         cont = services.extend_split(s, plan.new_check_out, self.rooms["201"], Decimal("2000"))
         self.assertEqual((cont.check_in, cont.total, cont.linked_to), (s.check_out, Decimal("2000"), s))
@@ -350,6 +350,34 @@ class ViewTests(TestCase):
         old.refresh_from_db()
         self.assertEqual((created.room.number, old.room.number), ("101", "103"))
         self.assertTrue(AuditLog.objects.filter(action="move", stay=old).exists())
+
+    def test_clash_popup_splits_booking_across_two_rooms(self):
+        """15 nights asked, 101 free only for the first 10: 101 for 10 nights, then another room for 5 — one invoice."""
+        from core import invoice
+        for r in ("102", "103"):  # every AC room taken from night 10, and 101 can't be freed by moving that booking
+            stay(make_guest(f"Busy {r}", f"+91 90000 0010{r[-1]}"), self.rooms[r], 0, 15)
+        later = stay(make_guest("Later", "+91 90000 00001"), self.rooms["101"], 10, 3)
+        new = {"g-phone": "+91 90000 00009", "g-name": "Long Stay", "s-num_guests": 2, "o-0-name": "Wife",
+               "s-check_out": (T + timedelta(days=15)).isoformat(), "s-total_amount": "15000", "s-amount_paid": "12000",
+               "s-source": "walk_in", "s-source_ref": ""}
+        r = self._new_stay_post(**new)
+        clash = r.context["clash"]
+        self.assertEqual((clash.split_until, [x.number for x in clash.split_rooms]), (T + timedelta(days=10), ["201"]))
+        self.assertContains(r, 'name="split_before" value="10000"')
+        self.assertContains(r, 'name="split_after" value="5000"')
+        r = self._new_stay_post(**new, resolve=f"split:{self.rooms['201'].pk}:{T + timedelta(days=10):%Y-%m-%d}",
+                                split_before="10000", split_after="6000")
+        first = Stay.objects.get(guest__name="Long Stay", linked_to=None)
+        cont = Stay.objects.get(linked_to=first)
+        self.assertRedirects(r, f"/stays/{first.pk}/", fetch_redirect_response=False)
+        self.assertEqual((first.room.number, first.check_out, first.total, first.amount_paid),
+                         ("101", T + timedelta(days=10), 10000, 10000))
+        self.assertEqual((cont.room.number, cont.check_in, cont.check_out, cont.total, cont.amount_paid, cont.status),
+                         ("201", T + timedelta(days=10), T + timedelta(days=15), 6000, 2000, Stay.Status.UPCOMING))
+        self.assertEqual(cont.other_guests.get().name, "Wife")
+        later.refresh_from_db()
+        self.assertEqual(later.room.number, "101")  # the later booking is untouched
+        self.assertEqual([(p.stay.room.number, p.amount) for p in invoice.build(first).parts], [("101", 10000), ("201", 6000)])
 
     def test_clash_popup_other_room_for_new_stay(self):
         stay(make_guest("Old Guest", "+91 90000 00001"), self.rooms["101"], 0, 2)
@@ -2285,6 +2313,25 @@ class RoomShiftTests(TestCase):
         text = parse_qs(urlparse(loc).query)["text"][0]
         self.assertIn(f"changed from Room 102 to Room 201, from {T:%a %d-%m-%Y}", text)
         self.assertIn(f"until {new.check_out:%a %d-%m-%Y}", text)
+
+    def test_extend_when_room_is_taken_moves_to_any_free_room_with_its_amount(self):
+        """Extend, but 101 is booked after: stay in 101, then another room (any type) for the extra nights."""
+        g = make_guest(name="Extender")
+        s = stay(g, self.rooms["101"], -1, 2, status=Stay.Status.CHECKED_IN, source="walk_in")
+        StayGuest.objects.create(stay=s, position=2, name="Friend")
+        for r in ("101", "102", "103"):
+            stay(make_guest(f"B{r}", f"+91 90000 0020{r[-1]}"), self.rooms[r], 1, 3)
+        to = f"{T + timedelta(days=3):%Y-%m-%d}"
+        r = self.client.post(f"/stays/{s.pk}/extend/", {"new_check_out": to, "amount": "2400"})
+        self.assertContains(r, "Move to <b>Room 201</b>")
+        r = self.client.post(f"/stays/{s.pk}/extend/", {"new_check_out": to, "amount": "2400", "choice": "split",
+                                                         "room": self.rooms["201"].pk})
+        cont = Stay.objects.get(linked_to=s)
+        self.assertRedirects(r, f"/stays/{s.pk}/?shifted=1", fetch_redirect_response=False)
+        self.assertEqual((cont.room.number, cont.check_in, cont.total), ("201", T + timedelta(days=1), 2400))
+        self.assertEqual(cont.other_guests.get().name, "Friend")
+        page = self.client.get(f"/stays/{s.pk}/?shifted=1").content.decode()
+        self.assertIn(f'/stays/{cont.pk}/whatsapp/?t={MessageTemplate.objects.get(name="Room shifted").pk}', page)
 
     def test_add_a_room_and_give_it_up_early(self):
         g = make_guest(name="Family")

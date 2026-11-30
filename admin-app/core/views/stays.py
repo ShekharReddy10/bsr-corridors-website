@@ -102,6 +102,11 @@ def stay_form(request, pk=None):
         if resolve.startswith("room:") and resolve[5:].isdigit():
             data = request.POST.copy()
             data["s-room"] = resolve[5:]
+        # "split:<room pk>:<date>": this room until <date>, then the other room for the rest of the dates.
+        split = None
+        parts = resolve.split(":")
+        if not stay and len(parts) == 3 and parts[0] == "split" and parts[1].isdigit() and parse_date(parts[2]):
+            split = (get_object_or_404(Room, pk=parts[1]), parse_date(parts[2]))
         guest = _guest_instance(request, stay)
         gform = GuestForm(data, instance=guest, prefix="g", require_contact=require_contact)
         sform = StayForm(data, instance=stay or Stay(), prefix="s")
@@ -119,13 +124,27 @@ def stay_form(request, pk=None):
                     new.guest = guest
                     if resolve == "move":
                         moved = services.move_blocking(new)
+                    if split:
+                        end, (split_room, until) = new.check_out, split
+                        if not end or not new.check_in < until < end:
+                            raise ValueError("Those dates changed — choose again.")
+                        before, after = services.split_amount(new, until)
+                        before = _money_in(request.POST.get("split_before"), before)
+                        after = _money_in(request.POST.get("split_after"), after)
+                        new.check_out, new.total_amount = until, before
                     services.save_stay(new, action="update" if stay else "create",
                                        summary=f"{'Updated' if stay else 'Created'} stay: {new.room}, "
                                                f"{new.dates_label}, ₹{new.amount_paid:,.0f} paid")
                     _save_other_guests(new, others.forms if others.management_form.is_valid() else [], wanted)
                     if checking_in and new.status == Stay.Status.UPCOMING:
                         services.check_in(new)
+                    if split:
+                        cont = services.continue_booking(new, split_room, end, after)
                 messages.success(request, f"{guest.name} checked in to {new.room}." if checking_in else f"Stay for {guest.name} saved.")
+                if split:
+                    messages.info(request, f"{new.room} {new.dates_label} (₹{new.total:,.0f}), then {cont.room} "
+                                           f"{cont.dates_label} (₹{cont.total:,.0f}) — one invoice. On "
+                                           f"{cont.check_in:%d-%m-%Y}, use Check in on the {cont.room} stay.")
                 for b, room in moved:
                     messages.info(request, f"{b.guest.name} ({b.dates_label}) moved to {room}.")
                 for reason in checks.check_stay(new):
@@ -133,9 +152,14 @@ def stay_form(request, pk=None):
                 if checking_in:
                     return redirect(local(f"/stays/{new.pk}/?welcome=1"))
                 return redirect("stay_detail", pk=new.pk)
-            except services.StayConflict as exc:
+            except (services.StayConflict, ValueError) as exc:
                 c = sform.cleaned_data
-                clash = services.plan_clash(c["room"], c["check_in"], c.get("check_out"), stay.pk if stay else None)
+                clash = services.plan_clash(c["room"], c["check_in"], c.get("check_out"), stay.pk if stay else None,
+                                            split=not stay)
+                if clash.split_until:
+                    clash.split_before, clash.split_after = services.split_amount(
+                        Stay(check_in=c["check_in"], check_out=c["check_out"], total_amount=c.get("total_amount") or 0),
+                        clash.split_until)
                 sform.add_error("room", str(exc))
                 if new_guest:  # its save was rolled back
                     gform.instance.pk = None
@@ -237,6 +261,9 @@ def stay_detail(request, pk):
         "just_checked_in": request.GET.get("welcome") == "1" and stay.status == Stay.Status.CHECKED_IN,
         "just_checked_out": request.GET.get("departed") == "1" and stay.status == Stay.Status.CHECKED_OUT,
         "wa_shifted": whatsapp.shift_message() if request.GET.get("shifted") == "1" and whatsapp.shift(stay) else None,
+        # "Room shifted" is sent from the stay in the room the guest moved to
+        "now_part": next((p for p in reversed(stay.chain()) if not p.is_void
+                          and p.room.number == (whatsapp.shift(stay) or {}).get("to")), stay),
     }
     if stay.status == Stay.Status.CHECKED_OUT:
         context["booked_check_out"] = services.booked_check_out(stay)
@@ -488,14 +515,17 @@ def extend(request, pk):
             try:
                 if choice in {"split", "move"}:
                     room = get_object_or_404(Room, pk=request.POST.get("room"))
+                    old_room = stay.room.number
                     if choice == "split":
                         cont = services.extend_split(stay, new_co, room, *money)
                         messages.success(request, f"Extended: {stay.guest.name} moves to {room} on {cont.check_in:%d-%m-%Y}.")
                     else:
                         move_start = min(max(stay.check_in, services.today()), stay.check_out)
-                        services.extend_move(stay, new_co, room, move_start, *money)
+                        cont = services.extend_move(stay, new_co, room, move_start, *money)
+                    whatsapp.record_shift(cont, old_room, cont.check_in)  # for the "Room shifted" message too
+                    if choice != "split":
                         messages.success(request, f"Extended: {stay.guest.name} moved to {room}, until {new_co:%d-%m-%Y}.")
-                    return _extended(request, stay, old_co, new_co, money[0], before, stay.root.pk, fetch)
+                    return _extended(request, stay, old_co, new_co, money[0], before, stay.root.pk, fetch, shifted=True)
                 plan = services.plan_extension(stay, new_co)
                 if plan.can_extend_in_place:
                     nights = f"+{plan.extra_nights} night{'s' if plan.extra_nights != 1 else ''}"
@@ -522,18 +552,19 @@ def extend(request, pk):
 
 
 @require_POST
-def _extended(request, stay, old_co, new_co, amount, before, show_pk, fetch):
+def _extended(request, stay, old_co, new_co, amount, before, show_pk, fetch, shifted=False):
     """After an extension: remember it for the “Stay extended” message, and open that message (page script)."""
     stay.refresh_from_db()
     whatsapp.record_extension(stay, old_co, new_co, amount, before)
     template = whatsapp.extension_message()
     last = [s for s in stay.chain() if not s.is_void][-1]  # after a room move, the room the guest is in now
     wa = local(f"/stays/{last.pk}/whatsapp/?t={template.pk}") if template and stay.guest.phone else ""
+    nxt = local(f"/stays/{show_pk}/" + ("?shifted=1" if shifted else ""))  # moved: offer "Room shifted" too
     if fetch:
-        return JsonResponse({"ok": True, "next": local(f"/stays/{show_pk}/"), "wa": wa})
+        return JsonResponse({"ok": True, "next": nxt, "wa": wa})
     if wa:
         messages.info(request, "Tap “Stay extended” under WhatsApp to send the guest the new dates and amount.")
-    return redirect("stay_detail", pk=show_pk)
+    return redirect(nxt)
 
 
 def payment_delete(request, pk, payment_pk):

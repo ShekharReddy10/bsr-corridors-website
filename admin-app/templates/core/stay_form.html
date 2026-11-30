@@ -118,7 +118,21 @@
     </div>
     {% endif %}
 
-    {% if not clash.moves and not clash.rooms %}
+    {% if clash.split_rooms %}
+    <div class="clash-option">
+      <p>{% if clash.moves or clash.rooms %}Or <b>split the stay</b>{% else %}<b>Split the stay</b>{% endif %}: Room {{ clash.room.number }} until {{ clash.split_until|date:"D d-m" }} (it’s free till then), then another room for the rest. One invoice for both.</p>
+      <div class="form-grid">
+        <div class="field"><label for="split-before">Room {{ clash.room.number }} part ₹</label><input id="split-before" name="split_before" value="{{ clash.split_before|floatformat:0 }}" inputmode="decimal"></div>
+        <div class="field"><label for="split-after">Second room part ₹</label><input id="split-after" name="split_after" value="{{ clash.split_after|floatformat:0 }}" inputmode="decimal"></div>
+      </div>
+      <p class="muted small">Shared by nights from the total — change either if the second room costs more or less.</p>
+      <div class="clash-rooms">
+        {% for room in clash.split_rooms %}<button class="btn btn-outline" name="resolve" value="split:{{ room.pk }}:{{ clash.split_until|date:'Y-m-d' }}">Then Room {{ room.number }} <small>{{ room.room_type.name }}</small></button>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if not clash.moves and not clash.rooms and not clash.split_rooms %}
     <p class="alert">No other {{ clash.room.room_type.name }} room is free for these dates. Change the dates or pick a different room type.</p>
     {% endif %}
     <button class="btn btn-ghost" type="button" data-close-dialog>Close &amp; edit</button>

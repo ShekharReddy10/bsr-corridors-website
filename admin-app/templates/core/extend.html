@@ -43,18 +43,18 @@
   <p class="muted small">Extension amount {{ amount|inr }}{% if paid %}, paid now {{ paid|inr }}{% endif %} — kept whichever option you choose.</p>
 
   <h2>Option A — stay in {{ stay.room }}, then move for the extra nights</h2>
-  <p class="muted small">Same room type ({{ stay.room.room_type.name }}). The guest moves on {{ stay.check_out|date:"D d-m-Y" }}.</p>
+  <p class="muted small">The guest moves on {{ stay.check_out|date:"D d-m-Y" }}; other guests and ID files go along. {{ stay.room.room_type.name }} rooms first. The extension amount above is for the new room.</p>
   {% if plan.split_rooms %}
     <div class="choice-list">
     {% for r in plan.split_rooms %}
       <form method="post" data-extend-wa>{% csrf_token %}
         <input type="hidden" name="new_check_out" value="{{ plan.new_check_out|date:'Y-m-d' }}"><input type="hidden" name="choice" value="split"><input type="hidden" name="room" value="{{ r.pk }}">
         <input type="hidden" name="amount" value="{{ amount }}"><input type="hidden" name="paid_now" value="{{ paid|default_if_none:'' }}"><input type="hidden" name="payment_mode" value="{{ mode }}">{% if form.via %}<input type="hidden" name="via" value="{{ form.cleaned_data.via }}">{% endif %}
-        <button class="btn btn-outline">Move to <b>Room {{ r.number }}</b> on {{ stay.check_out|date:"d-m" }}</button>
+        <button class="btn btn-outline">Move to <b>Room {{ r.number }}</b> on {{ stay.check_out|date:"d-m" }}{% if r.room_type_id != stay.room.room_type_id %} <small>{{ r.room_type.name }}</small>{% endif %}</button>
       </form>
     {% endfor %}
     </div>
-  {% else %}<p class="muted">No {{ stay.room.room_type.name }} room is free for those nights.</p>{% endif %}
+  {% else %}<p class="muted">No room is free for those nights.</p>{% endif %}
 
   <h2>Option B — move to another room {% if plan.move_start > stay.check_in %}from today{% else %}for the whole stay{% endif %}</h2>
   <p class="muted small">Free from {{ plan.move_start|date:"d-m" }} to {{ plan.new_check_out|date:"d-m-Y" }}. Same type listed first.</p>

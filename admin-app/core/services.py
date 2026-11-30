@@ -220,14 +220,45 @@ class Clash:
     blocking: list
     moves: list | None  # [(blocking_stay, new_room), …] or None if they can't all be moved
     rooms: list  # same-type rooms free for the whole stay
+    # Third way (new bookings): this room until it is next taken (split_until), then another room for the rest.
+    split_until: date | None = None
+    split_rooms: list = field(default_factory=list)
 
 
-def plan_clash(room: Room, start: date, end: date | None, stay_id=None) -> Clash:
+def plan_clash(room: Room, start: date, end: date | None, stay_id=None, split: bool = False) -> Clash:
     blocking = list(conflicts(room, start, end, exclude_ids=[stay_id]))
-    return Clash(room=room, blocking=blocking,
-                 moves=_reassign_blocking(room, blocking, in_house_too=True) if blocking else None,
-                 rooms=_nearest_first(room, free_rooms(start, end, room_type=room.room_type, exclude_room=room,
-                                                       exclude_ids=[stay_id])))
+    clash = Clash(room=room, blocking=blocking,
+                  moves=_reassign_blocking(room, blocking, in_house_too=True) if blocking else None,
+                  rooms=_nearest_first(room, free_rooms(start, end, room_type=room.room_type, exclude_room=room,
+                                                        exclude_ids=[stay_id])))
+    if split and blocking and end is not None:
+        until = min(b.check_in for b in blocking)
+        if start < until < end:
+            clash.split_until = until
+            clash.split_rooms = same_type_first(room, free_rooms(until, end, exclude_room=room, exclude_ids=[stay_id]))
+    return clash
+
+
+def same_type_first(room: Room, rooms) -> list[Room]:
+    """Rooms of the same type first (nearest first), then the others."""
+    return sorted(rooms, key=lambda r: (r.room_type_id != room.room_type_id, r.floor != room.floor, r.sort_order, r.number))
+
+
+def continue_booking(stay: Stay, room: Room, end: date, amount: Decimal) -> Stay:
+    """A booking split in two: `stay` holds its room until its check-out, then the guest continues in `room` until
+    `end` (a linked stay with its own price, on the same invoice). Paid money beyond the first part goes with it."""
+    with atomic():
+        cont = Stay(guest=stay.guest, room=room, check_in=stay.check_out, check_out=end, num_guests=stay.num_guests,
+                    kind=stay.kind, total_amount=amount, amount_paid=Decimal(0), payment_mode=stay.payment_mode,
+                    source=stay.source, source_ref=stay.source_ref, host=stay.host, status=Stay.Status.UPCOMING,
+                    form_c_filed=stay.form_c_filed, linked_to=stay.root, notes=f"Continues from {stay.room}.")
+        save_stay(cont, action="create", summary=f"Booking continues in {room} {cont.dates_label} "
+                                                 f"({stay.room} is taken) · ₹{amount:,.0f}")
+        _copy_people(stay, cont)
+        surplus = (stay.amount_paid or Decimal(0)) - stay.total
+        if surplus > 0:
+            _move_paid(stay, cont, surplus)
+    return cont
 
 
 def move_blocking(stay: Stay) -> list:
@@ -287,9 +318,7 @@ def plan_extension(stay: Stay, new_check_out: date) -> ExtensionPlan:
         if not plan.full_nights:
             plan.moves = _reassign_blocking(stay.room, blocking)
     if not plan.can_extend_in_place:
-        plan.split_rooms = list(
-            free_rooms(stay.check_out, new_check_out, room_type=stay.room.room_type, exclude_room=stay.room)
-        )
+        plan.split_rooms = same_type_first(stay.room, free_rooms(stay.check_out, new_check_out, exclude_room=stay.room))
         # The guest moves from today (never before check-in, never after the current check-out).
         plan.move_start = min(max(stay.check_in, today()), stay.check_out)
         rooms = free_rooms(plan.move_start, new_check_out, exclude_room=stay.room)
@@ -371,6 +400,7 @@ def extend_split(stay: Stay, new_check_out: date, room: Room, amount=Decimal(0),
             summary=f"Extended by moving to {room} for {stay.check_out:%d-%m-%Y} → {new_check_out:%d-%m-%Y} ({stay.room} was booked){_money(amount, paid)}",
         )
         AuditLog.record("extend", f"Continues in {room} from {stay.check_out:%d-%m-%Y} to {new_check_out:%d-%m-%Y}", stay)
+        _copy_people(stay, continuation)
     return continuation
 
 
@@ -416,6 +446,7 @@ def extend_move(stay: Stay, new_check_out: date, room: Room, move_start: date,
         save_stay(stay, action="move", summary=f"Moved out of {stay.room} on {move_start:%d-%m-%Y} (was until {old_check_out:%d-%m-%Y})")
         save_stay(continuation, action="extend",
                   summary=f"Moved in from {stay.room}; stays until {new_check_out:%d-%m-%Y}{_money(amount, paid)}")
+        _copy_people(stay, continuation)
     return continuation
 
 
