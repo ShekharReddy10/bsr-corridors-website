@@ -419,6 +419,127 @@ def extend_move(stay: Stay, new_check_out: date, room: Room, move_start: date,
     return continuation
 
 
+# ── Shifting room / adding a room during a stay ─────────────
+
+
+def split_amount(stay: Stay, at: date) -> tuple[Decimal, Decimal]:
+    """The stay's total shared by nights: (nights before `at`, nights from `at`), rounded to the rupee."""
+    total = stay.total
+    if not stay.check_out or stay.nights <= 0:
+        return total, Decimal(0)
+    before = max(0, min((at - stay.check_in).days, stay.nights))
+    first = (total * before / stay.nights).quantize(Decimal("1"))
+    return first, total - first
+
+
+def _copy_people(src: Stay, dst: Stay) -> None:
+    """The other guests and the ID files go with the guest to the new room."""
+    from .models import StayGuest, StayIdPhoto
+    for g in src.other_guests.all():
+        StayGuest.objects.create(stay=dst, position=g.position, name=g.name, phone=g.phone, id_type=g.id_type,
+                                 id_number=g.id_number)
+    for link in src.photo_links.all():
+        StayIdPhoto.objects.get_or_create(stay=dst, photo=link.photo, defaults={"added_by": link.added_by})
+
+
+def _move_paid(src: Stay, dst: Stay, amount: Decimal) -> None:
+    """Move `amount` of what was paid on src to dst — whole payment entries, newest first, splitting one if needed —
+    so each room shows what was paid for it, with the real dates (no correction entries)."""
+    left = amount
+    for p in src.payments.filter(amount__gt=0).order_by("-date", "-pk"):
+        if left <= 0:
+            break
+        if p.amount <= left:
+            p.stay = dst
+            p.save(update_fields=["stay"])
+            left -= p.amount
+        else:
+            p.amount -= left
+            p.save(update_fields=["amount"])
+            Payment.objects.create(stay=dst, amount=left, date=p.date, mode=p.mode, collected_by=p.collected_by,
+                                   note=(p.note + " · " if p.note else "") + f"part of a payment for {src.room}")
+            left = Decimal(0)
+    moved = amount - left
+    Stay.objects.filter(pk=src.pk).update(amount_paid=(src.amount_paid or Decimal(0)) - moved)
+    Stay.objects.filter(pk=dst.pk).update(amount_paid=(dst.amount_paid or Decimal(0)) + moved)
+    src.amount_paid = (src.amount_paid or Decimal(0)) - moved
+    dst.amount_paid = (dst.amount_paid or Decimal(0)) + moved
+
+
+def shift_room(stay: Stay, room: Room, at: date, amount_before: Decimal | None = None,
+               amount_after: Decimal | None = None) -> Stay:
+    """The guest moves to `room` from `at` (the night of `at` is in the new room) until their check-out.
+    The nights before stay in the old room: the stay is split in two linked stays, each with its own price, so the
+    invoice shows both rooms with their dates and amounts. Paid money beyond the old room's part goes with the guest.
+    Shifting on (or before) the arrival day just changes the room. Returns the stay now holding the guest."""
+    if not stay.is_active:
+        raise ValueError("Only an upcoming or checked-in stay can shift room.")
+    if room.pk == stay.room_id:
+        raise ValueError("Choose a different room.")
+    if stay.check_out and at >= stay.check_out:
+        raise ValueError("The shift date must be before the check-out date.")
+    if stay.status == Stay.Status.CHECKED_IN and at < today():
+        raise ValueError("A guest in the room shifts today or later.")
+    if amount_before is None or amount_after is None:
+        amount_before, amount_after = split_amount(stay, at)
+    with atomic():
+        if at <= stay.check_in:  # before any night was spent: the same stay, another room
+            old = stay.room
+            stay.room = room
+            stay.total_amount = amount_before + amount_after
+            return save_stay(stay, action="move", summary=f"Room changed {old} → {room}")
+        _lock_room(room)
+        clash = conflicts(room, at, stay.check_out, exclude_ids=[stay.pk])
+        if clash.exists():
+            raise StayConflict(clash)
+        now_moving = stay.status == Stay.Status.CHECKED_IN and at <= today()
+        old_check_out = stay.check_out
+        stay.check_out = at
+        stay.total_amount = amount_before
+        if now_moving:
+            stay.status = Stay.Status.CHECKED_OUT
+            stay.checked_out_at = timezone.now()
+        save_stay(stay, action="move", summary=f"Shifted to {room} from {at:%d-%m-%Y}: {stay.room} until then"
+                                               f" · ₹{amount_before:,.0f}")
+        new = Stay(guest=stay.guest, room=room, check_in=at, check_out=old_check_out, num_guests=stay.num_guests,
+                   kind=stay.kind, monthly_rent=stay.monthly_rent, total_amount=amount_after, amount_paid=Decimal(0),
+                   payment_mode=stay.payment_mode, source=stay.source, source_ref=stay.source_ref, host=stay.host,
+                   status=Stay.Status.CHECKED_IN if now_moving else Stay.Status.UPCOMING,
+                   checked_in_at=timezone.now() if now_moving else None, form_c_filed=stay.form_c_filed,
+                   linked_to=stay.root, notes=f"Shifted from {stay.room}.")
+        save_stay(new, action="move", summary=f"Shifted in from {stay.room} on {at:%d-%m-%Y}"
+                                              f" · ₹{amount_after:,.0f}")
+        _copy_people(stay, new)
+        surplus = (stay.amount_paid or Decimal(0)) - amount_before
+        if surplus > 0:
+            _move_paid(stay, new, surplus)
+    return new
+
+
+def add_room(stay: Stay, room: Room, start: date, end: date | None, amount: Decimal = Decimal(0),
+             num_guests: int = 1) -> Stay:
+    """Another room for the same guest (e.g. family joins): its own dates and price, linked to the stay so it is on
+    the same invoice. To give it up early, check it out (or cancel it) like any stay."""
+    if not stay.is_active:
+        raise ValueError("Rooms can be added only to an upcoming or checked-in stay.")
+    if end is not None and end <= start:
+        raise ValueError("The room’s last date must be after its first.")
+    if room.pk == stay.room_id:
+        raise ValueError("Choose another room — the guest already has this one.")
+    in_now = stay.status == Stay.Status.CHECKED_IN and start <= today()
+    extra = Stay(guest=stay.guest, room=room, check_in=start, check_out=end, num_guests=max(1, num_guests),
+                 kind=stay.kind if end is None else Stay.Kind.DAILY, total_amount=amount, amount_paid=Decimal(0),
+                 payment_mode=stay.payment_mode, source=stay.source, source_ref=stay.source_ref, host=stay.host,
+                 status=Stay.Status.CHECKED_IN if in_now else Stay.Status.UPCOMING,
+                 checked_in_at=timezone.now() if in_now else None, form_c_filed=stay.form_c_filed,
+                 linked_to=stay.root, notes=f"Extra room for {stay.guest.name} (with {stay.room}).")
+    with atomic():
+        save_stay(extra, action="create", summary=f"Extra room {room} added to {stay.guest.name}’s stay "
+                                                  f"({extra.dates_label}) · ₹{amount:,.0f}")
+        AuditLog.record("move", f"Added {room} for {extra.dates_label}", stay)
+    return extra
+
+
 # ── Check-in / check-out / payments ──────────────────────────
 
 

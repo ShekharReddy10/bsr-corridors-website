@@ -1,4 +1,5 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -200,9 +201,9 @@ def stay_detail(request, pk):
     context = {
         "stay": stay,
         "chain": chain if len(chain) > 1 else [],
-        "chain_total": sum(s.total for s in chain),
-        "chain_paid": sum(s.amount_paid for s in chain),
-        "chain_balance": sum(s.balance for s in chain),
+        "chain_total": sum(s.total for s in chain if not s.is_void),  # a cancelled extra room doesn't count
+        "chain_paid": sum(s.amount_paid for s in chain if not s.is_void),
+        "chain_balance": sum(s.balance for s in chain if not s.is_void),
         "logs": AuditLog.objects.filter(stay__in=chain).order_by("-at")[:50],
         "payment_form": PaymentForm(),
         "payments": list(stay.payments.all()),
@@ -375,6 +376,89 @@ def reveal_id(request, pk):
         raise Http404
     AuditLog.record("reveal_id", f"Viewed full {field.replace('_', ' ')} of {stay.guest.name}", stay)
     return HttpResponse(f'<span class="id-full">{escape(getattr(stay.guest, field))}</span>')
+
+
+def _money_in(value, default):
+    """An amount typed on the page (₹, whole rupees), or the default when it was left empty / hidden."""
+    from decimal import Decimal, InvalidOperation
+    try:
+        v = Decimal(str(value).replace(",", "").strip())
+        return v if v >= 0 else default
+    except (InvalidOperation, ValueError):
+        return default
+
+
+def shift_room(request, pk):
+    """Shift the guest to another room from a date: the nights before stay in the old room, the rest in the new one —
+    two linked stays, both on the invoice with their dates and prices."""
+    from cluster import money
+    stay = get_object_or_404(Stay.objects.select_related("guest", "room", "room__room_type"), pk=pk)
+    if not stay.is_active:
+        messages.error(request, "Only an upcoming or checked-in stay can shift room.")
+        return redirect("stay_detail", pk=pk)
+    t = services.today()
+    earliest = max(stay.check_in, t) if stay.status == Stay.Status.CHECKED_IN else stay.check_in
+    data = request.POST if request.method == "POST" else request.GET
+    at = parse_date(data.get("at") or "") or earliest
+    if at < earliest or (stay.check_out and at >= stay.check_out):
+        at = earliest
+    rooms = list(services.free_rooms(at, stay.check_out, exclude_room=stay.room, exclude_ids=[stay.pk]))
+    before, after = services.split_amount(stay, at)
+    if request.method == "POST":
+        room = next((r for r in rooms if str(r.pk) == request.POST.get("room")), None)
+        if room is None:
+            messages.error(request, "Choose a room that is free from that date.")
+        else:
+            if money.visible():
+                before = _money_in(request.POST.get("amount_before"), before)
+                after = _money_in(request.POST.get("amount_after"), after)
+            try:
+                now = services.shift_room(stay, room, at, before, after)
+                messages.success(request, f"{stay.guest.name} shifts to {room} from {at:%d-%m-%Y}. "
+                                          "The invoice shows both rooms.")
+                return redirect("stay_detail", pk=now.pk)
+            except (services.StayConflict, ValueError) as exc:
+                messages.error(request, str(exc))
+    return render(request, "core/stay_rooms.html", {
+        "stay": stay, "mode": "shift", "rooms": rooms, "at": at, "earliest": earliest,
+        "before": before, "after": after,
+        "nights_before": max(0, (at - stay.check_in).days),
+        "nights_after": (stay.check_out - at).days if stay.check_out else None,
+    })
+
+
+def add_room(request, pk):
+    """Another room for the same guest, for some or all of their nights: linked, on the same invoice."""
+    from cluster import money
+    stay = get_object_or_404(Stay.objects.select_related("guest", "room", "room__room_type"), pk=pk)
+    if not stay.is_active:
+        messages.error(request, "Rooms can be added only to an upcoming or checked-in stay.")
+        return redirect("stay_detail", pk=pk)
+    t = services.today()
+    data = request.POST if request.method == "POST" else request.GET
+    start = parse_date(data.get("start") or "") or max(stay.check_in, t)
+    end = parse_date(data.get("end") or "") or stay.check_out
+    if end and end <= start:
+        end = start + timedelta(days=1)
+    rooms = list(services.free_rooms(start, end, exclude_room=stay.room))
+    nights = (end - start).days if end else None
+    if request.method == "POST":
+        room = next((r for r in rooms if str(r.pk) == request.POST.get("room")), None)
+        if room is None:
+            messages.error(request, "Choose a room that is free for those dates.")
+        else:
+            amount = _money_in(request.POST.get("amount"), Decimal(0)) if money.visible() else Decimal(0)
+            guests = int(request.POST.get("num_guests") or 1) if (request.POST.get("num_guests") or "1").isdigit() else 1
+            try:
+                services.add_room(stay, room, start, end, amount, guests)
+                messages.success(request, f"{room} added for {stay.guest.name} ({start:%d-%m-%Y} → "
+                                          f"{end:%d-%m-%Y}). It’s on the same invoice." if end else f"{room} added.")
+                return redirect("stay_detail", pk=pk)
+            except (services.StayConflict, ValueError) as exc:
+                messages.error(request, str(exc))
+    return render(request, "core/stay_rooms.html", {
+        "stay": stay, "mode": "add", "rooms": rooms, "start": start, "end": end, "nights": nights,
+    })
 
 
 def extend(request, pk):

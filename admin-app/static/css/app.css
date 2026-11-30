@@ -804,3 +804,7 @@ details.waive > summary { cursor: pointer; color: var(--ink-soft); }
 .money-btn .btn { white-space: normal; text-align: center; }
 .link-btn { background: none; border: 0; padding: 2px 4px; color: var(--gold-dark, #9a7034); text-decoration: underline; cursor: pointer; font: inherit; min-height: 0; }
 .link-btn.small { font-size: .78rem; }
+/* "+ Upload Aadhaar file" per person; one "Upload all" for everyone */
+.idp-add.btn { height: auto; min-height: 32px; font-size: .82rem; border-style: dashed; color: var(--gold-dark, #9a7034); }
+.idp-line .stage-list { flex-basis: 100%; }
+.photo-upload > .stage-actions { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }

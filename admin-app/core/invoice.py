@@ -130,7 +130,8 @@ def number(stay: Stay, ps: list[Part] | None = None) -> str:
     ps = parts(stay) if ps is None else ps
     if not ps:
         return ""
-    end = ps[-1].end or today()
+    ends = [p.end for p in ps]
+    end = max(ends) if None not in ends else today()  # extra rooms may end after the last one to start
     came, went = arrived_at(ps), left_at(ps)
     return (f"{ps[0].start:%y%m%d}{f'{came:%H%M}' if came else ''}-"
             f"{end:%y%m%d}{f'{went:%H%M}' if went else ''}-{room_code(ps[-1].stay.room)}")

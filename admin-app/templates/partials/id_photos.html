@@ -1,20 +1,22 @@
 {% comment %}ID files for this stay (photos, PDFs, videos…), one line per person: numbered chips for the files ticked for
-this stay (tap to view), + to choose new ones (they wait in a list until "Upload all"), the guest's earlier files to tick
-— all in one "Use selected" — and Manage (whose ID / untick) tucked away.{% endcomment %}
+this stay (tap to view), "+ Upload Aadhaar file" for each person — the files wait in their lists until the one
+"Upload all" at the bottom sends everyone's together; the guest's earlier files to tick ("Use selected"); and
+"Delete or change files" (whose ID / delete a wrong file).{% endcomment %}
 <div class="idp">
+<form method="post" action="{% url 'id_photos_upload' stay.pk %}" enctype="multipart/form-data" class="photo-upload" data-stage data-busy-text="Uploading the ID files…">{% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
 {% for row in id_photo_rows %}
   <div class="idp-line">
     <span class="photo-person">{{ row.person }}</span>
     {% for p in row.used %}<a class="idp-chip idp-{{ p.kind }}" href="{% url 'id_photo' p.pk %}" target="_blank" rel="noopener" title="{{ p.name }}" data-viewer="ids" data-kind="{{ p.kind }}">{{ forloop.counter }}</a>{% empty %}<span class="idp-none">no ID</span>{% endfor %}
-    <form method="post" action="{% url 'id_photos_upload' stay.pk %}" enctype="multipart/form-data" class="photo-upload" data-stage data-busy-text="Uploading {{ row.person }}’s files…">{% csrf_token %}
-      <input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="person" value="{{ row.person }}">
-      <label class="idp-add" title="Add {{ row.person }}’s ID — photos, PDFs or videos"><span>+</span><input type="file" name="photo" multiple hidden data-stage-input accept="image/*,application/pdf"></label>
-      <button type="button" class="link-btn small" data-any-file title="Pick a video or any other kind of file">Video / other file</button>
-      <div class="stage-list" data-stage-list hidden></div>
-      <noscript><button class="btn btn-outline btn-sm">Upload</button></noscript>
-    </form>
+    <input type="hidden" name="person-{{ forloop.counter }}" value="{{ row.person }}">
+    <label class="btn btn-outline btn-sm idp-add" title="Add {{ row.person }}’s Aadhaar (photo or PDF)">+ Upload Aadhaar file<input type="file" name="photo-{{ forloop.counter }}" multiple hidden data-stage-input accept="image/*,application/pdf"></label>
+    <div class="stage-list" data-stage-list hidden></div>
   </div>
 {% endfor %}
+  <div class="stage-actions" data-stage-bar hidden></div>
+  <noscript><button class="btn btn-primary btn-sm">Upload all</button></noscript>
+</form>
 {% if has_earlier_photos %}
   <form method="post" action="{% url 'id_photos_use' stay.pk %}" class="idp-earlier" data-busy-text="Adding the files to this stay…">{% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
@@ -30,13 +32,13 @@ this stay (tap to view), + to choose new ones (they wait in a list until "Upload
 {% endif %}
 {% if has_stay_photos %}
   <details class="idp-manage">
-    <summary>Manage</summary>
+    <summary>Delete or change files</summary>
     {% for row in id_photo_rows %}{% for p in row.used %}
     <div class="idp-manage-row">
       <a href="{% url 'id_photo' p.pk %}" target="_blank" rel="noopener" title="{{ p.name }}" data-viewer="ids-manage" data-kind="{{ p.kind }}">{{ p.name }}</a>
       {% if photos_locked %}<span class="muted small" title="Checked out — kept as the record">🔒 locked</span>{% else %}
       {% if id_photo_rows|length > 1 %}<form method="post" action="{% url 'id_photo_person' stay.pk p.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><select name="person" class="photo-whose" aria-label="Whose ID is {{ p.name }}?" onchange="this.form.submit()">{% for r in id_photo_rows %}<option{% if r.person == row.person %} selected{% endif %}>{{ r.person }}</option>{% endfor %}</select></form>{% endif %}
-      <form method="post" action="{% url 'id_photo_unuse' stay.pk p.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-ghost btn-sm" title="Untick for this stay (stays saved for the guest)">Untick</button></form>
+      <form method="post" action="{% url 'id_photo_remove' stay.pk p.pk %}" class="inline-form" data-confirm="Delete {{ p.name }}? (Wrong file — it is removed for good. If it is also used on another stay, it is only taken off this one.)">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-ghost btn-sm warn" title="Wrong file: delete it">🗑 Delete</button></form>
       {% endif %}
     </div>
     {% endfor %}{% endfor %}

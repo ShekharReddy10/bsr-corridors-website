@@ -27,6 +27,8 @@
     </form>
   {% endif %}
   {% if stay.is_active and stay.check_out %}<a class="btn btn-outline" href="{% url 'stay_extend' stay.pk %}">Extend stay</a>{% endif %}
+  {% if stay.is_active %}<a class="btn btn-outline" href="{% url 'stay_shift' stay.pk %}">Shift room</a>
+  <a class="btn btn-outline" href="{% url 'stay_add_room' stay.pk %}">Add a room</a>{% endif %}
   {% if stay.is_active and stay.kind == 'monthly' %}
     <form method="post" action="{% url 'stay_action' stay.pk 'add-rent' %}" data-confirm="Add a month’s rent ({{ stay.monthly_rent|inr }}) to the total?">{% csrf_token %}<button class="btn btn-outline">Add month’s rent</button></form>
   {% endif %}
@@ -50,12 +52,12 @@
 {% include "partials/transfer_form.html" %}
 
 {% if just_checked_in and g.phone and wa_welcome or just_checked_in and g.phone and wa_caretaker %}
-  <div class="alert">Checked in.{% if wa_welcome %} <b>Welcome message</b> didn’t open in WhatsApp?
+  <div class="alert">Checked in.{% if wa_welcome %} Send the <b>welcome message</b> on WhatsApp:
     <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t=checkin" target="whatsapp">Send welcome message</a>{% endif %}
     {% if wa_caretaker %}<a class="btn btn-sm btn-outline" href="{% url 'stay_whatsapp' stay.pk %}?t={{ wa_caretaker.pk }}" target="whatsapp">Send {{ wa_caretaker.name|lower }}</a>{% endif %}</div>
 {% endif %}
 {% if just_checked_out and wa_departure and g.phone %}
-  <div class="alert">Checked out. <b>Departure message</b> didn’t open in WhatsApp?
+  <div class="alert">Checked out. Send the <b>departure message</b> on WhatsApp:
     <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t=checkout" target="whatsapp"{% if invoice_pending %} data-busy="Generating the invoice…"{% endif %}>Send departure message</a></div>
 {% endif %}
 
@@ -172,7 +174,8 @@
 
 {% if chain %}
 <section class="card">
-  <h2>Linked stays (room moves)</h2>
+  <h2>All rooms of this stay</h2>
+  <p class="muted small">Shifted rooms and extra rooms — one invoice. To give up an extra room early, open it and check it out.</p>
   {% for s in chain %}
     <div class="stay-line{% if s.pk == stay.pk %} is-current{% endif %}">
       <a class="stay-line-main" href="{% url 'stay_detail' s.pk %}"><span class="room-badge">{{ s.room.number }}</span>

@@ -2,6 +2,10 @@
 (function () {
   "use strict";
   const $ = (sel, root = document) => root.querySelector(sel);
+  // Phones (iPhone especially): never open WhatsApp in the same tap as an action. Safari switches to the new tab and
+  // drops the action (e.g. Check out didn't happen). The action is done first; the page then offers "Send message".
+  const PHONE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);  // iPad in desktop mode
 
   // Confirm before submitting forms marked data-confirm="…"
   document.addEventListener("submit", (e) => {
@@ -10,7 +14,7 @@
     // Check in / out: open the welcome / departure message in WhatsApp in the same tap, in the "whatsapp"
     // tab (reused for every message, so WhatsApp Web isn't opened twice), while the form still goes through.
     const wa = e.target.dataset && e.target.dataset.waOpen;
-    if (wa) window.open(wa, "whatsapp");
+    if (wa && !PHONE) window.open(wa, "whatsapp");
     if (e.target.dataset && e.target.dataset.busy) busy(e.target.dataset.busy, false);  // the page itself moves on to the result
   });
 
@@ -19,7 +23,7 @@
   // is saved, so the message shows the new paid / balance. Without JS the form posts normally.
   document.addEventListener("submit", (e) => {
     const form = e.target;
-    if (!form.matches || !form.matches("form[data-pay-wa]") || e.defaultPrevented) return;
+    if (PHONE || !form.matches || !form.matches("form[data-pay-wa]") || e.defaultPrevented) return;  // phones: posts normally
     e.preventDefault();
     const win = window.open("", "whatsapp");
     busy("Recording the payment…", false);
@@ -39,7 +43,7 @@
   // so the page shows it — nothing was changed by the first try.
   document.addEventListener("submit", (e) => {
     const form = e.target;
-    if (!form.matches || !form.matches("form[data-extend-wa]") || e.defaultPrevented) return;
+    if (PHONE || !form.matches || !form.matches("form[data-extend-wa]") || e.defaultPrevented) return;  // phones: posts normally
     e.preventDefault();
     const win = window.open("", "whatsapp");
     busy(form.dataset.busyText || "Extending the stay…", false);
@@ -263,48 +267,55 @@
     viewer.showModal();
   });
 
-  // Choosing ID files: they wait in a list (add more, remove any) until "Upload all", which sends them in one go.
+  // Choosing ID files: each person's "+ Upload Aadhaar file" adds to that person's list (remove any, add more); one
+  // "Upload all" at the bottom sends everyone's files together.
   const fmtSize = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
-  const MAX_FILE = 25 * 1048576, MAX_TOTAL = 60 * 1048576, MAX_FILES = 10;
+  const MAX_FILE = 25 * 1048576, MAX_TOTAL = 60 * 1048576, MAX_FILES = 20;
   document.querySelectorAll("form[data-stage]").forEach((form) => {
-    const input = form.querySelector("[data-stage-input]"), list = form.querySelector("[data-stage-list]");
-    if (!input || !list || typeof DataTransfer === "undefined") return;
-    let picked = [];
+    const inputs = Array.from(form.querySelectorAll("[data-stage-input]"));
+    if (!inputs.length || typeof DataTransfer === "undefined") return;
+    let bar = form.querySelector("[data-stage-bar]");
+    if (!bar) { bar = document.createElement("div"); bar.className = "stage-actions"; bar.hidden = true; form.append(bar); }
+    const slots = inputs.map((input) => {
+      const line = input.closest(".idp-line") || form;
+      return { input, list: line.querySelector("[data-stage-list]"), picked: [] };
+    }).filter((x) => x.list);
     const render = () => {
-      const dt = new DataTransfer();
-      picked.forEach((f) => dt.items.add(f));
-      input.files = dt.files;
-      list.hidden = picked.length === 0;
-      list.innerHTML = "";
-      const total = picked.reduce((n, f) => n + f.size, 0);
-      picked.forEach((f, i) => {
-        const row = document.createElement("div");
-        row.className = "stage-item" + (f.size > MAX_FILE ? " is-bad" : "");
-        const icon = f.type.startsWith("image/") ? "🖼" : f.type === "application/pdf" ? "📄" : f.type.startsWith("video/") ? "🎬" : "📎";
-        row.innerHTML = `<span class="stage-icon" aria-hidden="true">${icon}</span><span class="stage-name"></span>
-          <small class="muted"></small><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove">×</button>`;
-        row.querySelector(".stage-name").textContent = f.name;
-        row.querySelector("small").textContent = fmtSize(f.size) + (f.size > MAX_FILE ? " — over 25 MB" : "");
-        row.querySelector("button").addEventListener("click", () => { picked.splice(i, 1); render(); });
-        list.append(row);
+      let count = 0, total = 0, tooBig = false;
+      slots.forEach((slot) => {
+        const dt = new DataTransfer();
+        slot.picked.forEach((f) => dt.items.add(f));
+        slot.input.files = dt.files;
+        slot.list.hidden = slot.picked.length === 0;
+        slot.list.innerHTML = "";
+        slot.picked.forEach((f, i) => {
+          count += 1; total += f.size; tooBig = tooBig || f.size > MAX_FILE;
+          const row = document.createElement("div");
+          row.className = "stage-item" + (f.size > MAX_FILE ? " is-bad" : "");
+          const icon = f.type.startsWith("image/") ? "🖼" : f.type === "application/pdf" ? "📄" : f.type.startsWith("video/") ? "🎬" : "📎";
+          row.innerHTML = `<span class="stage-icon" aria-hidden="true">${icon}</span><span class="stage-name"></span>
+            <small class="muted"></small><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove">×</button>`;
+          row.querySelector(".stage-name").textContent = f.name;
+          row.querySelector("small").textContent = fmtSize(f.size) + (f.size > MAX_FILE ? " — over 25 MB" : "");
+          row.querySelector("button").addEventListener("click", () => { slot.picked.splice(i, 1); render(); });
+          slot.list.append(row);
+        });
       });
-      const problem = picked.some((f) => f.size > MAX_FILE) ? "Remove the files over 25 MB."
-        : picked.length > MAX_FILES ? `Up to ${MAX_FILES} files at a time.`
+      const problem = tooBig ? "Remove the files over 25 MB."
+        : count > MAX_FILES ? `Up to ${MAX_FILES} files at a time.`
         : total > MAX_TOTAL ? "Together over 60 MB — upload in two goes." : "";
-      const bar = document.createElement("div");
-      bar.className = "stage-actions";
-      bar.innerHTML = `<button class="btn btn-primary btn-sm">Upload all (${picked.length})</button>
+      bar.hidden = count === 0;
+      bar.innerHTML = `<button class="btn btn-primary">Upload all (${count})</button>
         <button type="button" class="btn btn-ghost btn-sm" data-stage-clear>Clear</button><small class="stage-problem"></small>`;
       bar.querySelector(".stage-problem").textContent = problem;
       bar.querySelector("button.btn-primary").disabled = Boolean(problem);
-      bar.querySelector("[data-stage-clear]").addEventListener("click", () => { picked = []; render(); });
-      if (picked.length) list.append(bar);
+      bar.querySelector("[data-stage-clear]").addEventListener("click", () => { slots.forEach((x) => { x.picked = []; }); render(); });
     };
-    input.addEventListener("change", () => {
-      const added = Array.from(input.files).filter((f) => !picked.some((p) => p.name === f.name && p.size === f.size));
-      picked = picked.concat(added);
+    slots.forEach((slot) => slot.input.addEventListener("change", () => {
+      const added = Array.from(slot.input.files).filter((f) => !slot.picked.some((p) => p.name === f.name && p.size === f.size));
+      slot.picked = slot.picked.concat(added);
       render();
-    });
+    }));
   });
 
   // "Select all" for the earlier ID files.
@@ -438,13 +449,6 @@
   };
   f("g-nationality").addEventListener("input", toggleForeign);
   toggleForeign();
-
-  // ── Room → capacity ──
-  const roomSel = f("s-room");
-  const roomMax = Object.fromEntries(
-    (roomSel.dataset.rooms || "").split(",").filter(Boolean).map((x) => x.split(":"))
-  );
-  roomSel.addEventListener("change", () => { if (roomMax[roomSel.value]) f("s-num_guests").max = roomMax[roomSel.value]; });
 
   // ── Monthly (open-ended) stays: show rent & deposit, check-out optional ──
   const kind = f("s-kind");

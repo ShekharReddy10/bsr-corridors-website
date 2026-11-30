@@ -1,0 +1,61 @@
+{% extends "base.html" %}{% load bsr %}
+{% block title %}{% if mode == 'shift' %}Shift room{% else %}Add a room{% endif %}{% endblock %}
+{% block content %}{% money_shown as money_open %}
+<div class="page-head">
+  <div><h1>{% if mode == 'shift' %}Shift room{% else %}Add a room{% endif %} · {{ stay.guest.name }}</h1>
+  <p class="muted">Now in {{ stay.room }} · {{ stay.check_in|date:"d-m-Y" }} → {% if stay.check_out %}{{ stay.check_out|date:"d-m-Y" }}{% else %}open (monthly){% endif %} · total {{ stay.total|inr }}, paid {{ stay.amount_paid|inr }}</p></div>
+  <a class="btn btn-ghost" href="{% url 'stay_detail' stay.pk %}">Back</a>
+</div>
+
+{% if mode == 'shift' %}
+<form method="get" class="card form-grid">
+  <div class="field"><label for="sh-at">Shift from (first night in the new room)</label>
+    <input id="sh-at" type="date" name="at" value="{{ at|date:'Y-m-d' }}" min="{{ earliest|date:'Y-m-d' }}"{% if stay.check_out %} max="{{ stay.check_out|date:'Y-m-d' }}"{% endif %} onchange="this.form.submit()"></div>
+  <p class="muted small span-2">{{ stay.room }}: {{ nights_before }} night{{ nights_before|pluralize }}{% if nights_before %} ({{ stay.check_in|date:"d-m" }} → {{ at|date:"d-m" }}){% endif %} · new room: {% if nights_after is not None %}{{ nights_after }} night{{ nights_after|pluralize }} ({{ at|date:"d-m" }} → {{ stay.check_out|date:"d-m" }}){% else %}from {{ at|date:"d-m" }}, open{% endif %}</p>
+</form>
+
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="at" value="{{ at|date:'Y-m-d' }}">
+  <h2>Free rooms from {{ at|date:"D d-m-Y" }}</h2>
+  {% if rooms %}
+  <div class="field"><label for="sh-room">New room</label>
+    <select id="sh-room" name="room" required>{% for r in rooms %}<option value="{{ r.pk }}">{{ r.number }} — {{ r.room_type.name }}</option>{% endfor %}</select></div>
+  {% if money_open %}
+  <div class="form-grid">
+    <div class="field"><label for="sh-before">Amount for {{ stay.room }} ({{ nights_before }} night{{ nights_before|pluralize }}) ₹</label><input id="sh-before" name="amount_before" value="{{ before|floatformat:0 }}" inputmode="decimal"></div>
+    <div class="field"><label for="sh-after">Amount for the new room ₹</label><input id="sh-after" name="amount_after" value="{{ after|floatformat:0 }}" inputmode="decimal"></div>
+  </div>
+  <p class="muted small">Filled in by sharing today’s total by nights — change either if the new room costs more or less. What was already paid beyond the first room’s part moves with the guest.</p>
+  {% else %}
+  <p class="muted small">The total is shared between the two rooms by nights. (Open the money to set different prices.)</p>
+  {% endif %}
+  <div class="form-actions"><button class="btn btn-primary">Shift {{ stay.guest.name }}</button></div>
+  {% else %}
+  <p class="muted">No room is free from {{ at|date:"d-m-Y" }}{% if stay.check_out %} to {{ stay.check_out|date:"d-m-Y" }}{% endif %}. Try another date.</p>
+  {% endif %}
+  <p class="muted small">{% if stay.status == 'checked_in' %}Shifting today: {{ stay.room }} is checked out now and the new room checked in, and {{ stay.room }} is free again. Shifting on a later day: the new room is booked from then; check the guest in to it that day.{% else %}The booking moves to the new room from that date.{% endif %} The invoice lists both rooms with their dates and amounts.</p>
+</form>
+
+{% else %}
+<form method="get" class="card form-grid">
+  <div class="field"><label for="ar-start">From</label><input id="ar-start" type="date" name="start" value="{{ start|date:'Y-m-d' }}" onchange="this.form.submit()"></div>
+  <div class="field"><label for="ar-end">Until (check-out)</label><input id="ar-end" type="date" name="end" value="{{ end|date:'Y-m-d' }}" onchange="this.form.submit()"></div>
+</form>
+
+<form method="post" class="card">{% csrf_token %}
+  <input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">
+  <h2>Free rooms {{ start|date:"d-m" }} → {{ end|date:"d-m" }}{% if nights %} · {{ nights }} night{{ nights|pluralize }}{% endif %}</h2>
+  {% if rooms %}
+  <div class="form-grid">
+    <div class="field"><label for="ar-room">Room</label>
+      <select id="ar-room" name="room" required>{% for r in rooms %}<option value="{{ r.pk }}">{{ r.number }} — {{ r.room_type.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="ar-guests">Guests in it</label><input id="ar-guests" name="num_guests" type="number" min="1" value="1" inputmode="numeric"></div>
+    {% if money_open %}<div class="field"><label for="ar-amount">Amount for this room ₹</label><input id="ar-amount" name="amount" value="" inputmode="decimal" placeholder="0"></div>{% endif %}
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">Add room</button></div>
+  {% else %}
+  <p class="muted">No room is free for these dates.</p>
+  {% endif %}
+  <p class="muted small">The extra room is linked to {{ stay.guest.name }}’s stay and on the same invoice. To give it up early, open it and check it out (or cancel it if they didn’t use it).</p>
+</form>
+{% endif %}
+{% endblock %}

@@ -121,46 +121,81 @@ def id_photo(request, pk):
 
 @require_POST
 def id_photos_upload(request, pk):
-    """New photos for a person on this stay: saved once for the guest and ticked for this stay. A photo already
-    saved for this guest (same file) isn't stored again — the saved one is ticked instead."""
+    """New ID files for the people on this stay, all in one go ("Upload all"): person-N names the person whose files
+    are in photo-N. Each file is saved once for the guest and ticked for this stay; one already saved for this guest
+    (same file) isn't stored again — the saved one is ticked instead."""
     stay = get_object_or_404(Stay.objects.select_related("guest"), pk=pk)
-    person = request.POST.get("person", "")
-    uploads = request.FILES.getlist("photo")
+    batches = []  # (person, uploads)
+    for key in sorted(k for k in request.POST if k.startswith("person-")):
+        uploads = request.FILES.getlist("photo-" + key.split("-", 1)[1])
+        if uploads:
+            batches.append((request.POST[key], uploads))
+    if request.POST.get("person") and request.FILES.getlist("photo"):  # older page: one person at a time
+        batches.append((request.POST["person"], request.FILES.getlist("photo")))
+    allowed = set(people(stay)) | set(stay.guest.id_photos.values_list("person", flat=True))
     try:
-        files.check_batch(uploads)
+        files.check_batch([u for _, ups in batches for u in ups])
         too_many = ""
     except files.BadFile as exc:
         too_many = str(exc)
-    if person not in people(stay) and not stay.guest.id_photos.filter(person=person).exists():
-        messages.error(request, "Choose whose ID this is.")
-    elif not uploads:
+    if not batches:
         messages.error(request, "Choose a file first.")
+    elif any(person not in allowed for person, _ in batches):
+        messages.error(request, "Choose whose ID this is.")
     elif too_many:
         messages.error(request, too_many)
     else:
-        n = stay.guest.id_photos.filter(person=person, stay=stay).count()
-        saved, already = 0, []
-        for upload in uploads:
-            sha = _fingerprint(upload)
-            if same := stay.guest.id_photos.filter(sha256=sha).first():
-                _link(stay, same)
-                already.append(same.name)
-                continue
-            name = photo_name(stay, person, n + saved + 1)
-            file_id, kind, full = store(request, upload, "ids", name)
-            if not file_id:
-                continue  # told the user; the others still go
-            _link(stay, IdPhoto.objects.create(guest=stay.guest, stay=stay, person=person, file_id=file_id,
-                                               name=full, sha256=sha, kind=kind))
-            saved += 1
-        if saved:
-            AuditLog.record("stay", f"{saved} ID file{'s' if saved > 1 else ''} saved for {person}", stay=stay)
-            messages.success(request, f"{saved} ID file{'s' if saved > 1 else ''} saved for {person}.")
+        done, already = [], []
+        for person, uploads in batches:
+            n = stay.guest.id_photos.filter(person=person, stay=stay).count()
+            saved = 0
+            for upload in uploads:
+                sha = _fingerprint(upload)
+                if same := stay.guest.id_photos.filter(sha256=sha).first():
+                    _link(stay, same)
+                    already.append(same.name)
+                    continue
+                name = photo_name(stay, person, n + saved + 1)
+                file_id, kind, full = store(request, upload, "ids", name)
+                if not file_id:
+                    continue  # told the user; the others still go
+                _link(stay, IdPhoto.objects.create(guest=stay.guest, stay=stay, person=person, file_id=file_id,
+                                                   name=full, sha256=sha, kind=kind))
+                saved += 1
+            if saved:
+                done.append(f"{saved} for {person}")
+        if done:
+            AuditLog.record("stay", f"ID files saved: {', '.join(done)}", stay=stay)
+            messages.success(request, f"ID files saved: {', '.join(done)}.")
         if already:
             AuditLog.record("stay", f"ID photo sent again, not stored twice — ticked for this stay: "
                                     f"{', '.join(already)}", stay=stay)
             messages.info(request, f"Already saved for this guest, so not stored again — ticked for this stay: "
                                    f"{', '.join(already)}.")
+    return _back(request, local(f"/stays/{pk}/"))
+
+
+@require_POST
+def id_photo_remove(request, pk, photo_pk):
+    """A wrong file: delete it for good (Drive too) — or, if another stay uses it too, only take it off this one.
+    Not once this stay is checked out (its files are the record)."""
+    stay = get_object_or_404(Stay, pk=pk)
+    link = get_object_or_404(StayIdPhoto.objects.select_related("photo"), stay=stay, photo_id=photo_pk)
+    p = link.photo
+    if locked(stay):
+        messages.error(request, "This stay is checked out — its ID files are kept as the record.")
+    elif p.links.exclude(stay=stay).exists():
+        link.delete()
+        AuditLog.record("stay", f"ID file taken off this stay (used on another stay too): {p.name}", stay=stay)
+        messages.success(request, f"{p.name} taken off this stay (another stay still uses it).")
+    else:
+        try:
+            gdrive.delete_file(p.file_id)
+        except Exception:
+            log.exception("Couldn't delete %s from Drive", p.file_id)
+        p.delete()
+        AuditLog.record("stay", f"Deleted wrong ID file {p.name}", stay=stay)
+        messages.success(request, f"{p.name} deleted.")
     return _back(request, local(f"/stays/{pk}/"))
 
 

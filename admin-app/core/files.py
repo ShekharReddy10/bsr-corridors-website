@@ -14,7 +14,7 @@ from . import photos
 
 MAX_FILE = 25 * 1024 * 1024  # per file
 MAX_TOTAL = 60 * 1024 * 1024  # per upload (several files at once)
-MAX_FILES = 10
+MAX_FILES = 20
 
 KINDS = ("image", "pdf", "video", "file")
 

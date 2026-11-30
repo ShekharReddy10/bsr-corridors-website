@@ -131,10 +131,6 @@ class StayForm(forms.ModelForm):
         self.fields["room"].label_from_instance = lambda r: f"{r.number} — {r.room_type.name}" + (
             " (maintenance)" if r.status == Room.Status.MAINTENANCE else ""
         )
-        # Expose each room's capacity to the page script.
-        self.fields["room"].widget.attrs["data-rooms"] = ",".join(
-            f"{r.pk}:{r.room_type.max_guests}" for r in self.fields["room"].queryset
-        )
         # Host: pick from the names on the Settings page; keep an old name that has since been removed.
         names = host_names()
         if self.instance.host and self.instance.host not in names:
@@ -184,8 +180,8 @@ class StayForm(forms.ModelForm):
             self.add_error("check_out", "Check-out must be at least one day after check-in.")
         if not check_out and data.get("kind") != Stay.Kind.MONTHLY:
             self.add_error("check_out", "Enter a check-out date, or choose “Monthly” for an open-ended stay.")
-        if room and data.get("num_guests") and data["num_guests"] > room.room_type.max_guests:
-            self.add_error("num_guests", f"{room.room_type.name} allows up to {room.room_type.max_guests} guests.")
+        if data.get("num_guests") and data["num_guests"] > MAX_OTHER_GUESTS + 1:  # no per-room limit (the user, 2026-11-30)
+            self.add_error("num_guests", f"Up to {MAX_OTHER_GUESTS + 1} guests on one stay.")
         if room and room.status == Room.Status.MAINTENANCE and (not self.instance.pk or self.instance.room_id != room.pk):
             self.add_error("room", "This room is under maintenance.")
         if data.get("source") not in Stay.DIRECT_SOURCES and not data.get("host") and self.hosts:
@@ -252,12 +248,10 @@ MAX_OTHER_GUESTS = 9
 
 
 def other_guests_formset(stay: Stay, data=None):
-    """Rows for guests 2…N. Enough empty rows for the largest room type."""
-    from django.db.models import Max
+    """Rows for guests 2…N: any number of guests on a stay (no per-room limit), up to MAX_OTHER_GUESTS more."""
     from django.forms import inlineformset_factory
 
-    largest = RoomType.objects.aggregate(m=Max("max_guests"))["m"] or 2
-    rows = max(1, min(MAX_OTHER_GUESTS, largest - 1))
+    rows = MAX_OTHER_GUESTS
     existing = stay.other_guests.count() if stay.pk else 0
     FormSet = inlineformset_factory(Stay, StayGuest, form=StayGuestForm, extra=max(0, rows - existing),
                                     can_delete=False, max_num=MAX_OTHER_GUESTS)

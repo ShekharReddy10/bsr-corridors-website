@@ -375,9 +375,11 @@ class ViewTests(TestCase):
         r = self._new_stay_post(**{"g-nationality": "British", "g-id_type": "passport", "g-id_number": "X1",
                                    "g-phone": "+44 7700 900111", "checkin": "1"})
         self.assertContains(r, "Required for foreign nationals")
-        r = self._new_stay_post(**{"s-num_guests": 3})
-        self.assertContains(r, "allows up to 2 guests")
+        r = self._new_stay_post(**{"s-num_guests": 11})
+        self.assertContains(r, "Up to 10 guests")
         self.assertEqual(Stay.objects.count(), 0)
+        self._new_stay_post(**{"s-num_guests": 4})  # more than the room type's 2: allowed (no limit per room)
+        self.assertEqual(Stay.objects.get().num_guests, 4)
 
     def test_extend_flow(self):
         s = stay(make_guest(), self.rooms["101"], 0, 2)
@@ -823,7 +825,7 @@ class RevenueTests(TestCase):
         # other nights are still due.
         s = stay(make_guest(), self.rooms["101"], -1, 3, status=Stay.Status.CHECKED_IN, amount_paid=Decimal(2000))
         month = T.replace(day=1)
-        in_month = sum(1 for k in range(-1, 2) if T + timedelta(days=k) >= month)
+        in_month = sum(1 for k in range(-1, 2) if (T + timedelta(days=k)).replace(day=1) == month)  # month-end safe
         received = Decimal(1500) if T - timedelta(days=1) >= month else 0
         rows = {x["room"].number: x for x in revenue.rooms_for_month(revenue.build(), month)}
         self.assertEqual((rows["101"]["received"], rows["101"]["due_total"]), (received, 1500 * in_month - received))
@@ -1802,6 +1804,37 @@ class PhotoTests(TestCase):
             up.assert_not_called()
         self.assertContains(r, "over 25 MB")
 
+    def test_everyones_files_in_one_upload_and_wrong_file_deleted(self):
+        from unittest import mock
+        g = make_guest(name="Ravi Kumar")
+        s = stay(g, self.rooms["101"], 0, 2, num_guests=2)
+        StayGuest.objects.create(stay=s, position=2, name="Sita")
+        page = self.client.get(f"/stays/{s.pk}/").content.decode()
+        self.assertEqual(page.count("+ Upload Aadhaar file"), 2)
+        self.assertEqual(page.count("data-stage-bar"), 1)  # one "Upload all" for everyone
+        self.assertNotIn("Video / other file", page)
+        ids = iter(f"drive-{i}" for i in range(1, 20))
+        with mock.patch("core.gdrive.upload_file", side_effect=lambda *a: next(ids)), \
+                mock.patch("core.gdrive.delete_file") as rm:
+            r = self.client.post(f"/stays/{s.pk}/id-photos/upload/", {
+                "person-1": "Ravi Kumar", "photo-1": [self._photo("red"), self._photo("green")],
+                "person-2": "Sita", "photo-2": [self._photo("blue")]}, follow=True)
+            self.assertContains(r, "2 for Ravi Kumar, 1 for Sita")
+            self.assertEqual(sorted(s.id_photos.values_list("person", flat=True)), ["Ravi Kumar", "Ravi Kumar", "Sita"])
+            wrong = s.id_photos.get(person="Sita")
+            self.assertContains(self.client.get(f"/stays/{s.pk}/"), "Delete or change files")
+            self.client.post(f"/stays/{s.pk}/id-photos/{wrong.pk}/remove/")
+            rm.assert_called_once_with("drive-3")
+            self.assertFalse(IdPhoto.objects.filter(pk=wrong.pk).exists())
+            # Used on another stay too: only taken off this one.
+            other = stay(g, self.rooms["102"], 3, 1)
+            keep = s.id_photos.first()
+            StayIdPhoto.objects.create(stay=other, photo=keep)
+            self.client.post(f"/stays/{s.pk}/id-photos/{keep.pk}/remove/")
+            self.assertTrue(IdPhoto.objects.filter(pk=keep.pk).exists())
+            self.assertFalse(s.id_photos.filter(pk=keep.pk).exists())
+            self.assertEqual(rm.call_count, 1)
+
     def test_today_reminds_missing_id_photos_after_check_in(self):
         g = make_guest(name="Ravi Kumar")
         s = stay(g, self.rooms["101"], 0, 2, num_guests=2)
@@ -2188,6 +2221,56 @@ class FreeRoomAfterCheckoutTests(TestCase):
         self.assertIsNotNone(old.room_released_at)
         self.assertIsNone(done.room_released_at)  # its nights were all before it left: nothing to free
         self.assertIn(rooms["101"], services.free_rooms(t, t + timedelta(days=1)))
+
+
+class RoomShiftTests(TestCase):
+    """Shift room during a stay (two linked stays, both on the invoice) and add / give up an extra room."""
+
+    def setUp(self):
+        _, _, self.rooms = make_rooms()
+        self.client.force_login(staff("shift-admin"))
+        from cluster.testing import open_money
+        open_money(self.client)
+
+    def test_shift_after_two_nights_splits_rooms_prices_and_payments(self):
+        from core import invoice
+        g = make_guest(name="Guest A")
+        s = stay(g, self.rooms["102"], -2, 4, status=Stay.Status.CHECKED_IN, source="walk_in")  # 4 nights, ₹6,000
+        services.add_payment(s, Decimal(6000), "upi")
+        StayGuest.objects.create(stay=s, position=2, name="Sita")
+        page = self.client.get(f"/stays/{s.pk}/shift/").content.decode()
+        self.assertIn('value="3000"', page)  # 2 nights each side: shared by nights
+        r = self.client.post(f"/stays/{s.pk}/shift/", {"at": f"{T:%Y-%m-%d}", "room": self.rooms["201"].pk,
+                                                       "amount_before": "3000", "amount_after": "3600"})
+        s.refresh_from_db()
+        new = Stay.objects.get(linked_to=s)
+        self.assertRedirects(r, f"/stays/{new.pk}/", fetch_redirect_response=False)
+        self.assertEqual((s.status, s.check_out, s.total, s.amount_paid), (Stay.Status.CHECKED_OUT, T, 3000, 3000))
+        self.assertEqual((new.status, new.room, new.check_in, new.total, new.amount_paid),
+                         (Stay.Status.CHECKED_IN, self.rooms["201"], T, 3600, 3000))
+        self.assertEqual(sum(p.amount for p in new.payments.all()), 3000)  # the payment's share went with the guest
+        self.assertEqual(new.other_guests.get().name, "Sita")
+        self.assertIn(self.rooms["102"], services.free_rooms(T, T + timedelta(days=1)))  # old room free again
+        parts = invoice.build(new).parts
+        self.assertEqual([(p.stay.room.number, p.start, p.end, p.amount) for p in parts],
+                         [("102", s.check_in, T, 3000), ("201", T, T + timedelta(days=2), 3600)])
+        self.assertContains(self.client.get(f"/stays/{new.pk}/"), "All rooms of this stay")
+
+    def test_add_a_room_and_give_it_up_early(self):
+        g = make_guest(name="Family")
+        s = stay(g, self.rooms["101"], 0, 3, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.client.post(f"/stays/{s.pk}/add-room/", {"start": f"{T:%Y-%m-%d}", "end": f"{T + timedelta(days=3):%Y-%m-%d}",
+                                                      "room": self.rooms["102"].pk, "amount": "4500", "num_guests": "3"})
+        extra = Stay.objects.get(linked_to=s)
+        self.assertEqual((extra.room, extra.status, extra.total, extra.num_guests),
+                         (self.rooms["102"], Stay.Status.CHECKED_IN, 4500, 3))
+        from core import invoice
+        self.assertEqual(len(invoice.build(s).parts), 2)
+        self.client.post(f"/stays/{extra.pk}/check-out/")  # gives the extra room up early
+        extra.refresh_from_db()
+        self.assertEqual(extra.status, Stay.Status.CHECKED_OUT)
+        s.refresh_from_db()
+        self.assertEqual(s.status, Stay.Status.CHECKED_IN)  # the guest's own room is untouched
 
 
 class MoneyPrivacyTests(TestCase):
