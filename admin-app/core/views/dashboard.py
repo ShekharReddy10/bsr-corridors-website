@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from .. import checks, revenue
+from .. import checks, revenue, services
 from ..models import AuditLog, BackupRun, MaintenanceLog, Room, Stay, StayIdPhoto
 from .. import services
 from ..services import today
@@ -23,6 +23,14 @@ def ids_missing(in_house) -> list[tuple]:
         if n < need:
             out.append((s, n, need))
     return out
+
+
+def _drive_health():
+    from .. import gdrive
+    try:
+        return gdrive.health()
+    except Exception:  # never let the check break the Today page
+        return {"ok": True}
 
 
 def dashboard(request):
@@ -43,8 +51,14 @@ def dashboard(request):
     ]
     arrivals = list(live.filter(status=Stay.Status.UPCOMING, check_in=t).order_by("room__number"))
     late_arrivals = list(live.filter(status=Stay.Status.UPCOMING, check_in__lt=t, check_out__gt=t).order_by("check_in"))
+    for s in arrivals + late_arrivals:  # the next room of a shifted / split stay: a move, not a new arrival
+        prev = services.previous_part(s) if s.linked_to_id else None
+        s.moves_from = prev.room.number if prev else ""
     in_house = list(in_house)
     departures = [s for s in in_house if s.check_out == t]
+    for s in departures:  # goes on in another room of the same stay: Check out moves them there
+        nxt = services.next_part(s) if (s.linked_to_id or s.continuations.exists()) else None
+        s.moves_to = nxt.room.number if nxt else ""
     overdue_departures = [s for s in in_house if s.check_out and s.check_out < t]
     day_after = t + timedelta(days=2)
     upcoming = live.filter(status=Stay.Status.UPCOMING)
@@ -89,6 +103,8 @@ def dashboard(request):
             .order_by("next_due", "date")),
         "missed": list(upcoming.filter(check_out__lte=t).order_by("check_in")),
         "last_backup": BackupRun.objects.filter(kind=BackupRun.Kind.BACKUP).first(),
+        "last_good_backup": BackupRun.objects.filter(kind=BackupRun.Kind.BACKUP, ok=True).first(),
+        "drive": _drive_health(),
     }
     return render(request, "core/dashboard.html", context)
 

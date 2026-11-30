@@ -299,3 +299,29 @@ def save_last_months_report_if_missing(today_: date) -> str:
 
     last = (today_.replace(day=1) - timedelta(days=1)).replace(day=1)
     return "" if report_link(last) else save_monthly_report(last)
+
+
+def health(max_age_minutes: int = 30) -> dict:
+    """Is Google Drive working for this property? {"ok", "error", "connected"} — checked with one small call at most
+    every 30 minutes (remembered), so the Today page can warn before uploads and invoices start failing."""
+    import json
+    from datetime import timedelta
+    from django.utils import timezone
+    if not is_configured():
+        return {"ok": False, "connected": False, "error": "Google Drive is not connected."}
+    raw = AppSetting.get("drive_health")
+    if raw:
+        d = json.loads(raw)
+        from datetime import datetime
+        age = max_age_minutes if d.get("ok") else 5  # a problem is looked at again soon (e.g. after reconnecting)
+        if timezone.now() - datetime.fromisoformat(d["at"]) < timedelta(minutes=age):
+            return d
+    try:
+        _service().about().get(fields="user(emailAddress)").execute()
+        d = {"ok": True, "connected": True, "error": ""}
+    except Exception as exc:  # expired / revoked sign-in, network
+        log.warning("Drive check failed: %s", exc)
+        d = {"ok": False, "connected": True, "error": str(exc)[:200]}
+    d["at"] = timezone.now().isoformat()
+    AppSetting.put("drive_health", json.dumps(d))
+    return d

@@ -72,6 +72,13 @@
     {% endfor %}
   </div>
 {% endif %}
+{% if not drive.ok %}
+  <div class="alert alert-error"><b>{% if drive.connected %}Google Drive isn’t working{% else %}Google Drive isn’t connected{% endif %}</b> — ID files, receipts and invoices can’t be saved to Drive.
+    {% if item %}<a href="{% url 'item_edit' item.code %}#drive">Reconnect Drive</a>{% endif %}</div>
+{% endif %}
+{% if last_good_backup and last_good_backup.started_at|timesince_days > 2 %}
+  <div class="alert"><b>No backup for {{ last_good_backup.started_at|timesince_days }} days</b> (last {{ last_good_backup.started_at|date:"d-m H:i" }}) — <a href="{% url 'backups' %}">see backups</a></div>
+{% endif %}
 {% if last_backup and not last_backup.ok %}
   <div class="alert alert-error"><b>Last backup failed</b> ({{ last_backup.started_at|date:"d-m H:i" }}): {{ last_backup.message|truncatechars:160 }} — <a href="{% url 'backups' %}">see backups</a></div>
 {% endif %}

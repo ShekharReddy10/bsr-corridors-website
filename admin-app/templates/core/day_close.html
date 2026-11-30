@@ -1,0 +1,64 @@
+{% extends "base.html" %}{% load bsr %}
+{% block title %}Day close{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Day close · {{ d.day|date:"D d-m-Y" }}</h1>
+  <p class="muted">Everything that happened today, the money in and out, and the cash the desk holds.</p></div>
+  <div class="head-actions">
+    <a class="btn btn-ghost btn-sm" href="?d={{ prev|date:'Y-m-d' }}">← {{ prev|date:"d-m" }}</a>
+    {% if next %}<a class="btn btn-ghost btn-sm" href="?d={{ next|date:'Y-m-d' }}">{{ next|date:"d-m" }} →</a>{% endif %}
+  </div>
+</div>
+
+<div class="stats day-stats">
+  <div class="stat"><small>Check-ins</small><b>{{ d.arrived|length }}</b></div>
+  <div class="stat"><small>Check-outs</small><b>{{ d.left|length }}</b></div>
+  {% if d.no_shows %}<div class="stat"><small>No-shows</small><b>{{ d.no_shows|length }}</b></div>{% endif %}
+  <div class="stat"><small>In-house tonight</small><b>{{ d.in_house }}</b></div>
+  <div class="stat"><small>Collected</small><b>{{ d.collected|inr }}</b></div>
+  <div class="stat"><small>Expenses</small><b>{{ d.spent|inr }}</b></div>
+</div>
+
+<section class="card">
+  <h2>Money in</h2>
+  {% for mode, amount in d.by_mode.items %}<p>{{ mode }}: <b>{{ amount|inr }}</b></p>{% empty %}<p class="muted">No payments recorded.</p>{% endfor %}
+  {% if d.refunds %}<p class="muted">Includes refunds given: {{ d.refunds|inr }}</p>{% endif %}
+  {% if d.payments %}<details><summary class="link-btn small">All {{ d.payments|length }} payment{{ d.payments|pluralize }}</summary>
+    {% for p in d.payments %}<p class="small"><a href="{% url 'stay_detail' p.stay_id %}">{{ p.stay.room.number }} · {{ p.stay.guest.name }}</a> — {{ p.amount|inr }} {{ p.get_mode_display }}{% if p.collected_by %} · {{ p.collected_by }}{% endif %}{% if p.note %} · {{ p.note }}{% endif %}</p>{% endfor %}
+  </details>{% endif %}
+  <h2>Money out</h2>
+  {% for e in d.expenses %}<p class="small">{{ e.reason }} — {{ e.amount|inr }} {{ e.get_payment_mode_display }}</p>{% empty %}<p class="muted">No expenses.</p>{% endfor %}
+  <h2>Still due</h2>
+  <p>In-house guests: <b>{{ d.due_in_house|inr }}</b> · Guests who left today: <b>{{ d.due_left_today|inr }}</b></p>
+</section>
+
+{% if d.day == today %}
+<section class="card">
+  <h2>Cash with the desk</h2>
+  {% if cash.amount is None %}
+    <p class="muted">Count the cash in the drawer once to start; from then on the app keeps it up to date (cash payments in, cash expenses and hand-overs out).</p>
+  {% else %}
+    <p class="big-number">{{ cash.amount|inr }}</p>
+    <p class="muted small">Counted {{ cash.count|inr }} on {{ cash.since|date:"d-m h:i A" }} · + cash payments {{ cash.pays|inr }} · − cash expenses {{ cash.spent|inr }} · − handed over {{ cash.handed|inr }}</p>
+  {% endif %}
+  <div class="form-grid">
+    <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="kind" value="handover">
+      <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="₹" required aria-label="Cash handed over">
+      <input name="to" placeholder="Handed to (owner, bank…)" aria-label="Handed to">
+      <button class="btn btn-outline btn-sm">Hand over cash</button></form>
+    <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="kind" value="count">
+      <input name="amount" type="number" min="0" step="1" inputmode="decimal" placeholder="₹ counted" required aria-label="Cash counted">
+      <button class="btn btn-outline btn-sm">Counted the cash</button></form>
+  </div>
+  {% if entries %}<details><summary class="link-btn small">Last entries</summary>
+    {% for e in entries %}<p class="small">{{ e.at|date:"d-m h:i A" }} · {{ e.get_kind_display }} {{ e.amount|inr }}{% if e.to %} to {{ e.to }}{% endif %}{% if e.by %} · by {{ e.by }}{% endif %}</p>{% endfor %}
+  </details>{% endif %}
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Send to the owner</h2>
+  <pre class="wa-preview">{{ text }}</pre>
+  <a class="btn btn-primary" href="{{ wa_url }}" target="_blank" rel="noopener">Send on WhatsApp</a>
+</section>
+{% endblock %}

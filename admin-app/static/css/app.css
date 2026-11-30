@@ -808,3 +808,10 @@ details.waive > summary { cursor: pointer; color: var(--ink-soft); }
 .idp-add.btn { height: auto; min-height: 32px; font-size: .82rem; border-style: dashed; color: var(--gold-dark, #9a7034); }
 .idp-line .stage-list { flex-basis: 100%; }
 .photo-upload > .stage-actions { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+
+/* Day close */
+.day-stats .stat:last-child { grid-column: auto; }
+.big-number { font-size: 2rem; font-weight: 700; margin: 4px 0; }
+.head-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.refund summary, .no-show summary { cursor: pointer; }
+.refund[open] .pay-form { margin-top: 8px; }

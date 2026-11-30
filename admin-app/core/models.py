@@ -11,7 +11,13 @@ class RoomType(models.Model):
     name = models.CharField(max_length=60, unique=True, help_text="e.g. Luxury AC Room")
     is_ac = models.BooleanField("Air-conditioned", default=True)
     bed_type = models.CharField(max_length=60, default="King-size bed")
-    max_guests = models.PositiveSmallIntegerField(default=2)
+    max_guests = models.PositiveSmallIntegerField("Guests included in the rate", default=2)
+    rate = models.DecimalField("Rate per night (₹)", max_digits=10, decimal_places=2, default=0,
+                               help_text="Fills in the total on new bookings (nights × rate); it can still be changed")
+    weekend_rate = models.DecimalField("Fri & Sat night rate (₹)", max_digits=10, decimal_places=2, default=0,
+                                       help_text="Leave 0 to use the normal rate")
+    extra_guest_rate = models.DecimalField("Each extra guest, per night (₹)", max_digits=10, decimal_places=2, default=0,
+                                           help_text="For guests beyond the number included")
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -172,6 +178,7 @@ class Stay(models.Model):
     transferred_to = models.CharField("Transferred to (hotel)", max_length=120, blank=True)
     transfer_reason = models.CharField("Reason for transfer", max_length=200, blank=True)
     form_c_filed = models.BooleanField("Form C filed", default=False)
+    no_show = models.BooleanField("No-show", default=False, help_text="Never arrived: the amount kept is charged as one night")
     # Which of us is looking after this guest (just a label; the list of names is in AppSetting "hosts").
     host = models.CharField(max_length=40, blank=True)
     notes = models.TextField(blank=True)
@@ -584,3 +591,23 @@ class AppSetting(models.Model):
     @classmethod
     def put(cls, key: str, value: str) -> None:
         cls.objects.update_or_create(key=key, defaults={"value": value})
+
+
+class CashEntry(models.Model):
+    """The desk's cash drawer: a count of the cash in it (sets where it stands), or cash handed over (to the owner,
+    the bank). Cash with the desk now = last count + cash payments since − cash expenses since − handed over since."""
+
+    class Kind(models.TextChoices):
+        COUNT = "count", "Counted"
+        HANDOVER = "handover", "Handed over"
+
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    amount = models.DecimalField("Amount (₹)", max_digits=12, decimal_places=2)
+    to = models.CharField("Handed to", max_length=60, blank=True)
+    by = models.CharField("Done by", max_length=60, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        db_table = "cash_entries"
+        ordering = ["-at"]

@@ -47,6 +47,7 @@
       <a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}>Guests</a>
       <a href="{% url 'rooms' %}" {% if 'room' in url and url != 'room_month' %}aria-current="page"{% endif %}>Rooms</a>
       {% if 'money' in caps %}<a href="{% url 'revenue' %}" {% if url == 'revenue' %}aria-current="page"{% endif %}>Revenue</a>{% endif %}
+      {% if 'money' in caps %}<a href="{% url 'day_close' %}" {% if url == 'day_close' %}aria-current="page"{% endif %}>Day close</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
       <a href="{% url 'whatsapp' %}" {% if url == 'whatsapp' or 'wa_' in url %}aria-current="page"{% endif %}>WhatsApp</a>
       {% if 'export' in caps %}<a href="{% url 'export' %}" {% if url == 'export' %}aria-current="page"{% endif %}>Export</a>{% endif %}

@@ -8,6 +8,22 @@
   const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);  // iPad in desktop mode
 
+  // A second tap while the first is still going (slow network) does nothing: the form's buttons are switched off for
+  // a few seconds once it is really sent (after the other handlers, so the tapped button's value still goes along).
+  document.addEventListener("submit", (e) => {
+    const form = e.target;
+    if (form.target === "whatsapp" || (form.method || "").toLowerCase() !== "post") return;
+    setTimeout(() => {
+      if (e.defaultPrevented) return;  // "Cancel" on a question, or a page script took over
+      const btns = Array.from(form.querySelectorAll("button:not([type=button])"));
+      btns.forEach((b) => { b.disabled = true; b.classList.add("is-busy"); });
+      setTimeout(() => btns.forEach((b) => { b.disabled = false; b.classList.remove("is-busy"); }), 8000);
+    }, 0);
+  });
+  window.addEventListener("pageshow", (e) => {  // back button: buttons work again
+    if (e.persisted) document.querySelectorAll("button.is-busy").forEach((b) => { b.disabled = false; b.classList.remove("is-busy"); });
+  });
+
   // Confirm before submitting forms marked data-confirm="…"
   document.addEventListener("submit", (e) => {
     const msg = e.target.dataset && e.target.dataset.confirm;
@@ -528,6 +544,29 @@
     update();
   });
   ["s-check_out", "s-total_amount", "s-amount_paid"].forEach((n) => f(n).addEventListener("input", update));
+
+  // ── Rate per room type (new bookings): total = nights × rate (Fri/Sat rate, extra guests), until typed by hand ──
+  const ratesEl = $("#room-rates");
+  if (ratesEl) {
+    const rates = JSON.parse(ratesEl.textContent);
+    const totalIn = f("s-total_amount");
+    let typed = !!parseFloat(totalIn.value);
+    totalIn.addEventListener("input", () => { typed = !!totalIn.value; });
+    const fill = () => {
+      const r = rates[f("s-room").value];
+      if (typed || !r || kind.value === "monthly" || !ci.value || !co.value) return;
+      let sum = 0;
+      const extra = Math.max(0, (parseInt(guestsInput.value, 10) || 1) - r.included) * r.extra;
+      for (let d = ci.valueAsDate; d < co.valueAsDate; d.setUTCDate(d.getUTCDate() + 1)) {
+        const wd = d.getUTCDay();  // 5 Fri, 6 Sat
+        sum += ((wd === 5 || wd === 6) && r.weekend ? r.weekend : r.rate) + extra;
+      }
+      if (sum > 0) { totalIn.value = Math.round(sum); update(); }
+    };
+    ["s-room", "s-check_in", "s-check_out", "s-num_guests", "s-kind"].forEach((n) => f(n) && f(n).addEventListener("change", fill));
+    guestsInput.addEventListener("input", fill);
+    fill();
+  }
   update();
 
   // ── Returning guest autofill (new stays only) ──

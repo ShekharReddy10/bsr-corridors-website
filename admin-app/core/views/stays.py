@@ -175,9 +175,13 @@ def stay_form(request, pk=None):
         gform = GuestForm(instance=guest, prefix="g", require_contact=require_contact)
         sform = StayForm(instance=stay, initial=initial, prefix="s")
         others = other_guests_formset(stay or Stay())
+    # Rates per room (from its type) — the page fills in the total of a new booking: nights × rate (+ extra guests)
+    rates = {} if stay else {str(r.pk): {"rate": float(r.room_type.rate), "weekend": float(r.room_type.weekend_rate),
+                                         "extra": float(r.room_type.extra_guest_rate), "included": r.room_type.max_guests}
+                             for r in Room.objects.filter(is_active=True).select_related("room_type") if r.room_type.rate}
     return render(request, "core/stay_form.html",
                   {"stay": stay, "gform": gform, "sform": sform, "others": others, "checking_in": checking_in,
-                   "today": services.today(), "clash": clash})
+                   "today": services.today(), "clash": clash, "room_rates": rates})
 
 
 def upcoming(request):
@@ -262,12 +266,34 @@ def stay_detail(request, pk):
         "just_checked_out": request.GET.get("departed") == "1" and stay.status == Stay.Status.CHECKED_OUT,
         "wa_shifted": whatsapp.shift_message() if request.GET.get("shifted") == "1" and whatsapp.shift(stay) else None,
         # "Room shifted" is sent from the stay in the room the guest moved to
+        "next_room": services.next_part(stay) if stay.status == Stay.Status.CHECKED_IN else None,
         "now_part": next((p for p in reversed(stay.chain()) if not p.is_void
                           and p.room.number == (whatsapp.shift(stay) or {}).get("to")), stay),
     }
+    context["checkout_confirm"] = _checkout_confirm(stay, context["next_room"])
     if stay.status == Stay.Status.CHECKED_OUT:
         context["booked_check_out"] = services.booked_check_out(stay)
     return render(request, "core/stay_detail.html", context)
+
+
+def _checkout_confirm(stay, next_room) -> str:
+    """The question asked before Check out: early / late check-out, and money still due for the whole stay."""
+    from cluster import money
+    if stay.status != Stay.Status.CHECKED_IN or next_room:
+        return ""
+    t, parts = services.today(), []
+    if stay.check_out and stay.check_in < t < stay.check_out:
+        parts.append(f"Guest is booked until {stay.check_out:%d-%m-%Y}. Check out today (early checkout)?")
+    elif stay.check_out and t > stay.check_out:
+        parts.append(f"Guest was booked only until {stay.check_out:%d-%m-%Y}. If they stayed the extra nights, tap "
+                     f"Cancel and use Extend first so those nights are charged.")
+    due = whatsapp.due(stay)
+    if due > 0:
+        amount = f"₹{due:,.0f}" if money.visible() else "Money"
+        parts.append(f"{amount} is still due for this stay. Tap Cancel to record the payment or send a UPI link first.")
+    if parts:
+        parts.append("Check out anyway?" if due > 0 or len(parts) > 1 else "")
+    return " ".join(p for p in parts if p)
 
 
 @require_POST
@@ -279,6 +305,11 @@ def stay_action(request, pk, action):
                 messages.info(request, f"Add {stay.guest.name}’s phone and address to check in.")
                 return redirect(local(f"/stays/{stay.pk}/edit/?checkin=1"))
             services.check_in(stay)
+            prev = getattr(stay, "_moved_from", None)
+            if prev:  # moving on from the room before (shift / split): no welcome message again
+                messages.success(request, f"{stay.guest.name} moved from {prev.room} to {stay.room}. "
+                                          f"{prev.room} is checked out.")
+                return redirect("stay_detail", pk=stay.pk)
             messages.success(request, f"{stay.guest.name} checked in to {stay.room}.")
             return redirect(local(f"/stays/{stay.pk}/?welcome=1"))
         elif action == "add-rent":
@@ -286,6 +317,11 @@ def stay_action(request, pk, action):
             messages.success(request, f"Added a month’s rent ₹{stay.monthly_rent:,.0f}. Total is now ₹{stay.total:,.0f}.")
         elif action == "check-out":
             services.check_out(stay)
+            cont = getattr(stay, "_moved_to", None)
+            if cont:  # the stay goes on in another room from today: not a departure
+                messages.success(request, f"{stay.guest.name} checked out of {stay.room} and checked in to "
+                                          f"{cont.room} (the next room of this stay).")
+                return redirect("stay_detail", pk=cont.pk)
             messages.success(request, f"{stay.guest.name} checked out of {stay.room}.")
             invoice.on_check_out(request, stay)
             return redirect(local(f"/stays/{stay.pk}/?departed=1"))
@@ -329,6 +365,16 @@ def stay_action(request, pk, action):
                     return JsonResponse({"ok": False, "wa": ""})
             else:
                 c = form.cleaned_data
+                from datetime import timedelta as _td
+                from django.utils import timezone as _tz
+                same = stay.payments.filter(amount=c["amount"], mode=c["mode"] or "",
+                                            created_at__gte=_tz.now() - _td(seconds=90)).exists()
+                if same and not request.POST.get("again"):  # a second tap (slow network): not recorded twice
+                    messages.warning(request, f"₹{c['amount']:,.0f} was just recorded a moment ago — not added again. "
+                                              f"If the guest really paid twice, record it once more after a minute.")
+                    if request.headers.get("X-Requested-With") == "fetch":
+                        return JsonResponse({"ok": True, "wa": ""})
+                    return redirect(local(f"/stays/{stay.pk}/#payment"))
                 services.add_payment(stay, c["amount"], c["mode"], c["collected_by"], c["date"], c["note"])
                 messages.success(request, f"Payment of ₹{c['amount']:,.0f} recorded.")
                 req = stay.payment_requests.filter(pk=request.POST.get("pay_request") or 0).first()
@@ -368,6 +414,15 @@ def stay_action(request, pk, action):
                 else:
                     messages.warning(request, f"Invoice {no} {done}, but couldn’t be saved to Google Drive — "
                                               f"please try Update invoice again.")
+        elif action == "no-show":
+            keep = _money_in(request.POST.get("keep"), stay.amount_paid or Decimal(0))
+            services.mark_no_show(stay, keep, by=request.user.get_full_name() or request.user.get_username())
+            messages.success(request, f"Marked as no-show. {stay.room} is free again.")
+        elif action == "refund":
+            amount = _money_in(request.POST.get("amount"), Decimal(0))
+            services.refund(stay, amount, request.POST.get("mode", ""), request.POST.get("reason", ""),
+                            by=request.user.get_full_name() or request.user.get_username())
+            messages.success(request, f"Refund of ₹{amount:,.0f} recorded.")
         elif action == "shorten":
             form = ShortenForm(request.POST)
             if form.is_valid():

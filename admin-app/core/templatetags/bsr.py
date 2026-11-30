@@ -34,6 +34,13 @@ def inr(value):
 
 
 @register.filter
+def timesince_days(value):
+    """Whole days since a date-time (0 for today)."""
+    from django.utils import timezone
+    return (timezone.now() - value).days if value else 0
+
+
+@register.filter
 def invoice_pending(stay):
     """The stay has an invoice to make that isn't generated yet (it's made at check-out / with the message)."""
     from ..invoice import pending

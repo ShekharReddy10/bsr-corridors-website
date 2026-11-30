@@ -2527,3 +2527,91 @@ class PermissionTableTests(TestCase):
         page = self.client.get("/")
         self.assertContains(page, "Check money")  # the code is asked again
         self.assertRedirects(self.client.get("/revenue/"), "/money/unlock/?next=/revenue/", fetch_redirect_response=False)
+
+
+class DeskPainPointTests(TestCase):
+    """Pain points P1: moving on to the next room, balance at check-out, no-show, refund, rates, day close, double tap."""
+
+    def setUp(self):
+        _, _, self.rooms = make_rooms()
+        self.client.force_login(staff("desk-admin"))
+        open_money(self.client)
+
+    def test_checking_out_on_the_shift_day_moves_the_guest_on(self):
+        s = stay(make_guest(name="Mover"), self.rooms["101"], -2, 2, status=Stay.Status.CHECKED_IN, source="walk_in")
+        nxt = services.extend_split(s, T + timedelta(days=2), self.rooms["201"], Decimal(3000))
+        page = self.client.get("/").content.decode()
+        self.assertIn("Moves to 201 today", page)
+        self.assertIn("Check out &amp; move to 201", self.client.get(f"/stays/{s.pk}/").content.decode())
+        r = self.client.post(f"/stays/{s.pk}/check-out/")
+        self.assertRedirects(r, f"/stays/{nxt.pk}/", fetch_redirect_response=False)
+        s.refresh_from_db(); nxt.refresh_from_db()
+        self.assertEqual((s.status, nxt.status), (Stay.Status.CHECKED_OUT, Stay.Status.CHECKED_IN))
+
+    def test_move_in_from_the_next_room_checks_out_the_first(self):
+        s = stay(make_guest(name="Mover2"), self.rooms["101"], -2, 2, status=Stay.Status.CHECKED_IN, source="walk_in")
+        nxt = services.extend_split(s, T + timedelta(days=2), self.rooms["201"], Decimal(3000))
+        self.assertIn("Moves from 101", self.client.get("/").content.decode())
+        self.client.post(f"/stays/{nxt.pk}/check-in/")
+        s.refresh_from_db(); nxt.refresh_from_db()
+        self.assertEqual((s.status, nxt.status), (Stay.Status.CHECKED_OUT, Stay.Status.CHECKED_IN))
+
+    def test_check_out_warns_about_money_due(self):
+        s = stay(make_guest(name="Owes"), self.rooms["101"], -1, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        self.assertContains(self.client.get(f"/stays/{s.pk}/"), "₹1,500 is still due for this stay")
+
+    def test_no_show_keeps_the_advance_and_frees_the_room(self):
+        from core import revenue
+        s = stay(make_guest(name="Ghost"), self.rooms["101"], 0, 3, source="walk_in")
+        services.add_payment(s, Decimal(2000), "upi")
+        self.client.post(f"/stays/{s.pk}/no-show/", {"keep": "1500"})
+        s.refresh_from_db()
+        self.assertTrue(s.no_show)
+        self.assertEqual((s.status, s.total, s.amount_paid), (Stay.Status.CHECKED_OUT, 1500, 1500))
+        self.assertEqual(s.payments.order_by("pk").last().amount, -500)  # the rest refunded
+        self.assertIn(self.rooms["101"], services.free_rooms(T, T + timedelta(days=3)))
+        self.assertContains(self.client.get(f"/stays/{s.pk}/"), "No-show")
+
+    def test_refund(self):
+        s = stay(make_guest(name="Refunded"), self.rooms["101"], 0, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        services.add_payment(s, Decimal(3000), "cash")
+        self.client.post(f"/stays/{s.pk}/refund/", {"amount": "1500", "mode": "cash", "reason": "deposit back"})
+        s.refresh_from_db()
+        self.assertEqual(s.amount_paid, 1500)
+        self.assertEqual(s.payments.order_by("pk").last().note, "Refund: deposit back")
+        self.client.post(f"/stays/{s.pk}/refund/", {"amount": "5000"})
+        s.refresh_from_db()
+        self.assertEqual(s.amount_paid, 1500)  # more than was paid: refused
+
+    def test_rates_offered_to_the_booking_form(self):
+        t = self.rooms["101"].room_type
+        t.rate, t.weekend_rate, t.extra_guest_rate = 2000, 2500, 300
+        t.save()
+        r = self.client.get("/stays/new/")
+        rates = json.loads(r.content.decode().split('id="room-rates" type="application/json">')[1].split("</script>")[0])
+        self.assertEqual(rates[str(self.rooms["101"].pk)], {"rate": 2000.0, "weekend": 2500.0, "extra": 300.0, "included": 2})
+        self.assertNotIn(str(self.rooms["201"].pk), rates)  # no rate set for that type
+
+    def test_payment_tapped_twice_is_recorded_once(self):
+        s = stay(make_guest(name="Twice"), self.rooms["101"], 0, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        for _ in range(2):
+            self.client.post(f"/stays/{s.pk}/payment/", {"amount": "1000", "mode": "cash"})
+        s.refresh_from_db()
+        self.assertEqual(s.amount_paid, 1000)
+
+    def test_day_close_and_cash_drawer(self):
+        from core.models import CashEntry
+        self.client.post("/day/", {"kind": "count", "amount": "500"})
+        s = stay(make_guest(name="Payer"), self.rooms["101"], 0, 1, status=Stay.Status.CHECKED_IN, source="walk_in")
+        services.add_payment(s, Decimal(1500), "cash")
+        services.add_payment(s, Decimal(1000), "upi")
+        Expense.objects.create(reason="Milk", amount=Decimal(100), payment_mode="cash")
+        self.client.post("/day/", {"kind": "handover", "amount": "1000", "to": "Owner"})
+        r = self.client.get("/day/")
+        self.assertEqual(r.context["cash"]["amount"], Decimal(900))  # 500 + 1500 − 100 − 1000
+        self.assertEqual(r.context["d"].collected, Decimal(2500))
+        self.assertIn("Cash with the desk now: ₹900", r.context["text"])
+        self.assertEqual(CashEntry.objects.count(), 2)
+
+    def test_today_page_warns_when_drive_is_not_connected(self):
+        self.assertContains(self.client.get("/"), "Google Drive isn’t connected")

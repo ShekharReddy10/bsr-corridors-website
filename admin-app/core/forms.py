@@ -307,7 +307,7 @@ class PaymentForm(forms.Form):
 class RoomTypeForm(forms.ModelForm):
     class Meta:
         model = RoomType
-        fields = ["name", "is_ac", "bed_type", "max_guests", "is_active"]
+        fields = ["name", "is_ac", "bed_type", "max_guests", "rate", "weekend_rate", "extra_guest_rate", "is_active"]
 
 
 class RoomForm(forms.ModelForm):

@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.db import IntegrityError
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .db import atomic
@@ -586,14 +586,39 @@ def add_room(stay: Stay, room: Room, start: date, end: date | None, amount: Deci
 # ── Check-in / check-out / payments ──────────────────────────
 
 
-def check_in(stay: Stay) -> Stay:
+def previous_part(stay: Stay) -> Stay | None:
+    """The room the guest is in before moving to this one (a shifted / split / extended-elsewhere stay)."""
+    if not stay.linked_to_id:
+        return None
+    return (Stay.objects.filter(Q(pk=stay.linked_to_id) | Q(linked_to_id=stay.linked_to_id), guest_id=stay.guest_id,
+                                check_out=stay.check_in).exclude(pk=stay.pk).exclude(room_id=stay.room_id)
+            .exclude(status__in=[Stay.Status.CANCELLED, Stay.Status.TRANSFERRED]).select_related("room").first())
+
+
+def next_part(stay: Stay) -> Stay | None:
+    """The room the guest moves to when this one ends (still to check in)."""
+    if not stay.check_out:
+        return None
+    return (Stay.objects.filter(linked_to_id=stay.root.pk, guest_id=stay.guest_id, check_in=stay.check_out,
+                                status=Stay.Status.UPCOMING).exclude(pk=stay.pk).exclude(room_id=stay.room_id)
+            .select_related("room").first())
+
+
+def check_in(stay: Stay, move_on: bool = True) -> Stay:
+    """Check in. Moving on from another room of the same stay (shift / split): that room is checked out too."""
+    prev = previous_part(stay) if move_on else None
+    if prev and prev.status == Stay.Status.CHECKED_IN and stay.check_in <= today():
+        check_out(prev, move_on=False)
+        stay._moved_from = prev
     stay.status = Stay.Status.CHECKED_IN
     stay.checked_in_at = timezone.now()
-    return save_stay(stay, action="check_in", summary=f"Checked in to {stay.room}")
+    return save_stay(stay, action="check_in", summary=f"Checked in to {stay.room}"
+                     + (f" (moved from {prev.room})" if getattr(stay, "_moved_from", None) else ""))
 
 
-def check_out(stay: Stay) -> Stay:
-    """Check out now. If the guest leaves before the booked date, the stay is shortened (early checkout)."""
+def check_out(stay: Stay, move_on: bool = True) -> Stay:
+    """Check out now. If the guest leaves before the booked date, the stay is shortened (early checkout).
+    If the stay continues in another room from today (shift / split), the guest is checked in there: stay._moved_to."""
     note = ""
     t = today()
     if stay.is_open_ended:
@@ -607,7 +632,13 @@ def check_out(stay: Stay) -> Stay:
     if stay.check_out and stay.check_out > t:  # left on the day they came: the room is free again for tonight
         stay.room_released_at = stay.checked_out_at
         note += f" — left the same day; room free again from {timezone.localtime(stay.checked_out_at):%I:%M %p}"
-    return save_stay(stay, action="check_out", summary=f"Checked out of {stay.room}{note}")
+    with atomic():
+        save_stay(stay, action="check_out", summary=f"Checked out of {stay.room}{note}")
+        cont = next_part(stay) if move_on else None
+        if cont and cont.check_in <= t:
+            check_in(cont, move_on=False)
+            stay._moved_to = cont
+    return stay
 
 
 def booked_check_out(stay: Stay) -> date | None:
@@ -688,6 +719,39 @@ def delete_payment(payment: Payment) -> Stay:
         stay.amount_paid = stay.payments.aggregate(s=Sum("amount"))["s"] or Decimal(0)
         return save_stay(stay, action="payment",
                          summary=f"Deleted payment of ₹{payment.amount:,.0f} from {payment.date:%d-%m-%Y}")
+
+
+def refund(stay: Stay, amount: Decimal, mode: str = "", reason: str = "", by: str = "") -> Stay:
+    """Money given back to the guest (advance, deposit, early leaving): a minus entry in the payments, with the reason."""
+    if amount <= 0:
+        raise ValueError("Enter the amount given back.")
+    if amount > (stay.amount_paid or Decimal(0)):
+        raise ValueError(f"Only ₹{stay.amount_paid or 0:,.0f} was paid — a refund can’t be more than that.")
+    stay.amount_paid = (stay.amount_paid or Decimal(0)) - amount
+    note = f"Refund{': ' + reason.strip() if reason.strip() else ''}"
+    stay._payment = {"mode": mode, "collected_by": by, "date": today(), "note": note[:200]}
+    return save_stay(stay, action="payment", summary=f"Refunded ₹{amount:,.0f}{f' — {reason.strip()}' if reason.strip() else ''}")
+
+
+def mark_no_show(stay: Stay, keep: Decimal, by: str = "") -> Stay:
+    """The guest never came. The room is free again; what the hotel keeps (e.g. the advance, or one night) is charged
+    as one night on the arrival date, so it stays in the revenue. Any of the advance not kept is refunded."""
+    if stay.status != Stay.Status.UPCOMING or stay.check_in > today():
+        raise ValueError("No-show is for a booking whose arrival day has come and who hasn’t checked in.")
+    paid = stay.amount_paid or Decimal(0)
+    keep = max(Decimal(0), keep)
+    with atomic():
+        if keep < paid:
+            refund(stay, paid - keep, reason="no-show, rest of the advance", by=by)
+        booked = stay.dates_label
+        stay.no_show = True
+        stay.total_amount = keep
+        stay.check_out = stay.check_in + timedelta(days=1)
+        stay.status = Stay.Status.CHECKED_OUT
+        stay.checked_out_at = timezone.now()
+        stay.room_released_at = stay.checked_out_at
+        return save_stay(stay, action="no_show",
+                         summary=f"No-show (booked {booked}) — {stay.room} free again; ₹{keep:,.0f} kept")
 
 
 def cancel(stay: Stay) -> Stay:

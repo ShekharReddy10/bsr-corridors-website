@@ -4,7 +4,7 @@
 {% with g=stay.guest %}
 <div class="page-head">
   <div>
-    <h1>{{ g.name }} <span class="status status-{{ stay.status }}">{{ stay.get_status_display }}</span></h1>
+    <h1>{{ g.name }} <span class="status status-{{ stay.status }}">{% if stay.no_show %}No-show{% else %}{{ stay.get_status_display }}{% endif %}</span></h1>
     <p class="muted">{{ stay.room }} · {{ stay.room.room_type.name }} · {{ stay.check_in|date:"D d-m-Y" }} → {% if stay.check_out %}{{ stay.check_out|date:"D d-m-Y" }} · {{ stay.nights }} night{{ stay.nights|pluralize }}{% else %}<b>open (monthly)</b> · {{ stay.nights }} night{{ stay.nights|pluralize }} so far{% endif %}</p>
     <p class="muted">Booked via <b>{{ stay.get_source_display }}</b>{% if stay.source_ref %} · Ref {{ stay.source_ref }}{% endif %}{% if stay.host %} · Host <b>{{ stay.host }}</b>{% endif %}</p>
     {% if stay.checked_in_at or stay.checked_out_at %}<p class="muted small">{% if stay.checked_in_at %}Checked in {{ stay.checked_in_at|date:"d M, h:i A" }}{% endif %}{% if stay.checked_out_at %}{% if stay.checked_in_at %} · {% endif %}checked out {{ stay.checked_out_at|date:"d M, h:i A" }}{% endif %}{% if stay.room_released_at %} · <b>left the same day — {{ stay.room }} was free again for another guest</b>{% endif %}</p>{% endif %}
@@ -17,14 +17,23 @@
   {% if stay.status == 'upcoming' %}
     <form method="post" action="{% url 'stay_action' stay.pk 'check-in' %}"{% if wa_welcome and g.has_contact_details %} data-wa-open="{% url 'stay_whatsapp' stay.pk %}?t=checkin"{% endif %}>{% csrf_token %}<button class="btn btn-primary">Check in{% if wa_welcome and g.has_contact_details %} &amp; send welcome{% endif %}</button></form>
   {% elif stay.status == 'checked_in' %}
-    <form method="post" action="{% url 'stay_action' stay.pk 'check-out' %}" data-confirm="{% if today < stay.check_out and today > stay.check_in %}Guest is booked until {{ stay.check_out|date:'d-m-Y' }}. Check out today (early checkout)?{% elif stay.check_out and today > stay.check_out %}Guest was booked only until {{ stay.check_out|date:'d-m-Y' }}. If they stayed the extra nights, tap Cancel and use Extend first so those nights are charged. Check out anyway?{% endif %}"{% if wa_departure and g.phone %} data-wa-open="{% url 'stay_whatsapp' stay.pk %}?t=checkout"{% endif %}{% if invoice_pending %} data-busy="Checking out and generating the invoice…"{% endif %}>{% csrf_token %}<button class="btn btn-primary">Check out{% if wa_departure and g.phone %} &amp; send message{% endif %}</button></form>
+    <form method="post" action="{% url 'stay_action' stay.pk 'check-out' %}" data-confirm="{{ checkout_confirm }}"{% if next_room %}{% elif wa_departure and g.phone %} data-wa-open="{% url 'stay_whatsapp' stay.pk %}?t=checkout"{% endif %}{% if invoice_pending and not next_room %} data-busy="Checking out and generating the invoice…"{% endif %}>{% csrf_token %}<button class="btn btn-primary">{% if next_room %}Check out &amp; move to {{ next_room.room.number }}{% else %}Check out{% if wa_departure and g.phone %} &amp; send message{% endif %}{% endif %}</button></form>
     <form method="post" action="{% url 'stay_action' stay.pk 'undo-check-in' %}" data-confirm="Undo check-in? The stay goes back to upcoming.">{% csrf_token %}<button class="btn btn-ghost">Undo check-in</button></form>
-  {% elif stay.status == 'checked_out' %}
+  {% elif stay.status == 'checked_out' and not stay.no_show %}
     <form method="post" action="{% url 'stay_action' stay.pk 'undo-check-out' %}" class="inline-form" data-confirm="Undo check-out? {{ g.name }} goes back to checked in.">{% csrf_token %}
       <label>Stays until <input type="date" name="check_out" value="{{ booked_check_out|date:'Y-m-d' }}"{% if stay.kind != 'monthly' %} required{% endif %}></label>
       {% if stay.kind == 'monthly' %}<small class="muted">Leave empty to keep it open (monthly)</small>{% endif %}
       <button class="btn btn-outline">Undo check-out</button>
     </form>
+  {% endif %}
+  {% if stay.status == 'upcoming' and stay.check_in <= today %}
+    <details class="no-show"><summary class="btn btn-ghost">No-show</summary>
+      <form method="post" action="{% url 'stay_action' stay.pk 'no-show' %}" class="inline-form" data-confirm="Mark {{ g.name }} as a no-show? The room becomes free.">{% csrf_token %}
+        {% money_shown as mo %}{% if mo %}<label>Amount kept ₹ <input name="keep" type="number" min="0" step="1" inputmode="decimal" value="{{ stay.amount_paid|amt }}"></label>{% endif %}
+        <button class="btn btn-outline btn-sm">Mark no-show</button>
+        <small class="muted">The amount kept (the advance, unless you change it) counts as revenue; the rest is refunded.</small>
+      </form>
+    </details>
   {% endif %}
   {% if stay.is_active and stay.check_out %}<a class="btn btn-outline" href="{% url 'stay_extend' stay.pk %}">Extend stay</a>{% endif %}
   {% if stay.is_active %}<a class="btn btn-outline" href="{% url 'stay_shift' stay.pk %}">Shift room</a>
@@ -136,6 +145,16 @@
       <input name="date" type="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" aria-label="Payment date">
       <button class="btn btn-primary btn-sm">Record payment</button>
     </form>
+    {% if stay.amount_paid > 0 %}
+    <details class="refund"><summary class="link-btn small">Refund (money given back)</summary>
+      <form method="post" action="{% url 'stay_action' stay.pk 'refund' %}" class="pay-form" data-confirm="Record this refund? It is taken off what was paid.">{% csrf_token %}
+        <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="Refund ₹" required aria-label="Refund amount">
+        <select name="mode" aria-label="Refund mode">{% for v, l in payment_form.fields.mode.choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+        <input name="reason" placeholder="Reason (deposit back, left early…)" aria-label="Reason" maxlength="150">
+        <button class="btn btn-outline btn-sm">Record refund</button>
+      </form>
+    </details>
+    {% endif %}
     {% if g.phone %}{% if pay_ready %}
     <form method="post" action="{% url 'stay_pay_link' stay.pk %}" target="whatsapp" class="pay-link-form">{% csrf_token %}
       <input name="amount" type="number" min="1" step="1" inputmode="decimal" required aria-label="Amount for the payment link"

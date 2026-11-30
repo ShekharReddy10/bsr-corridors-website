@@ -90,6 +90,7 @@
     {% endfor %}
   </section>
 
+  {% if room_rates %}{{ room_rates|json_script:"room-rates" }}{% endif %}
   {% if clash %}
   {# Room clash: opened as a popup (bottom drawer on phones) by app.js; shown in the page without JS. #}
   <dialog class="clash-dialog" id="clash" open aria-labelledby="clash-title">

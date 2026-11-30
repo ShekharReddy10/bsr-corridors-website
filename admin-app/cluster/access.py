@@ -21,7 +21,7 @@ ROLE_CAPS = {
 }
 ALL = set().union(*ROLE_CAPS.values())
 
-_money = ["revenue", "revenue_month", "revenue_overall", "revenue_month_share", "revenue_month_report", "revenue_lock",
+_money = ["day_close", "revenue", "revenue_month", "revenue_overall", "revenue_month_share", "revenue_month_report", "revenue_lock",
           "settle", "revenue_password"]
 _expenses = ["expense_list", "expense_new", "expense_edit", "expense_receipt", "recurring_new", "recurring_edit"]
 _manage = ["rooms", "roomtype_new", "roomtype_edit", "room_new", "room_edit", "whatsapp", "wa_template_new",
@@ -50,7 +50,8 @@ RULES.update({"pg_messages": ({"view"}, {"manage"}), "pg_message_new": ({"manage
 PG_TENANCY_ACTIONS = {"refund": {"pay"}}
 PG_RENT_ACTIONS = {"pay": {"pay"}, "pay-delete": {"pay", "delete"}, "link-ok": {"pay"}, "link-no": {"pay"},
                    "message": {"work"}}
-STAY_ACTIONS = {"payment": {"pay"}, "pay-not-received": {"pay"}, "delete": {"work", "delete"}}
+STAY_ACTIONS = {"payment": {"pay"}, "pay-not-received": {"pay"}, "refund": {"pay"}, "no-show": {"pay"},
+                "delete": {"work", "delete"}}
 
 
 def caps(user, membership: Membership | None) -> set:
