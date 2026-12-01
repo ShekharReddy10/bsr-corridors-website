@@ -57,6 +57,7 @@ class GuestForm(forms.ModelForm):
         self.require_contact = require_contact
         for name in ("phone", "address"):
             self.fields[name].required = False
+        self.fields["address"].help_text = ""
         if require_contact:
             self.fields["phone"].required = self.fields["address"].required = True
         if self.instance.pk:
