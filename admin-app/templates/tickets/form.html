@@ -22,7 +22,7 @@
     <div class="field"><label for="t-due">Resolve by <span class="req">*</span></label>
       <input id="t-due" type="datetime-local" name="due_at" value="{{ data.due_at }}">
       <small class="help tk-quick">Quick: {% for l, d in quick %}<button type="button" class="link-btn" data-due="{{ d|date:'Y-m-d\TH:i' }}">{{ l }}</button>{% if not forloop.last %} · {% endif %}{% endfor %}</small>{% if errors.due_at %}<span class="error">{{ errors.due_at }}</span>{% endif %}</div>
-    <fieldset class="field"><legend>How urgent</legend>
+    <fieldset class="field"><legend>Priority</legend>
       <div class="tk-prio"><label class="u1"><input type="radio" name="urgency" value="1" {% if data.urgency == '1' %}checked{% endif %}>🔴 Urgent</label><label class="u2"><input type="radio" name="urgency" value="2" {% if data.urgency == '2' %}checked{% endif %}>🟡 Normal</label><label class="u3"><input type="radio" name="urgency" value="3" {% if data.urgency == '3' %}checked{% endif %}>⚪ Low</label></div></fieldset>
   </div>
   <div class="field"><label for="t-files">Photos / files <small class="muted">(optional)</small></label>

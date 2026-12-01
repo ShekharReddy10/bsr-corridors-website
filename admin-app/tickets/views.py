@@ -18,9 +18,12 @@ from . import services
 from .models import Note, Notice, Ticket, remind_every
 
 S = Ticket.Status
-SHOWS = [("mine", "My open tickets"), ("active", "Everyone’s active"), ("overdue", "Overdue"), ("today", "Due today"), ("open", "Open"),
+# Quick buttons on the list (name + count); "active", "overdue", "today" still work from links (pop-up, bell…).
+CHIPS = [("mine", "Assigned to me"), ("open", "Open"), ("progress", "In progress"), ("resolved", "Resolved"),
+         ("closed", "Closed"), ("all", "All")]
+SHOWS = [("mine", "Assigned to me"), ("active", "Everyone’s active"), ("overdue", "Overdue"), ("today", "Due today"), ("open", "Open"),
          ("progress", "In progress"), ("resolved", "Resolved"), ("closed", "Closed"), ("all", "All")]
-SORTS = {"urgency": ("Urgency, then due date", ["urgency", "due_at", "pk"]),
+SORTS = {"urgency": ("Priority, then due date", ["urgency", "due_at", "pk"]),
          "due": ("Due date first", ["due_at", "urgency", "pk"]), "new": ("Newest first", ["-created_at", "-pk"])}
 CREATED = {"7": "Last 7 days", "30": "Last 30 days", "90": "Last 3 months"}
 GROUPS = [(S.OPEN, "Open"), (S.PROGRESS, "In progress"), (S.RESOLVED, "Resolved — waiting to be closed"),
@@ -63,8 +66,7 @@ def ticket_list(request):
     base = services.visible(request.user, item)
     show = request.GET.get("show", "mine")
     show = show if show in dict(SHOWS) else "mine"
-    counts = {k: _show(base, k, request.user).count() for k, _ in SHOWS if k not in ("all",)}
-    qs = _show(base, show, request.user)
+    qs = base
     q = request.GET.get("q", "").strip()
     if q:
         n = q.upper().removeprefix("T-").removeprefix("#T-").strip()
@@ -82,8 +84,15 @@ def ticket_list(request):
     prop = request.GET.get("property", "")
     if item is None and prop:
         qs = qs.filter(item__code=prop)
+    counts = {k: _show(qs, k, request.user).count() for k, _ in SHOWS}  # after type / search / … filters
+    qs = _show(qs, show, request.user)
     sort = request.GET.get("sort", "urgency")
     sort = sort if sort in SORTS else "urgency"
+    keep = request.GET.copy()
+    for k in ("show", "page"):
+        keep.pop(k, None)
+    rest = keep.urlencode()
+    chips = [(k, label, counts[k], f"?show={k}" + (f"&{rest}" if rest else "")) for k, label in CHIPS]
     page = Paginator(qs.order_by(*SORTS[sort][1]), 60).get_page(request.GET.get("page"))
     tickets = list(page)
     groups = [(label, [t for t in tickets if t.status == st]) for st, label in GROUPS]
@@ -92,11 +101,11 @@ def ticket_list(request):
     people = {u.pk: u for i in ([item] if item else items) for u in services.people_for(i)}
     hidden = counts["closed"] if show == "active" else 0
     return render(request, "tickets/list.html", {
-        "groups": groups, "page": page, "show": show, "shows": [(k, v, counts.get(k)) for k, v in SHOWS],
+        "groups": groups, "page": page, "show": show, "chips": chips,
         "q": q, "kind": kind, "kinds": Ticket.Kind.choices, "who": who, "people": sorted(people.values(), key=services.name),
         "created": created, "createds": CREATED, "sort": sort, "sorts": {k: v[0] for k, v in SORTS.items()},
         "group_view": item is None, "items": items, "prop": prop, "hidden_closed": hidden,
-        "filtered": bool(q or kind or who or created or prop), "more": bool(kind or who or created or prop or sort != "urgency"),
+        "filtered": bool(q or kind or who or created or prop), "more": bool(who or created or prop or sort != "urgency"),
         "show_label": dict(SHOWS)[show],
     })
 

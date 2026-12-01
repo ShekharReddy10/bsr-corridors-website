@@ -1032,6 +1032,14 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 .tk-form .tk-prio label { flex-direction: row; gap: 4px; min-height: 44px; }
 @media (max-width: 767px) { .in-cluster .hdr-break { display: none; } .in-cluster .hdr-actions { flex: 0 0 auto; } }
 /* Tickets list: one compact bar (what to show · search · Filters), so the tickets themselves fill the screen */
+.tk-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tk-chip { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: .86rem;
+  color: var(--ink); text-decoration: none; white-space: nowrap; }
+.tk-chip b { margin-left: 3px; font-weight: 700; color: var(--ink-soft); }
+.tk-chip:hover { border-color: var(--gold); }
+.tk-chip.on { background: var(--dark); color: #fff; border-color: var(--dark); }
+.tk-chip.on b { color: #fff; }
+@media (max-width: 767px) { .tk-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; } }
 .tk-bar { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-bottom: 6px; align-items: center; }
 .tk-bar input[type=search] { grid-column: 1 / -1; grid-row: 2; }
 .tk-bar select, .tk-bar input { min-height: 38px; padding-block: 6px; font-size: .92rem; }
