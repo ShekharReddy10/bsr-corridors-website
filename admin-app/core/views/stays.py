@@ -340,13 +340,20 @@ def stay_action(request, pk, action):
             messages.success(request, f"Added a month’s rent ₹{stay.monthly_rent:,.0f}. Total is now ₹{stay.total:,.0f}.")
         elif action == "check-out":
             services.check_out(stay)
+            fetch = request.headers.get("X-Requested-With") == "fetch"  # page script: WhatsApp after the invoice
             cont = getattr(stay, "_moved_to", None)
             if cont:  # the stay goes on in another room from today: not a departure
                 messages.success(request, f"{stay.guest.name} checked out of {stay.room} and checked in to "
                                           f"{cont.room} (the next room of this stay).")
+                if fetch:
+                    return JsonResponse({"ok": True, "wa": "", "next": local(f"/stays/{cont.pk}/")})
                 return redirect("stay_detail", pk=cont.pk)
             messages.success(request, f"{stay.guest.name} checked out of {stay.room}.")
-            invoice.on_check_out(request, stay)
+            invoice.on_check_out(request, stay)  # made (or updated) before WhatsApp opens, so its link is ready
+            if fetch:
+                wa = (local(f"/stays/{stay.pk}/whatsapp/?t=checkout")
+                      if stay.guest.phone and MessageTemplate.objects.filter(on_check_out=True).exists() else "")
+                return JsonResponse({"ok": True, "wa": wa, "next": local(f"/stays/{stay.pk}/?departed=1")})
             return redirect(local(f"/stays/{stay.pk}/?departed=1"))
         elif action == "cancel":
             services.cancel(stay)
@@ -472,6 +479,8 @@ def stay_action(request, pk, action):
             raise Http404
     except (services.StayConflict, ValueError) as exc:
         messages.error(request, str(exc))
+        if action == "check-out" and request.headers.get("X-Requested-With") == "fetch":
+            return JsonResponse({"ok": False, "wa": "", "next": local(f"/stays/{stay.pk}/")})
     nxt = request.POST.get("next", "")  # e.g. "Add month's rent" tapped on the Today page
     if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return redirect(nxt)

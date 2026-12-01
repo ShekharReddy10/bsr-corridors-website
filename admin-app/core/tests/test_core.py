@@ -436,6 +436,15 @@ class ViewTests(TestCase):
         cont = Stay.objects.get(linked_to=s)
         self.assertEqual((cont.room.number, cont.total, cont.source), ("201", Decimal("1500"), s.source))
 
+    def test_check_out_then_whatsapp(self):
+        """Android / computer: the page checks out (and makes the invoice) first; only then WhatsApp opens."""
+        s = stay(make_guest(), self.rooms["101"], 0, 2)
+        self.client.post(f"/stays/{s.pk}/check-in/")
+        d = self.client.post(f"/stays/{s.pk}/check-out/", HTTP_X_REQUESTED_WITH="fetch").json()
+        s.refresh_from_db()
+        self.assertEqual(s.status, Stay.Status.CHECKED_OUT)
+        self.assertEqual((d["ok"], d["wa"], d["next"]), (True, f"/stays/{s.pk}/whatsapp/?t=checkout",
+                                                         f"/stays/{s.pk}/?departed=1"))
     def test_actions_and_reveal(self):
         s = stay(make_guest(), self.rooms["101"], 0, 2)
         self.client.post(f"/stays/{s.pk}/check-in/")

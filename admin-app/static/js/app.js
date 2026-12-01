@@ -83,6 +83,32 @@
       window.open(wa, "whatsapp");
       return;
     }
+    if (wa && /\/check-out\/?$/.test(new URL(e.target.action, location.href).pathname)) {
+      // Check out (Android, computer): check out and make the invoice first, then open the departure message, so
+      // WhatsApp opens only once the invoice (and its link in the message) is ready. The WhatsApp tab is opened in
+      // the tap itself (browsers block it later) with a "please wait", and pointed at the message when it's done.
+      e.preventDefault();
+      const form = e.target;
+      const text = form.dataset.busy || "Checking out…";
+      const win = window.open("", "whatsapp");
+      try {
+        if (win && win.document && !win.document.body.childElementCount) {
+          win.document.title = "WhatsApp";
+          win.document.body.innerHTML = '<p style="font:16px system-ui,sans-serif;text-align:center;margin-top:30vh;padding:0 16px">' +
+            text.replace(/[<>&]/g, "") + "<br><small style=\"color:#667\">WhatsApp opens when it’s ready.</small></p>";
+        }
+      } catch (_) { /* the WhatsApp tab already shows WhatsApp Web: leave it */ }
+      busy(text, false);
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" } })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d.ok && d.wa && win) win.location.href = d.wa;
+          else if (win) { try { if (!win.location.href.startsWith("https://web.whatsapp")) win.close(); } catch (_) { /* WhatsApp Web open */ } }
+          location.href = d.next;
+        })
+        .catch(() => { if (win) { try { win.close(); } catch (_) {} } location.reload(); });
+      return;
+    }
     if (wa) window.open(wa, "whatsapp");
     if (e.target.dataset && e.target.dataset.busy) busy(e.target.dataset.busy, false);  // the page itself moves on to the result
   });
