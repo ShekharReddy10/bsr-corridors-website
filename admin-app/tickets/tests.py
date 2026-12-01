@@ -103,14 +103,23 @@ class TicketTests(TestCase):
         closed = self.raise_(description="all done")
         services.set_status(closed, self.satish, S.CLOSED)
         self.client.force_login(self.satish)
-        html = self.client.get("/tickets/").content.decode()
+        mine = self.client.get("/tickets/").content.decode()  # default: open tickets given to me (none for Satish)
+        self.assertIn("Nothing open is given to you", mine)
+        html = self.client.get("/tickets/?show=active").content.decode()
         self.assertNotIn("all done", html)
         self.assertIn("1 closed ticket hidden", html)
         order = [html.index(t.description) for t in (urgent_soon, urgent_late, low_soon, working)]
         self.assertEqual(order, sorted(order))
         self.assertLess(html.index(">Open <"), html.index(">In progress <"))
         self.assertIn("all done", self.client.get("/tickets/?show=closed").content.decode())
-        self.assertIn(urgent_soon.description, self.client.get(f"/tickets/?q=T-{urgent_soon.pk}").content.decode())
+        self.assertIn(urgent_soon.description, self.client.get(f"/tickets/?show=all&q=T-{urgent_soon.pk}").content.decode())
+        # Ramesh's default list: only his open / in-progress ones
+        services.set_status(low_soon, self.ramesh, S.RESOLVED)
+        self.client.force_login(self.ramesh)
+        html = self.client.get("/tickets/").content.decode()
+        self.assertIn("urgent soon", html)
+        self.assertIn("being done", html)
+        self.assertNotIn("low soon", html)  # resolved: waiting for Satish to close it
 
     def test_raise_view_and_assignee_moves_it_on(self):
         self.client.force_login(self.satish)
@@ -126,8 +135,9 @@ class TicketTests(TestCase):
         self.assertEqual((t.title, t.urgency, t.created_by), ("Other · Lift", 1, self.satish))
         # the maintenance person ("view only") can move it on and add notes
         self.client.force_login(self.ramesh)
-        page = self.client.get(f"/tickets/{t.pk}/")
+        page = self.client.get(f"/tickets/{t.pk}/", HTTP_REFERER="http://testserver/tickets/?show=active&type=other")
         self.assertContains(page, "Mark resolved")
+        self.assertContains(page, 'href="/tickets/?show=active&amp;type=other">‹ Tickets')
         self.assertFalse(Notice.objects.filter(user=self.ramesh, read=False).exists())  # opening it reads its notices
         self.client.post(f"/tickets/{t.pk}/", {"action": "status", "status": "resolved"})
         self.client.post(f"/tickets/{t.pk}/", {"action": "note", "text": "Reset the lift controller"})
@@ -186,12 +196,12 @@ class TicketTests(TestCase):
                         due_at=self.due)
         self.client.force_login(outsider)
         self.assertEqual(self.client.get(f"/tickets/{t.pk}/").status_code, 403)  # no access to BSR Corridors
-        html = self.client.get("/properties/tickets/").content.decode()
+        html = self.client.get("/properties/tickets/?show=active").content.decode()
         self.assertIn("Gas cylinder", html)
         self.assertNotIn("Geyser not heating", html)
         # the group list shows every property the person works at, with its name
         Membership.objects.create(user=outsider, item=self.bsr, role=Membership.Role.DESK)
-        html = self.client.get("/properties/tickets/").content.decode()
+        html = self.client.get("/properties/tickets/?show=active").content.decode()
         self.assertIn("Geyser not heating", html)
         self.assertIn("BSR Ladies PG", html)
         # the BSR Corridors list shows only its own

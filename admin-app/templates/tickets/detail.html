@@ -2,6 +2,7 @@
 {% block title %}{{ t.number }} {{ t.title }}{% endblock %}
 {% block content %}
 {% with who=t.assigned_to.get_full_name|default:t.assigned_to.username %}
+<a class="tk-back" href="{{ back }}">‹ Tickets</a>
 <div class="tk-head">
   <div><small class="muted">#{{ t.number }} · {{ t.item.name }}{% if t.room_label %} · Room {{ t.room_label }}{% endif %}</small>
     <h1>{{ t.icon }} {{ t.title }}</h1></div>

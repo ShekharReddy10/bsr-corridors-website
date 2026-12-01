@@ -4,29 +4,26 @@
 <div class="page-head">
   <div><h1>Tickets</h1><p class="muted">{% if group_view %}Every property you work at{% else %}Repairs, jobs and reminders for {{ HOTEL_NAME }}{% endif %} — who has them and by when.</p></div>
 </div>
-<nav class="tk-filters" aria-label="Show">
-  {% for k, label, n in shows %}<a class="tk-chip{% if k == show %} on{% endif %}{% if k == 'overdue' and n %} red{% endif %}" href="?show={{ k }}{% if sort != 'urgency' %}&sort={{ sort }}{% endif %}{% if prop %}&property={{ prop }}{% endif %}">{{ label }}{% if n %} <b>{{ n }}</b>{% endif %}</a>{% endfor %}
-</nav>
-<form class="tk-search{% if group_view %} has-prop{% endif %}" method="get">
-  <input type="hidden" name="show" value="{{ show }}">
+<form class="tk-bar" method="get">
+  <select name="show" aria-label="Show" onchange="this.form.submit()">{% for k, label, n in shows %}<option value="{{ k }}" {% if k == show %}selected{% endif %}>{{ label }}{% if n is not None %} ({{ n }}){% endif %}</option>{% endfor %}</select>
   <input type="search" name="q" value="{{ q }}" placeholder="Ticket no. (T-142), word, room…" aria-label="Search tickets">
-  <select name="type" aria-label="Type" onchange="this.form.submit()"><option value="">Any type</option>{% for v, l in kinds %}<option value="{{ v }}" {% if v == kind %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-  <select name="who" aria-label="Assigned to" onchange="this.form.submit()"><option value="">Anyone assigned</option>{% for u in people %}<option value="{{ u.pk }}" {% if u.pk|stringformat:'s' == who %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select>
-  {% if group_view %}<select name="property" aria-label="Property" onchange="this.form.submit()"><option value="">Any property</option>{% for i in items %}<option value="{{ i.code }}" {% if i.code == prop %}selected{% endif %}>{{ i.name }}</option>{% endfor %}</select>{% endif %}
-  <select name="created" aria-label="Created" onchange="this.form.submit()"><option value="">Created: any time</option>{% for v, l in createds.items %}<option value="{{ v }}" {% if v == created %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
-  <input type="hidden" name="sort" value="{{ sort }}">
+  <details class="tk-more-filters"><summary class="btn btn-outline{% if more %} is-set{% endif %}">⚙ Filters{% if more %} •{% endif %}</summary>
+    <div class="tk-filter-box">
+      <select name="type" aria-label="Type" onchange="this.form.submit()"><option value="">Any type</option>{% for v, l in kinds %}<option value="{{ v }}" {% if v == kind %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="who" aria-label="Assigned to" onchange="this.form.submit()"><option value="">Anyone assigned</option>{% for u in people %}<option value="{{ u.pk }}" {% if u.pk|stringformat:'s' == who %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select>
+      {% if group_view %}<select name="property" aria-label="Property" onchange="this.form.submit()"><option value="">Any property</option>{% for i in items %}<option value="{{ i.code }}" {% if i.code == prop %}selected{% endif %}>{{ i.name }}</option>{% endfor %}</select>{% endif %}
+      <select name="created" aria-label="Created" onchange="this.form.submit()"><option value="">Created: any time</option>{% for v, l in createds.items %}<option value="{{ v }}" {% if v == created %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="sort" aria-label="Sort" onchange="this.form.submit()">{% for k, l in sorts.items %}<option value="{{ k }}" {% if k == sort %}selected{% endif %}>Sort: {{ l|lower }}</option>{% endfor %}</select>
+      {% if filtered or more %}<a class="btn btn-ghost btn-sm" href="?show={{ show }}">Clear filters</a>{% endif %}
+    </div>
+  </details>
 </form>
-<div class="tk-sortbar">
-  <span>{% if show == 'active' %}Open and In progress first, then Resolved (waiting to be closed).{% elif show == 'all' %}Every ticket, closed ones too.{% else %}{% for k, label, n in shows %}{% if k == show %}{{ label }}.{% endif %}{% endfor %}{% endif %}{% if hidden_closed %} Closed tickets are hidden — tap <b>Closed</b> or <b>All</b> to see them.{% endif %}{% if filtered %} <a href="?show={{ show }}">Clear search</a>{% endif %}</span>
-  <form method="get">{% for k, v in request.GET.items %}{% if k != 'sort' and k != 'page' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
-    <select name="sort" aria-label="Sort" onchange="this.form.submit()">{% for k, l in sorts.items %}<option value="{{ k }}" {% if k == sort %}selected{% endif %}>Sort: {{ l|lower }}</option>{% endfor %}</select></form>
-</div>
 <div class="tk-list">
   {% for label, ts in groups %}
   <h2 class="tk-group">{{ label }} <small>{{ ts|length }}{% if forloop.first and sort == 'urgency' %} · most urgent first, then soonest due{% endif %}</small></h2>
   {% for t in ts %}{% include "tickets/_tile.html" %}{% endfor %}
   {% empty %}
-  <div class="card empty"><p>{% if filtered %}No ticket matches.{% elif show == 'mine' %}Nothing waiting for you. 🎉{% else %}No tickets here.{% endif %}</p>
+  <div class="card empty"><p>{% if filtered %}No ticket matches.{% elif show == 'mine' %}Nothing open is given to you. 🎉 <a href="?show=active">See everyone’s tickets</a>{% else %}No tickets here.{% endif %}</p>
     <a class="btn btn-primary" href="{% if group_view %}{% url 'all_ticket_new' %}{% else %}{% url 'ticket_new' %}{% endif %}">+ New ticket</a></div>
   {% endfor %}
 </div>

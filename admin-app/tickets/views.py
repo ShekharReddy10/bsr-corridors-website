@@ -18,7 +18,7 @@ from . import services
 from .models import Note, Notice, Ticket, remind_every
 
 S = Ticket.Status
-SHOWS = [("active", "Active"), ("mine", "Mine"), ("overdue", "Overdue"), ("today", "Due today"), ("open", "Open"),
+SHOWS = [("mine", "My open tickets"), ("active", "Everyone’s active"), ("overdue", "Overdue"), ("today", "Due today"), ("open", "Open"),
          ("progress", "In progress"), ("resolved", "Resolved"), ("closed", "Closed"), ("all", "All")]
 SORTS = {"urgency": ("Urgency, then due date", ["urgency", "due_at", "pk"]),
          "due": ("Due date first", ["due_at", "urgency", "pk"]), "new": ("Newest first", ["-created_at", "-pk"])}
@@ -46,7 +46,7 @@ def _show(qs, show, user):
     if show == "active":
         return qs.exclude(status=S.CLOSED)
     if show == "mine":
-        return qs.filter(assigned_to=user).exclude(status=S.CLOSED)
+        return qs.filter(assigned_to=user, status__in=Ticket.ACTIVE)
     if show == "overdue":
         return qs.filter(status__in=Ticket.ACTIVE, due_at__lt=now)
     if show == "today":
@@ -61,8 +61,8 @@ def ticket_list(request):
     if request.path_info.startswith("/properties/"):
         item = None  # the group's list: every property they work at
     base = services.visible(request.user, item)
-    show = request.GET.get("show", "active")
-    show = show if show in dict(SHOWS) else "active"
+    show = request.GET.get("show", "mine")
+    show = show if show in dict(SHOWS) else "mine"
     counts = {k: _show(base, k, request.user).count() for k, _ in SHOWS if k not in ("all",)}
     qs = _show(base, show, request.user)
     q = request.GET.get("q", "").strip()
@@ -90,13 +90,14 @@ def ticket_list(request):
     groups = [(label, ts) for label, ts in groups if ts]
     items = services.items_for(request.user)
     people = {u.pk: u for i in ([item] if item else items) for u in services.people_for(i)}
-    hidden = counts["closed"] if show in ("active", "mine", "open", "progress", "resolved", "overdue", "today") else 0
+    hidden = counts["closed"] if show == "active" else 0
     return render(request, "tickets/list.html", {
         "groups": groups, "page": page, "show": show, "shows": [(k, v, counts.get(k)) for k, v in SHOWS],
         "q": q, "kind": kind, "kinds": Ticket.Kind.choices, "who": who, "people": sorted(people.values(), key=services.name),
         "created": created, "createds": CREATED, "sort": sort, "sorts": {k: v[0] for k, v in SORTS.items()},
         "group_view": item is None, "items": items, "prop": prop, "hidden_closed": hidden,
-        "filtered": bool(q or kind or who or created or prop),
+        "filtered": bool(q or kind or who or created or prop), "more": bool(kind or who or created or prop or sort != "urgency"),
+        "show_label": dict(SHOWS)[show],
     })
 
 
@@ -240,8 +241,19 @@ def ticket_detail(request, pk):
     return render(request, "tickets/detail.html", {
         "t": t, "notes": [n for n in notes if n.text or not n.file_id], "files": [n for n in notes if n.file_id],
         "people": services.people_for(t.item), "share": share, "tell": request.GET.get("tell") == "1",
+        "back": _back_to_list(request),
         "can_edit": request.user in (t.created_by, t.assigned_to) or "manage" in request.caps,
     })
+
+
+def _back_to_list(request) -> str:
+    """Back to the list they came from (with its filters), else this property's list."""
+    from urllib.parse import urlparse
+    ref = urlparse(request.META.get("HTTP_REFERER", ""))
+    if ref.netloc == request.get_host() and ref.path.rstrip("/").endswith("tickets"):
+        return ref.path + (f"?{ref.query}" if ref.query else "")
+    from django.urls import reverse
+    return reverse("ticket_list")
 
 
 def ticket_file(request, pk, note):

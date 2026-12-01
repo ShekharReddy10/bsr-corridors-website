@@ -810,6 +810,10 @@ document.addEventListener("click", (e) => {
       due.dispatchEvent(new Event("change", { bubbles: true }));
     }));
   });
+  // Filters panel: closes when tapping elsewhere
+  document.addEventListener("click", (e) => {
+    document.querySelectorAll(".tk-more-filters[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  });
   // Notes: show the attached files' names
   document.querySelectorAll(".tk-attach input[type=file]").forEach((input) => input.addEventListener("change", () => {
     const names = input.closest("form").querySelector(".tk-attach-names");
