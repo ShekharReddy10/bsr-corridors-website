@@ -69,7 +69,9 @@ def expense_list(request):
 @revenue_unlocked
 def expense_form(request, pk=None):
     obj = get_object_or_404(Expense, pk=pk) if pk else None
-    form = ExpenseForm(request.POST or None, instance=obj)
+    # "Add cost as expense" on a ticket: reason / room / notes filled in from it
+    initial = {k: request.GET[k] for k in ("reason", "notes", "room", "category") if not obj and request.GET.get(k)}
+    form = ExpenseForm(request.POST or None, instance=obj, initial=initial)
     if request.method == "POST" and form.is_valid():
         saved = form.save()
         if upload := request.FILES.get("receipt"):

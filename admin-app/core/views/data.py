@@ -97,6 +97,11 @@ def backup_hook(request):
                             pass
         except Exception as exc:  # one item failing never stops the others
             results[item.code], ok = f"failed: {exc}"[:300], False
+    try:  # rooms kept blocked for tickets not closed yet: one more night
+        from tickets.services import keep_blocks
+        keep_blocks()
+    except Exception:
+        pass
     message = " | ".join(f"{code}: {msg}" for code, msg in results.items())
     return JsonResponse({"ok": ok, "message": message, "items": results}, status=200 if ok else 500)
 

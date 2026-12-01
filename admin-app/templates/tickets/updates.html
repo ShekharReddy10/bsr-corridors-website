@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Ticket updates{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Updates</h1><p class="muted">What changed on tickets you raised or were given.</p></div>
+  {% if unread %}<form method="post">{% csrf_token %}<button class="btn btn-outline btn-sm">Mark all as read</button></form>{% endif %}</div>
+<div class="card tk-push" data-push hidden><b>🔔 Alerts on this device</b><p class="muted small">Get a notification on this phone or computer when a ticket changes, even when the app is in the background.</p>
+  <button class="btn btn-primary btn-sm" type="button" data-push-on>Turn on alerts</button><small class="muted" data-push-state></small></div>
+<section class="card tk-updates">
+  {% for n in notices %}<a class="tk-update{% if not n.read %} unread{% endif %}" href="{% url 'ticket_notice' n.pk %}"><span class="tk-dot"></span><span><b>{{ n.text }}</b><small class="muted">{{ n.ticket.item.name }} · {{ n.ago }}</small></span></a>
+  {% empty %}<p class="muted">Nothing yet. When a ticket you raised or were given changes, it shows here.</p>{% endfor %}
+</section>
+{% endblock %}

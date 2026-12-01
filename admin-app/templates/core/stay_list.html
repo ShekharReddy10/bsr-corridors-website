@@ -3,7 +3,6 @@
 {% block content %}
 <div class="page-head">
   <h1>Stays</h1>
-  <a class="btn btn-primary hide-mobile" href="{% url 'stay_new' %}">+ New stay</a>
 </div>
 
 <form class="filters" method="get" hx-get="{% url 'stay_list' %}" hx-target="#stay-rows" hx-trigger="input changed delay:300ms from:input[name=q], change" hx-push-url="true">

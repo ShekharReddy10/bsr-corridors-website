@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block title %}New ticket{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>New ticket</h1><p class="muted">Which property is it for?</p></div><a class="btn btn-ghost" href="{% url 'all_tickets' %}">Cancel</a></div>
+<div class="tk-pick">{% for i in items %}<a class="card" href="{{ i.prefix }}tickets/new/"><span class="swatch" style="--sw: {{ i.colors.0 }}"></span> <b>{{ i.name }}</b> <small class="muted">{{ i.get_kind_display }}</small></a>{% endfor %}</div>
+{% endblock %}

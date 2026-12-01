@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "core",
     "cluster",
     "pg",
+    "tickets",
 ]
 
 # Each cluster item's tables go to its own schema; logins and cluster tables stay in the main database.

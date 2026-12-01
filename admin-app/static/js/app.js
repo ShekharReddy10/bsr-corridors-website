@@ -791,3 +791,112 @@ document.addEventListener("click", (e) => {
   window.addEventListener("focus", () => setTimeout(restore, 800), { once: true });
   input.click();
 });
+
+// ── Tickets ──
+(function () {
+  "use strict";
+  const FEED = "/properties/tickets/feed/";
+  const POPUP = "/properties/tickets/popup/";
+
+  // Raise / edit: "Other" asks what it is about; quick dates fill "Resolve by"
+  document.querySelectorAll(".tk-form").forEach((form) => {
+    const other = form.querySelector(".tk-other");
+    const sync = () => { if (other) other.hidden = (form.querySelector("input[name=kind]:checked") || {}).value !== "other"; };
+    form.addEventListener("change", (e) => { if (e.target.name === "kind") { sync(); if (!other.hidden) other.querySelector("input").focus(); } });
+    sync();
+    form.querySelectorAll("[data-due]").forEach((b) => b.addEventListener("click", () => {
+      const due = form.querySelector("input[name=due_at]");
+      due.value = b.dataset.due;
+      due.dispatchEvent(new Event("change", { bubbles: true }));
+    }));
+  });
+  // Notes: show the attached files' names
+  document.querySelectorAll(".tk-attach input[type=file]").forEach((input) => input.addEventListener("change", () => {
+    const names = input.closest("form").querySelector(".tk-attach-names");
+    if (names) names.textContent = Array.from(input.files).map((f) => f.name).join(", ");
+  }));
+
+  // "Waiting for you" pop-up: close with the button, Esc, or a tap outside. It comes back in 4 hours.
+  const closePopup = (pop) => { pop.classList.add("closing"); setTimeout(() => pop.remove(), 200); };
+  const wirePopup = (pop) => {
+    pop.querySelector("[data-tk-close]")?.addEventListener("click", () => closePopup(pop));
+    pop.addEventListener("click", (e) => { if (e.target === pop) closePopup(pop); });
+    pop.querySelector(".btn-primary")?.focus({ preventScroll: true });
+  };
+  document.addEventListener("keydown", (e) => {
+    const pop = document.querySelector("[data-tk-popup]");
+    if (e.key === "Escape" && pop) closePopup(pop);
+  });
+  document.querySelectorAll("[data-tk-popup]").forEach(wirePopup);
+
+  // Live updates: while the app is open, ask every 20 s (every minute in the background) whether a ticket this person
+  // is on changed. New ones: the bell rings, its count goes up, a message slides in at the top — and, if alerts are on
+  // for this device, a phone / computer notification.
+  const bell = document.querySelector("[data-bell]");
+  if (!bell) return;
+  const count = bell.querySelector("[data-bell-count]");
+  let last = null, timer = null;
+  let toasts = document.querySelector(".tk-toasts");
+  const toast = (n) => {
+    if (!toasts) { toasts = document.createElement("div"); toasts.className = "tk-toasts"; toasts.setAttribute("role", "status"); document.body.append(toasts); }
+    const a = document.createElement("a");
+    a.className = "tk-toast";
+    a.href = n.url;
+    a.innerHTML = '<span class="tk-ic">🔔</span><span><b></b><small>Tap to open the ticket</small></span>';
+    a.querySelector("b").textContent = n.text;
+    toasts.append(a);
+    setTimeout(() => { a.classList.add("gone"); setTimeout(() => a.remove(), 300); }, 9000);
+  };
+  const sw = () => ("serviceWorker" in navigator && document.body.dataset.sw)
+    ? navigator.serviceWorker.register(document.body.dataset.sw).then(() => navigator.serviceWorker.ready) : Promise.reject();
+  const systemAlert = (n) => {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const opts = { body: "Tap to open the ticket", icon: document.body.dataset.icon, tag: `ticket-${n.id}`, data: { url: n.url } };
+    sw().then((reg) => reg.showNotification(n.text, opts)).catch(() => {
+      try { const x = new Notification(n.text, opts); x.onclick = () => { window.focus(); location.href = n.url; }; } catch (_) { /* phones without it */ }
+    });
+  };
+  const showPopup = () => fetch(POPUP, { credentials: "same-origin" }).then((r) => r.json()).then((d) => {
+    if (!d.html || document.querySelector("[data-tk-popup]")) return;
+    const box = document.createElement("div");
+    box.innerHTML = d.html.trim();
+    const pop = box.firstElementChild;
+    document.body.append(pop);
+    wirePopup(pop);
+  }).catch(() => {});
+  const poll = () => {
+    fetch(FEED + (last === null ? "" : `?after=${last}`), { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then((r) => (r.ok && (r.headers.get("content-type") || "").includes("json") ? r.json() : Promise.reject()))
+      .then((d) => {
+        if (count) { count.textContent = d.unread; count.hidden = !d.unread; }
+        if (last !== null && d.new.length) {
+          d.new.forEach((n) => { if (document.hidden) systemAlert(n); else toast(n); });
+          bell.classList.remove("ring"); void bell.offsetWidth; bell.classList.add("ring");
+        }
+        last = d.last;
+        if (d.popup && !document.hidden && !document.querySelector("[data-tk-popup]") && !/\/tickets\//.test(location.pathname)) showPopup();
+      }).catch(() => {});
+  };
+  const schedule = () => { clearInterval(timer); timer = setInterval(poll, document.hidden ? 60000 : 20000); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); schedule(); });
+  poll();
+  schedule();
+
+  // Updates page: switch on phone / computer alerts for this device
+  const push = document.querySelector("[data-push]");
+  if (push && "Notification" in window) {
+    const state = push.querySelector("[data-push-state]"), on = push.querySelector("[data-push-on]");
+    const show = () => {
+      const p = Notification.permission;
+      on.hidden = p !== "default";
+      state.textContent = p === "granted" ? "✓ Alerts are on for this device." : p === "denied"
+        ? "Alerts are blocked for this site — allow notifications in the browser’s site settings." : "";
+    };
+    push.hidden = false;
+    show();
+    on.addEventListener("click", () => Notification.requestPermission().then(() => {
+      show();
+      if (Notification.permission === "granted") sw().catch(() => {});
+    }));
+  }
+})();

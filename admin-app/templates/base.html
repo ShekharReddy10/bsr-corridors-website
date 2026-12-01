@@ -16,7 +16,7 @@
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
-<body data-logo="{% if item_logo %}{{ item_logo }}{% else %}{% static 'img/icon.png' %}{% endif %}" data-icon="{% static 'img/icon.png' %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' data-base="{% if item %}{{ item.prefix }}{% else %}/{% endif %}"
+<body data-logo="{% if item_logo %}{{ item_logo }}{% else %}{% static 'img/icon.png' %}{% endif %}" data-icon="{% static 'img/icon.png' %}" data-sw="{% static 'js/sw.js' %}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' data-base="{% if item %}{{ item.prefix }}{% else %}/{% endif %}"
   {% if theme %}style="--gold: {{ theme.0 }}; --gold-dark: {{ theme.1 }}; --dark: {{ theme.2 }};"{% endif %}
   class="{% if item %}in-item{% if item.kind != 'hotel' %} in-pg{% endif %}{% else %}in-cluster{% endif %}">
 {% with url=request.resolver_match.url_name %}
@@ -28,12 +28,12 @@
     </a>
     {% if item.kind != 'hotel' %}
     {% if 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-side" %}{% endif %}
-    {% if 'work' in caps %}<a class="btn btn-primary sidebar-new" href="{% url 'pg_home' %}#vacant">+ Move in</a>{% endif %}
     <nav>
       <a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}>Today</a>
       <a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' or url == 'pg_move_out' %}aria-current="page"{% endif %}>Residents</a>
       <a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}>Floors &amp; rooms</a>
       <a href="{% url 'pg_complaints' %}" {% if 'pg_complaint' in url %}aria-current="page"{% endif %}>Complaints{% if open_complaints %} <span class="nav-count">{{ open_complaints }}</span>{% endif %}</a>
+      <a href="{% url 'ticket_list' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_here %} <span class="nav-count">{{ my_tickets_here }}</span>{% endif %}</a>
       <a href="{% url 'pg_vacancy' %}" {% if url == 'pg_vacancy' %}aria-current="page"{% endif %}>Vacancies</a>
       {% if 'money' in caps %}<a href="{% url 'pg_revenue' %}" {% if url == 'pg_revenue' %}aria-current="page"{% endif %}>Money</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
@@ -43,8 +43,6 @@
     </nav>
     {% else %}
     {% if 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-side" %}{% endif %}
-    {% if 'work' in caps %}<a class="btn btn-primary sidebar-new" href="{% url 'stay_new' %}">+ New stay</a>{% endif %}
-    <form class="side-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search guest or room" aria-label="Search stays"></form>
     <nav>
       <a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}>Today</a>
       <a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}>Calendar</a>
@@ -52,6 +50,7 @@
       <a href="{% url 'stay_list' %}" {% if 'stay' in url %}aria-current="page"{% endif %}>Stays</a>
       <a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}>Guests</a>
       <a href="{% url 'rooms' %}" {% if 'room' in url and url != 'room_month' %}aria-current="page"{% endif %}>Rooms</a>
+      <a href="{% url 'ticket_list' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_here %} <span class="nav-count">{{ my_tickets_here }}</span>{% endif %}</a>
       {% if 'money' in caps %}<a href="{% url 'revenue' %}" {% if url == 'revenue' %}aria-current="page"{% endif %}>Revenue</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'day_close' %}" {% if url == 'day_close' %}aria-current="page"{% endif %}>Day close</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
@@ -71,6 +70,7 @@
     </a>
     <nav>
       <a href="{% url 'cluster_home' %}" {% if url == 'cluster_home' %}aria-current="page"{% endif %}>Properties</a>
+      <a href="{% url 'all_tickets' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_all %} <span class="nav-count">{{ my_tickets_all }}</span>{% endif %}</a>
       {% if user.is_superuser %}
       <a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}>Overview</a>
       <a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}>Find a person</a>
@@ -98,8 +98,16 @@
       {% else %}
       <a class="topbar-brand" href="{% url 'cluster_home' %}"><img src="{% static 'img/icon.png' %}" alt="" width="28" height="28"> {{ CLUSTER_NAME }}</a>
       {% endif %}
-      {% if item and item.kind == 'hotel' %}<form class="top-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search name, phone, room, booking ref" aria-label="Search stays"></form>{% endif %}
       {% if item and 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-top" %}{% endif %}
+      {% if user.is_authenticated %}
+      <a class="hdr-bell" href="{% url 'ticket_updates' %}" title="Ticket updates" aria-label="Ticket updates{% if ticket_unread %}: {{ ticket_unread }} new{% endif %}" data-bell><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bell-count" data-bell-count{% if not ticket_unread %} hidden{% endif %}>{{ ticket_unread }}</span></a>
+      <span class="hdr-break" aria-hidden="true"></span>
+      <div class="hdr-actions">
+        {% if item and item.kind == 'hotel' %}<form class="hdr-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search guest or room" aria-label="Search guests, phone numbers, rooms, booking refs"></form>{% endif %}
+        <a class="btn btn-outline hdr-btn" href="{% if item %}{% url 'ticket_new' %}{% else %}{% url 'all_ticket_new' %}{% endif %}"><span class="t-long">+ New ticket</span><span class="t-short">+ Ticket</span></a>
+        {% if item and 'work' in caps %}{% if item.kind == 'hotel' %}<a class="btn btn-primary hdr-btn" href="{% url 'stay_new' %}"><span class="t-long">+ New stay</span><span class="t-short">+ Stay</span></a>{% else %}<a class="btn btn-primary hdr-btn" href="{% url 'pg_home' %}#vacant">+ Move in</a>{% endif %}{% endif %}
+      </div>
+      {% endif %}
       {% block actions %}{% endblock %}
     </header>
     {% if messages %}
@@ -120,6 +128,7 @@
       <summary><span class="ti">⋯</span>More</summary>
       <div class="more-sheet">
         <a href="{% url 'pg_complaints' %}">Complaints{% if open_complaints %} ({{ open_complaints }}){% endif %}</a>
+        <a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>
         <a href="{% url 'pg_vacancy' %}">Vacancies</a>
         {% if 'money' in caps %}<a href="{% url 'pg_revenue' %}">Money</a>{% endif %}
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
@@ -143,6 +152,7 @@
         <a href="{% url 'upcoming' %}">Upcoming bookings</a>
         <a href="{% url 'guest_list' %}">Guests (search by phone)</a>
         <a href="{% url 'rooms' %}">Rooms</a>
+        <a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>
         {% if 'money' in caps %}<a href="{% url 'revenue' %}">Revenue</a>{% endif %}
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
         <a href="{% url 'whatsapp' %}">WhatsApp messages</a>
@@ -165,6 +175,7 @@
       <summary><span class="ti">⋯</span>More</summary>
       <div class="more-sheet">
         <a href="{% url 'users' %}">Users &amp; access</a>
+        <a href="{% url 'all_tickets' %}">Tickets</a>
         <a href="{% url 'cluster_archive' %}">Archive</a>
         <a href="{% url 'cluster_activity' %}">Activity log</a>
         <a href="{% url 'my_password' %}">Change my password</a>
@@ -172,10 +183,12 @@
       </div>
     </details>
     {% else %}
+    <a href="{% url 'all_tickets' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}><span class="ti">✓</span>Tickets</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button><span class="ti">⏻</span>Sign out</button></form>
     {% endif %}
   </nav>
 {% endif %}
+{% if user.is_authenticated and 'ticket' not in url %}{% with pending=ticket_popup %}{% if pending %}{% include "tickets/_popup.html" %}{% endif %}{% endwith %}{% endif %}
 {% endwith %}
 </body>
 </html>

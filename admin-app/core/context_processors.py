@@ -42,7 +42,30 @@ def app(request):
         from cluster import money
         return money.open_until(request, item) if item is not None else None
 
-    return {"item_logo": logo_url(item), "money_until": money_until,"HOTEL_NAME": hotel_name(), "wa_welcome": wa_welcome, "wa_departure": wa_departure,
+    user = request.user
+
+    @cache
+    def ticket_unread():
+        from tickets.models import Notice
+        return Notice.objects.filter(user=user, read=False).count() if user.is_authenticated else 0
+
+    @cache
+    def my_tickets_here():
+        from tickets.models import Ticket
+        return Ticket.objects.filter(item=item, assigned_to=user, status__in=Ticket.ACTIVE).count() if item else 0
+
+    @cache
+    def my_tickets_all():
+        from tickets import services
+        return len(services.pending_for(user)) if user.is_authenticated else 0
+
+    @cache
+    def ticket_popup():
+        from tickets.views import popup_tickets
+        return popup_tickets(request)
+
+    return {"ticket_unread": ticket_unread, "my_tickets_here": my_tickets_here, "my_tickets_all": my_tickets_all,
+            "ticket_popup": ticket_popup, "item_logo": logo_url(item), "money_until": money_until,"HOTEL_NAME": hotel_name(), "wa_welcome": wa_welcome, "wa_departure": wa_departure,
             "open_complaints": open_complaints if item is not None and item.kind != "hotel" else 0,
             "wa_buttons": wa_buttons, "item": item, "caps": getattr(request, "caps", set()),
             "theme": item.colors if item else None, "my_items": my_items, "CLUSTER_NAME": settings.CLUSTER_NAME}

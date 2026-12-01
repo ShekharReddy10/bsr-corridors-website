@@ -1,0 +1,12 @@
+{% with n=pending|length %}
+<div class="tk-overlay" data-tk-popup role="dialog" aria-modal="true" aria-labelledby="tk-pop-title">
+  <div class="tk-pop">
+    <div class="tk-pop-bell" aria-hidden="true"><span>🔔</span><b>{{ n }}</b></div>
+    <h2 id="tk-pop-title">{{ user.first_name|default:user.username }}, {{ n }} ticket{{ n|pluralize }} {{ n|pluralize:"is,are" }} waiting for you</h2>
+    <p class="muted small">Given to you and not resolved yet — overdue ones first.</p>
+    <div class="tk-pop-list">{% for t in pending|slice:":5" %}<div class="tk-pop-item" style="--i: {{ forloop.counter0 }}">{% include "tickets/_tile.html" with group_view=True %}</div>{% endfor %}</div>
+    {% if n > 5 %}<p class="muted small">…and {{ n|add:"-5" }} more.</p>{% endif %}
+    <div class="tk-pop-actions"><a class="btn btn-primary" href="{% url 'all_tickets' %}?show=mine">Open my tickets</a><button class="btn btn-ghost" type="button" data-tk-close>Remind me in 4 hours</button></div>
+  </div>
+</div>
+{% endwith %}

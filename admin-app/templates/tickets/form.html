@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{% if ticket %}Edit {{ ticket.number }}{% else %}New ticket{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{% if ticket %}Edit {{ ticket.number }}{% else %}New ticket{% endif %}</h1><p class="muted">{% if ticket %}Everyone on the ticket is told what changed.{% else %}Something to fix or remember at {{ HOTEL_NAME }} — give it to the person who will see it through.{% endif %}</p></div>
+  <a class="btn btn-ghost" href="{% if ticket %}{% url 'ticket_detail' ticket.pk %}{% else %}{% url 'ticket_list' %}{% endif %}">Cancel</a></div>
+<form class="card tk-form" method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+  <fieldset class="field"><legend>Type <span class="req">*</span></legend>
+    <div class="tk-types">{% for v, l in kinds %}<label><input type="radio" name="kind" value="{{ v }}" {% if data.kind == v %}checked{% endif %}><span class="tk-ic">{% for k, i in icons.items %}{% if k == v %}{{ i }}{% endif %}{% endfor %}</span>{{ l }}</label>{% endfor %}</div>
+    {% if errors.kind %}<span class="error">{{ errors.kind }}</span>{% endif %}
+  </fieldset>
+  <div class="field tk-other"{% if data.kind != 'other' %} hidden{% endif %}><label for="t-other">What is it about? <span class="req">*</span></label>
+    <input id="t-other" name="other" value="{{ data.other }}" maxlength="60" placeholder="e.g. Lift, Internet, Laundry">{% if errors.other %}<span class="error">{{ errors.other }}</span>{% endif %}</div>
+  <div class="field"><label for="t-desc">Description <span class="req">*</span></label>
+    <textarea id="t-desc" name="description" rows="3" placeholder="What’s wrong, or what needs doing">{{ data.description }}</textarea>{% if errors.description %}<span class="error">{{ errors.description }}</span>{% endif %}</div>
+  <div class="form-grid">
+    <div class="field"><label for="t-room">{% if is_hotel %}Room{% else %}Room / place{% endif %} <small class="muted">(optional)</small></label>
+      {% if is_hotel %}<select id="t-room" name="room"><option value="">— Not a room —</option>{% for r in rooms %}<option value="{{ r.pk }}" {% if r.pk|stringformat:'s' == data.room %}selected{% endif %}>{{ r.number }} — {{ r.room_type.name }}</option>{% endfor %}</select>
+      {% else %}<input id="t-room" name="room" value="{{ data.room }}" maxlength="40" placeholder="e.g. 204, kitchen, terrace">{% endif %}</div>
+    <div class="field"><label for="t-who">Assigned to {% if not ticket %}<span class="req">*</span>{% endif %}</label>
+      <select id="t-who" name="assigned_to"><option value="">{% if ticket %}— keep {{ ticket.assigned_to.get_full_name|default:ticket.assigned_to.username }} —{% else %}Choose…{% endif %}</option>{% for u in people %}<option value="{{ u.pk }}" {% if u.pk|stringformat:'s' == data.assigned_to %}selected{% endif %}>{{ u.get_full_name|default:u.username }}{% if u == user %} (me){% endif %}</option>{% endfor %}</select>
+      <small class="help">The person who checks it and closes it — can be changed later.</small>{% if errors.assigned_to %}<span class="error">{{ errors.assigned_to }}</span>{% endif %}</div>
+    <div class="field"><label for="t-due">Resolve by <span class="req">*</span></label>
+      <input id="t-due" type="datetime-local" name="due_at" value="{{ data.due_at }}">
+      <small class="help tk-quick">Quick: {% for l, d in quick %}<button type="button" class="link-btn" data-due="{{ d|date:'Y-m-d\TH:i' }}">{{ l }}</button>{% if not forloop.last %} · {% endif %}{% endfor %}</small>{% if errors.due_at %}<span class="error">{{ errors.due_at }}</span>{% endif %}</div>
+    <fieldset class="field"><legend>How urgent</legend>
+      <div class="tk-prio"><label class="u1"><input type="radio" name="urgency" value="1" {% if data.urgency == '1' %}checked{% endif %}>🔴 Urgent</label><label class="u2"><input type="radio" name="urgency" value="2" {% if data.urgency == '2' %}checked{% endif %}>🟡 Normal</label><label class="u3"><input type="radio" name="urgency" value="3" {% if data.urgency == '3' %}checked{% endif %}>⚪ Low</label></div></fieldset>
+  </div>
+  <div class="field"><label for="t-files">Photos / files <small class="muted">(optional)</small></label>
+    <input id="t-files" type="file" name="files" multiple accept="image/*,application/pdf,video/*"><small class="help">Saved in the property’s Google Drive.</small></div>
+  <details class="field tk-more"{% if data.repeat %} open{% endif %}><summary class="link-btn">More options</summary>
+    <div class="form-grid">
+      <div class="field"><label for="t-rep">Repeat</label><select id="t-rep" name="repeat">{% for v, l in repeats %}<option value="{{ v }}" {% if v == data.repeat %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        <small class="help">e.g. AC service every 3 months, lift every year — the next ticket is made when this one is closed.</small></div>
+      {% if not ticket %}<div class="field">
+        {% if is_hotel %}<label class="check"><input type="checkbox" name="block" {% if data.block %}checked{% endif %}> Keep the room blocked for bookings until this is closed</label>{% endif %}
+        <label class="check"><input type="checkbox" name="tell" {% if data.tell %}checked{% endif %}> Tell them on WhatsApp after saving</label></div>{% endif %}
+    </div>
+  </details>
+  <div class="form-actions"><button class="btn btn-primary">{% if ticket %}Save changes{% else %}Save ticket{% endif %}</button><a class="btn btn-ghost" href="{% if ticket %}{% url 'ticket_detail' ticket.pk %}{% else %}{% url 'ticket_list' %}{% endif %}">Cancel</a></div>
+</form>
+{% endblock %}

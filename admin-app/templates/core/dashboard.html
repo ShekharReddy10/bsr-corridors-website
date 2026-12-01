@@ -3,7 +3,6 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Today</h1><p class="muted">{{ today|date:"l, d F Y" }}</p></div>
-  <a class="btn btn-primary hide-mobile" href="{% url 'stay_new' %}">+ New stay</a>
 </div>
 
 {% if not room_count %}
