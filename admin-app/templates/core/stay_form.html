@@ -10,7 +10,7 @@
   {% csrf_token %}
   {{ gform.guest_id }}
   {% if checking_in %}<input type="hidden" name="checkin" value="1">
-    <div class="alert"><b>Checking in {{ stay.guest.name }}.</b> Add the guest’s phone number and address (ID is optional), then save to check in.</div>
+    <div class="alert"><b>Checking in {{ stay.guest.name }}.</b> Add the guest’s phone number and address, then save to check in.</div>
   {% endif %}
   {% if gform.non_field_errors or sform.non_field_errors %}<div class="msg msg-error">{{ gform.non_field_errors }}{{ sform.non_field_errors }}</div>{% endif %}
 
@@ -19,7 +19,7 @@
     {% if gform.instance.pk and not stay %}
       <div class="returning">Booking for <b>{{ gform.instance.name }}</b> ({{ gform.instance.phone }}) — saved details are filled in. Edit anything that changed. <a href="{% url 'stay_new' %}">Different guest?</a></div>
     {% elif not stay %}
-      <p class="muted small">For a future booking only the <b>name</b> is needed — add phone, address and ID at check-in.
+      <p class="muted small">For a future booking only the <b>name</b> is needed — add phone and address at check-in.
         If you have the phone number, enter it first: returning guests are filled in automatically. Or <a href="{% url 'guest_list' %}">search guests</a>.</p>
     {% endif %}
     <div class="form-grid">
@@ -27,8 +27,6 @@
       <div id="returning" class="returning" hidden></div>
       {% field gform.name %}
       {% field gform.address "span-2" %}
-      {% field gform.id_type %}
-      {% field gform.id_number %}
       {% field gform.nationality %}
     </div>
     <div id="foreign" class="form-grid foreign">
@@ -48,13 +46,20 @@
   <section class="card">
     <h2>Stay</h2>
     <div class="form-grid">
-      {% field sform.source %}
-      {% field sform.source_ref %}
-      {% field sform.kind %}
-      {% field sform.room %}
       {% field sform.check_in %}
       {% field sform.check_out %}
       <p class="span-2 nights-line" id="nights-line"></p>
+      {% with f=sform.room %}
+      <div class="field span-2{% if f.errors %} has-error{% endif %}" id="wrap-{{ f.html_name }}">
+        <label for="{{ f.id_for_label }}">{{ f.label }} <span class="req" aria-hidden="true">*</span>
+          <span class="free-rooms" id="free-rooms" data-url="{% url 'free_rooms' %}"{% if stay %} data-stay="{{ stay.pk }}"{% endif %} aria-live="polite"></span></label>
+        {{ f }}
+        {% for e in f.errors %}<small class="error">{{ e }}</small>{% endfor %}
+      </div>
+      {% endwith %}
+      {% field sform.kind %}
+      {% field sform.host %}
+      {% field sform.source %}
       {% field sform.num_guests %}
       {% field sform.total_amount %}
       {% field sform.amount_paid %}
@@ -69,7 +74,6 @@
         {% field sform.direct_amount %}
       </div>
       <p class="span-2 total-line" id="total-line"></p>
-      {% field sform.host %}
       {% field sform.notes "span-2" %}
       <details class="span-2"{% if sform.bill_company.value %} open{% endif %}><summary class="link-btn small">Bill to a company (corporate guest)</summary>
         <div class="form-grid">{% field sform.bill_company %}{% field sform.bill_gstin %}{% field sform.bill_address "span-2" %}</div>
@@ -87,8 +91,6 @@
         <h3 class="span-2 other-guest-title">Guest {{ forloop.counter|add:1 }}</h3>
         {% field f.name %}
         {% field f.phone %}
-        {% field f.id_type %}
-        {% field f.id_number %}
       </div>
     {% endfor %}
   </section>

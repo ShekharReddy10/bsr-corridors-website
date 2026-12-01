@@ -95,9 +95,9 @@
       <dt>Phone</dt><dd>{% if g.phone %}<a href="tel:{{ g.phone }}">{{ g.phone }}</a>{% else %}<span class="muted">Not yet — add at check-in</span>{% endif %}</dd>
       <dt>Address</dt><dd>{{ g.address|linebreaksbr|default:"—" }}</dd>
       <dt>Nationality</dt><dd>{{ g.nationality }}</dd>
-      <dt>{{ g.get_id_type_display }}</dt>
-      <dd id="id-number">{% if g.id_number %}{{ g.id_masked }}
-        <button class="btn btn-ghost btn-sm" hx-post="{% url 'stay_reveal_id' stay.pk %}" hx-vals='{"field": "id_number"}' hx-target="#id-number" hx-swap="innerHTML">Show</button>{% else %}<span class="muted">Not provided</span>{% endif %}</dd>
+      {% if g.id_number %}<dt>{{ g.get_id_type_display }}</dt>
+      <dd id="id-number">{{ g.id_masked }}
+        <button class="btn btn-ghost btn-sm" hx-post="{% url 'stay_reveal_id' stay.pk %}" hx-vals='{"field": "id_number"}' hx-target="#id-number" hx-swap="innerHTML">Show</button></dd>{% endif %}
       {% if g.is_foreign %}
         <dt>Passport</dt>
         <dd id="passport">{% if g.passport_number %}••••{{ g.passport_number|slice:"-4:" }} <button class="btn btn-ghost btn-sm" hx-post="{% url 'stay_reveal_id' stay.pk %}" hx-vals='{"field": "passport_number"}' hx-target="#passport" hx-swap="innerHTML">Show</button>{% else %}—{% endif %}</dd>

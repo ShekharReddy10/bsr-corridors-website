@@ -7,7 +7,7 @@
 <form class="tk-bar" method="get">
   <select name="show" aria-label="Show" onchange="this.form.submit()">{% for k, label, n in shows %}<option value="{{ k }}" {% if k == show %}selected{% endif %}>{{ label }}{% if n is not None %} ({{ n }}){% endif %}</option>{% endfor %}</select>
   <input type="search" name="q" value="{{ q }}" placeholder="Ticket no. (T-142), word, room…" aria-label="Search tickets">
-  <details class="tk-more-filters"><summary class="btn btn-outline{% if more %} is-set{% endif %}">⚙ Filters{% if more %} •{% endif %}</summary>
+  <details class="tk-more-filters"><summary class="btn btn-outline btn-sm{% if more %} is-set{% endif %}">Filters{% if more %} •{% endif %}</summary>
     <div class="tk-filter-box">
       <select name="type" aria-label="Type" onchange="this.form.submit()"><option value="">Any type</option>{% for v, l in kinds %}<option value="{{ v }}" {% if v == kind %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <select name="who" aria-label="Assigned to" onchange="this.form.submit()"><option value="">Anyone assigned</option>{% for u in people %}<option value="{{ u.pk }}" {% if u.pk|stringformat:'s' == who %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}</select>
@@ -23,7 +23,7 @@
   <h2 class="tk-group">{{ label }} <small>{{ ts|length }}{% if forloop.first and sort == 'urgency' %} · most urgent first, then soonest due{% endif %}</small></h2>
   {% for t in ts %}{% include "tickets/_tile.html" %}{% endfor %}
   {% empty %}
-  <div class="card empty"><p>{% if filtered %}No ticket matches.{% elif show == 'mine' %}Nothing open is given to you. 🎉 <a href="?show=active">See everyone’s tickets</a>{% else %}No tickets here.{% endif %}</p>
+  <div class="card empty"><p>{% if filtered %}No ticket matches.{% elif show == 'mine' %}Nothing open is given to you. <a href="?show=active">See everyone’s tickets</a>{% else %}No tickets here.{% endif %}</p>
     <a class="btn btn-primary" href="{% if group_view %}{% url 'all_ticket_new' %}{% else %}{% url 'ticket_new' %}{% endif %}">+ New ticket</a></div>
   {% endfor %}
 </div>

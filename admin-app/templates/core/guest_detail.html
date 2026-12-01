@@ -14,7 +14,7 @@
     <h2>Details</h2>
     <dl class="dl">
       <dt>Address</dt><dd>{{ guest.address|linebreaksbr }}</dd>
-      <dt>{{ guest.get_id_type_display }}</dt><dd>{{ guest.id_masked|default:"Not provided" }}</dd>
+      {% if guest.id_number %}<dt>{{ guest.get_id_type_display }}</dt><dd>{{ guest.id_masked }}</dd>{% endif %}
       <dt>ID photos</dt><dd>{% for p in id_photos %}
         <div class="photo-row"><a href="{% url 'id_photo' p.pk %}" target="_blank" rel="noopener" title="{{ p.name }}" data-viewer="ids" data-kind="{{ p.kind }}">{{ p.name }}</a>
           <span class="muted small">{{ p.person }} · used for {% for s in p.stays.all %}<a href="{% url 'stay_detail' s.pk %}">#{{ s.pk }}</a>{% if not forloop.last %}, {% endif %}{% empty %}no stay{% endfor %}</span>

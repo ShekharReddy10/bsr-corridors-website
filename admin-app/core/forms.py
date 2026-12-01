@@ -31,21 +31,21 @@ def hide_amounts(form, names) -> None:
         field.widget = HiddenAmount(attrs={"placeholder": "₹ •••• — unlock money to see or change"})
 
 class GuestForm(forms.ModelForm):
-    """Guest details. On edit, a blank ID number keeps the stored one."""
+    """Guest details. No ID number / ID type here: the ID is kept as a photo or file on the stay (the user,
+    2026-12-01). Saved ones stay on the guest. On edit, a blank passport number keeps the stored one."""
 
     guest_id = forms.IntegerField(required=False, widget=forms.HiddenInput)
 
     class Meta:
         model = Guest
         fields = [
-            "phone", "name", "address", "nationality", "id_type", "id_number",
+            "phone", "name", "address", "nationality",
             "passport_number", "visa_number", "visa_type", "arrival_in_india",
         ]
         widgets = {
             "phone": forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off", "placeholder": "+91 98765 43210"}),
             "address": forms.Textarea(attrs={"rows": 2}),
             "nationality": forms.TextInput(attrs={"list": "nationalities"}),
-            "id_number": forms.TextInput(attrs={"autocomplete": "off"}),
             "passport_number": forms.TextInput(attrs={"autocomplete": "off"}),
             "arrival_in_india": DATE,
         }
@@ -55,18 +55,16 @@ class GuestForm(forms.ModelForm):
         so future bookings can be saved before the guest's details are known."""
         super().__init__(*args, **kwargs)
         self.require_contact = require_contact
-        for name in ("phone", "address", "id_number"):
+        for name in ("phone", "address"):
             self.fields[name].required = False
         if require_contact:
             self.fields["phone"].required = self.fields["address"].required = True
         if self.instance.pk:
             self.fields["guest_id"].initial = self.instance.pk
-            for name in ("id_number", "passport_number"):
-                stored = getattr(self.instance, name)
-                self.initial[name] = ""
-                if stored:
-                    self.fields[name].required = False
-                    self.fields[name].widget.attrs["placeholder"] = f"Saved: ••••{stored[-4:]} — leave blank to keep"
+            stored = self.instance.passport_number
+            self.initial["passport_number"] = ""
+            if stored:
+                self.fields["passport_number"].widget.attrs["placeholder"] = f"Saved: ••••{stored[-4:]} — leave blank to keep"
 
     def clean_phone(self):
         phone = (self.cleaned_data.get("phone") or "").strip()
@@ -80,12 +78,6 @@ class GuestForm(forms.ModelForm):
                 f"This number is already saved for {other.name}. Tap “Use saved details” to add the booking under them."
             )
         return phone
-
-    def clean_id_number(self):
-        value = self.cleaned_data.get("id_number", "").strip()
-        if not value and self.instance.pk:
-            return self.instance.id_number
-        return clean_aadhaar(value, self.cleaned_data.get("id_type"))
 
     def clean_passport_number(self):
         value = self.cleaned_data.get("passport_number", "").strip()
@@ -106,7 +98,7 @@ class GuestForm(forms.ModelForm):
 class StayForm(forms.ModelForm):
     class Meta:
         model = Stay
-        fields = ["source", "source_ref", "kind", "room", "check_in", "check_out", "num_guests",
+        fields = ["source", "kind", "room", "check_in", "check_out", "num_guests",
                   "total_amount", "amount_paid", "payment_mode", "monthly_rent", "deposit_amount", "direct_from",
                   "direct_amount", "host", "notes", "bill_company", "bill_gstin", "bill_address"]
         widgets = {
@@ -195,36 +187,15 @@ class StayForm(forms.ModelForm):
         return data
 
 
-def clean_aadhaar(value: str, id_type: str) -> str:
-    if value and id_type == Guest.IdType.AADHAAR:
-        digits = value.replace(" ", "")
-        if not (digits.isdigit() and len(digits) == 12):
-            raise forms.ValidationError("Aadhaar number must be 12 digits.")
-        return digits
-    return value
-
-
 class StayGuestForm(forms.ModelForm):
-    """One additional guest (Guest 2, 3, …). Everything optional; blank ID on edit keeps the saved one."""
+    """One additional guest (Guest 2, 3, …): name and phone, both optional. IDs are photos on the stay."""
 
     class Meta:
         model = StayGuest
-        fields = ["name", "phone", "id_type", "id_number"]
+        fields = ["name", "phone"]
         widgets = {
-            "id_number": forms.TextInput(attrs={"autocomplete": "off"}),
             "phone": forms.TextInput(attrs={"inputmode": "tel", "autocomplete": "off", "placeholder": "+91 98765 43210"}),
         }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["id_number"].required = False
-        self.fields["id_type"].required = False
-        if self.instance.pk and self.instance.id_number:
-            self.initial["id_number"] = ""
-            self.fields["id_number"].widget.attrs["placeholder"] = f"Saved: ••••{self.instance.id_number[-4:]} — leave blank to keep"
-
-    def clean_id_type(self):
-        return self.cleaned_data.get("id_type") or Guest.IdType.AADHAAR
 
     def clean_phone(self):
         phone = (self.cleaned_data.get("phone") or "").strip()
@@ -232,16 +203,10 @@ class StayGuestForm(forms.ModelForm):
             raise forms.ValidationError("Enter a valid phone number (at least 10 digits).")
         return phone
 
-    def clean_id_number(self):
-        value = self.cleaned_data.get("id_number", "").strip()
-        if not value and self.instance.pk:
-            return self.instance.id_number
-        return clean_aadhaar(value, self.cleaned_data.get("id_type"))
-
     @property
     def is_blank(self) -> bool:
         data = getattr(self, "cleaned_data", {}) or {}
-        return not any((data.get(k) or "").strip() for k in ("name", "phone", "id_number"))
+        return not any((data.get(k) or "").strip() for k in ("name", "phone"))
 
 
 MAX_OTHER_GUESTS = 9

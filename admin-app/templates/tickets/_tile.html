@@ -1,19 +1,19 @@
 <a class="tk-tile p-{{ t.urgency }}{% if t.overdue %} is-overdue{% endif %}" href="{{ t.url }}">
   <div class="tk-main">
-    <div class="tk-top">#{{ t.number }}{% if t.room_label %} · Room {{ t.room_label }}{% endif %} · {% if t.urgency == 1 %}🔴 Urgent{% elif t.urgency == 2 %}🟡 Normal{% else %}⚪ Low{% endif %}{% if group_view %} · <span class="tk-prop"><span class="swatch" style="--sw: {{ t.item.colors.0 }}"></span>{{ t.item.name }}</span>{% endif %}</div>
-    <div class="tk-type">{{ t.icon }} {{ t.title }}</div>
+    <div class="tk-top">{{ t.number }}{% if t.room_label %} · Room {{ t.room_label }}{% endif %} · <span class="tk-u u{{ t.urgency }}">{{ t.get_urgency_display }}</span>{% if group_view %} · <span class="tk-prop"><span class="swatch" style="--sw: {{ t.item.colors.0 }}"></span>{{ t.item.name }}</span>{% endif %}</div>
+    <div class="tk-type">{{ t.title }}</div>
     <div class="tk-desc">{{ t.description }}</div>
   </div>
   <div class="tk-side">
     <span class="tk-st st-{{ t.status }}">{{ t.get_status_display }}</span>
     <div class="tk-meta">
-      <span>👤 {% if t.assigned_to %}{{ t.assigned_to.get_full_name|default:t.assigned_to.username }}{% else %}—{% endif %}</span>
-      {% if t.status == 'closed' %}<span>✔ Closed {{ t.closed_at|date:"d-m" }}</span>
-      {% elif t.status == 'resolved' %}<span>✔ Done {{ t.resolved_at|date:"d-m" }} · waiting to close</span>
-      {% elif t.overdue %}<span class="late">⏰ Overdue by {{ t.due_at|timesince }}</span>
-      {% elif t.due_today %}<span class="late">⏰ Due today {{ t.due_at|time:"h:i A" }}</span>
-      {% else %}<span>⏰ Due {{ t.due_at|date:"D d-m" }}</span>{% endif %}
-      {% if t.repeat %}<span>🔁 {{ t.get_repeat_display|lower }}</span>{% endif %}
+      <span>{% if t.assigned_to %}{{ t.assigned_to.get_full_name|default:t.assigned_to.username }}{% else %}Not given to anyone{% endif %}</span>
+      {% if t.status == 'closed' %}<span>Closed {{ t.closed_at|date:"d-m" }}</span>
+      {% elif t.status == 'resolved' %}<span>Done {{ t.resolved_at|date:"d-m" }} · waiting to close</span>
+      {% elif t.overdue %}<span class="late">Overdue by {{ t.due_at|timesince }}</span>
+      {% elif t.due_today %}<span class="late">Due today {{ t.due_at|time:"h:i A" }}</span>
+      {% else %}<span>Due {{ t.due_at|date:"D d-m" }}</span>{% endif %}
+      {% if t.repeat %}<span>Repeats {{ t.get_repeat_display|lower }}</span>{% endif %}
     </div>
   </div>
 </a>

@@ -4,44 +4,45 @@
 {% with who=t.assigned_to.get_full_name|default:t.assigned_to.username %}
 <a class="tk-back" href="{{ back }}">‹ Tickets</a>
 <div class="tk-head">
-  <div><small class="muted">#{{ t.number }} · {{ t.item.name }}{% if t.room_label %} · Room {{ t.room_label }}{% endif %}</small>
-    <h1>{{ t.icon }} {{ t.title }}</h1></div>
-  <div class="tk-pills"><span class="tk-st st-{{ t.status }}">{{ t.get_status_display }}</span> <span class="tk-st u-{{ t.urgency }}">{{ t.get_urgency_display }}</span>{% if t.repeat %} <span class="tk-st st-closed">🔁 {{ t.get_repeat_display }}</span>{% endif %}</div>
+  <div><small class="muted">{{ t.number }} · {{ t.item.name }}{% if t.room_label %} · Room {{ t.room_label }}{% endif %}</small>
+    <h1>{{ t.title }}</h1></div>
+  <div class="tk-pills"><span class="tk-st st-{{ t.status }}">{{ t.get_status_display }}</span> <span class="tk-st u-{{ t.urgency }}">{{ t.get_urgency_display }}</span></div>
 </div>
 {% if tell and t.assigned_to %}
 <div class="msg msg-info tk-tell">Tell {{ who }} about it on WhatsApp? <a class="btn btn-primary btn-sm" href="https://wa.me/?text={{ share|urlencode }}" target="_blank" rel="noopener">WhatsApp {{ who }}</a></div>
 {% endif %}
-<section class="card">
+<section class="card tk-info">
   <p class="tk-desc-full">{{ t.description|linebreaksbr }}</p>
-  <div class="tk-people">
-    <div><small>Created by</small><b>{{ t.created_by.get_full_name|default:t.created_by.username|default:"—" }}</b></div>
-    <div><small>Created</small><b>{{ t.created_at|date:"d-m · h:i A" }}</b></div>
-    <div><small>Assigned to</small><b>{{ who|default:"—" }}</b>
+  <dl class="tk-facts">
+    <div><dt>Assigned to</dt><dd>{{ who|default:"—" }}
       <details class="tk-assign"><summary class="link-btn">Change</summary>
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="assign">
           <select name="to" aria-label="Give it to">{% for u in people %}<option value="{{ u.pk }}" {% if u == t.assigned_to %}selected{% endif %}>{{ u.get_full_name|default:u.username }}{% if u == user %} (me){% endif %}</option>{% endfor %}</select>
-          <button class="btn btn-primary btn-sm">Give it</button></form></details></div>
-    <div><small>Resolve by</small><b class="{% if t.overdue %}warn{% endif %}">{{ t.due_at|date:"D d-m · h:i A" }}{% if t.overdue %} · overdue {{ t.due_at|timesince }}{% endif %}</b></div>
-  </div>
-  <form method="post" class="tk-steps">{% csrf_token %}<input type="hidden" name="action" value="status">
-    {% if t.status == 'open' %}
-      <button class="btn btn-outline" name="status" value="progress">▶ Start — In progress</button>
-      <button class="btn btn-primary" name="status" value="resolved">✓ Mark resolved</button>
-    {% elif t.status == 'progress' %}
-      <button class="btn btn-primary" name="status" value="resolved">✓ Mark resolved</button>
-      <button class="btn btn-ghost" name="status" value="open">Back to Open</button>
-    {% elif t.status == 'resolved' %}
-      <button class="btn btn-primary" name="status" value="closed">✔ Checked — close ticket</button>
-      <button class="btn btn-outline" name="status" value="open">↺ Not fixed — open again</button>
-    {% else %}
-      <button class="btn btn-outline" name="status" value="open">↺ Open again</button>
-    {% endif %}
-  </form>
-  <p class="muted small">Open → In progress → Resolved (by {{ who|default:"the person assigned" }}) → Closed (by whoever raised it, after checking). Everyone on the ticket is told of each change.</p>
-  <div class="tk-tools">
-    <a class="btn btn-outline btn-sm" href="https://wa.me/?text={{ share|urlencode }}" target="_blank" rel="noopener">WhatsApp</a>
-    {% if 'expenses' in caps %}<a class="btn btn-ghost btn-sm" href="{% url 'expense_new' %}?reason={{ t.number|add:' '|add:t.title|urlencode }}&notes={{ t.description|truncatechars:150|urlencode }}{% if t.room_id %}&room={{ t.room_id }}{% endif %}&category={% if t.kind == 'kitchen' %}food{% elif t.kind == 'workers' %}salary{% else %}repairs{% endif %}">Add cost as expense</a>{% endif %}
-    {% if can_edit %}<a class="btn btn-ghost btn-sm" href="{% url 'ticket_edit' t.pk %}">Edit</a>{% endif %}
+          <button class="btn btn-primary btn-sm">Give it</button></form></details></dd></div>
+    <div><dt>Resolve by</dt><dd class="{% if t.overdue %}warn{% endif %}">{{ t.due_at|date:"D d-m · h:i A" }}{% if t.overdue %}<br><small>overdue {{ t.due_at|timesince }}</small>{% endif %}</dd></div>
+    <div><dt>Raised by</dt><dd>{{ t.created_by.get_full_name|default:t.created_by.username|default:"—" }}<br><small>{{ t.created_at|date:"d-m · h:i A" }}</small></dd></div>
+    {% if t.repeat %}<div><dt>Repeats</dt><dd>{{ t.get_repeat_display }}</dd></div>{% endif %}
+  </dl>
+  <div class="tk-actions">
+    <form method="post" class="tk-steps">{% csrf_token %}<input type="hidden" name="action" value="status">
+      {% if t.status == 'open' %}
+        <button class="btn btn-primary btn-sm" name="status" value="resolved">Mark resolved</button>
+        <button class="btn btn-outline btn-sm" name="status" value="progress">Start work</button>
+      {% elif t.status == 'progress' %}
+        <button class="btn btn-primary btn-sm" name="status" value="resolved">Mark resolved</button>
+        <button class="btn btn-outline btn-sm" name="status" value="open">Back to open</button>
+      {% elif t.status == 'resolved' %}
+        <button class="btn btn-primary btn-sm" name="status" value="closed">Close ticket</button>
+        <button class="btn btn-outline btn-sm" name="status" value="open">Not fixed, open again</button>
+      {% else %}
+        <button class="btn btn-outline btn-sm" name="status" value="open">Open again</button>
+      {% endif %}
+    </form>
+    <div class="tk-tools">
+      <a href="https://wa.me/?text={{ share|urlencode }}" target="_blank" rel="noopener">WhatsApp</a>
+      {% if 'expenses' in caps %}<a href="{% url 'expense_new' %}?reason={{ t.number|add:' '|add:t.title|urlencode }}&notes={{ t.description|truncatechars:150|urlencode }}{% if t.room_id %}&room={{ t.room_id }}{% endif %}&category={% if t.kind == 'kitchen' %}food{% elif t.kind == 'workers' %}salary{% else %}repairs{% endif %}">Add cost as expense</a>{% endif %}
+      {% if can_edit %}<a href="{% url 'ticket_edit' t.pk %}">Edit</a>{% endif %}
+    </div>
   </div>
 </section>
 <div class="grid-2">
@@ -55,14 +56,14 @@
   <form method="post" enctype="multipart/form-data" class="tk-reply">{% csrf_token %}<input type="hidden" name="action" value="note">
     <textarea name="text" rows="2" placeholder="Add a note — {% if user == t.assigned_to %}{{ t.created_by.get_full_name|default:t.created_by.username|default:'they' }}{% else %}{{ who|default:'they' }}{% endif %} will be told" aria-label="Add a note"></textarea>
     <div class="tk-reply-row"><button class="btn btn-primary btn-sm">Add note</button>
-      <label class="btn btn-outline btn-sm tk-attach">📎 Attach<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden></label><small class="muted tk-attach-names"></small></div>
+      <label class="btn btn-outline btn-sm tk-attach">Attach<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden></label><small class="muted tk-attach-names"></small></div>
   </form>
 </section>
 <section class="card"><h2>Photos &amp; files</h2>
   {% if files %}<div class="tk-files">{% for f in files %}<a class="tk-file k-{{ f.file_kind }}" href="{% url 'ticket_file' t.pk f.pk %}" target="_blank" rel="noopener" data-viewer="ticket" data-kind="{{ f.file_kind }}" title="{{ f.file_name }} · {{ f.by.get_full_name|default:f.by.username }} {{ f.at|date:'d-m' }}">{% if f.file_kind == 'image' %}<img src="{% url 'ticket_file' t.pk f.pk %}" alt="" loading="lazy">{% else %}<span>{{ f.file_kind|upper }}</span>{% endif %}</a>{% endfor %}</div>
   {% else %}<p class="muted">No photos or files yet.</p>{% endif %}
   <form method="post" enctype="multipart/form-data" class="tk-upload">{% csrf_token %}<input type="hidden" name="action" value="note">
-    <label class="btn btn-outline btn-sm">+ Upload<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden onchange="this.form.requestSubmit()"></label>
+    <label class="btn btn-outline btn-sm">Upload<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden onchange="this.form.requestSubmit()"></label>
     <small class="muted">Saved in the property’s Google Drive.</small></form>
 </section>
 </div>

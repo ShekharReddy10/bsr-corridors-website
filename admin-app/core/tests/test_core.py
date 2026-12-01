@@ -281,12 +281,10 @@ class ViewTests(TestCase):
         stay = Stay.objects.first() if edit else None
         data = {
             "g-phone": "+91 98765 43210", "g-name": "Ravi Kumar", "g-address": "Hyderabad", "g-nationality": "Indian",
-            "g-id_type": "aadhaar", "g-id_number": "1234 1234 1234",
             "s-room": self.rooms["101"].pk, "s-check_in": T.isoformat(), "s-check_out": (T + timedelta(days=2)).isoformat(),
             "s-num_guests": 2, "s-total_amount": "3000", "s-amount_paid": "1000", "s-payment_mode": "upi",
-            "s-source": "airbnb", "s-source_ref": "HMABC123", "s-host": services.host_names()[0],
+            "s-source": "airbnb", "s-host": services.host_names()[0],
             "o-TOTAL_FORMS": "2", "o-INITIAL_FORMS": "0", "o-MIN_NUM_FORMS": "0", "o-MAX_NUM_FORMS": "9",
-            "o-0-id_type": "aadhaar", "o-1-id_type": "aadhaar",
         }
         if stay:  # editing: keep the same guest record
             data["g-guest_id"] = stay.guest_id
@@ -309,9 +307,8 @@ class ViewTests(TestCase):
         r = self._new_stay_post()
         s = Stay.objects.get()
         self.assertRedirects(r, f"/stays/{s.pk}/")
-        self.assertEqual(s.guest.id_number, "123412341234")
         self.assertEqual(s.balance, Decimal("2000"))
-        self.assertEqual((s.source, s.source_ref), ("airbnb", "HMABC123"))
+        self.assertEqual((s.source, s.host), ("airbnb", services.host_names()[0]))
 
         # Same number without picking the saved guest → asked to use the saved guest
         r = self._new_stay_post(**{"g-name": "Someone Else", "s-room": self.rooms["103"].pk})
@@ -319,10 +316,11 @@ class ViewTests(TestCase):
 
         lookup = self.client.get("/guests/lookup/?phone=9876543210").json()
         self.assertTrue(lookup["found"])
-        self.assertNotIn("123412341234", json.dumps(lookup))
 
-        # Returning guest, ID left blank → stored ID kept, same guest record
-        r = self._new_stay_post(**{"g-guest_id": lookup["guest_id"], "g-id_number": "", "s-room": self.rooms["102"].pk})
+        # Returning guest: an ID number saved before (old form) is kept, same guest record
+        Guest.objects.update(id_number="123412341234")
+        self.assertNotIn("123412341234", json.dumps(self.client.get("/guests/lookup/?phone=9876543210").json()))
+        r = self._new_stay_post(**{"g-guest_id": lookup["guest_id"], "s-room": self.rooms["102"].pk})
         self.assertEqual(Guest.objects.count(), 1)
         self.assertEqual(Guest.objects.get().id_number, "123412341234")
 
@@ -393,15 +391,16 @@ class ViewTests(TestCase):
         self.assertFalse(Stay.objects.filter(guest__name="Third").exists())
 
     def test_validation(self):
-        r = self._new_stay_post(**{"g-id_number": "1234"})
-        self.assertContains(r, "Aadhaar number must be 12 digits")
-        r = self._new_stay_post(**{"g-id_number": "", "g-phone": "+91 90000 00077"})  # ID number optional
+        page = self.client.get("/stays/new/").content.decode()  # no ID number / ID proof / booking reference to fill
+        for gone in ("g-id_number", "g-id_type", "o-0-id_number", "s-source_ref"):
+            self.assertNotIn(gone, page)
+        self.assertLess(page.index('name="s-check_in"'), page.index('name="s-room"'))  # dates first, then the room
+        self.assertLess(page.index('name="s-host"'), page.index('name="s-source"'))  # host just before "Booked via"
+        r = self._new_stay_post(**{"g-id_number": "1234", "g-phone": "+91 90000 00077"})  # ignored if sent
         self.assertEqual(Stay.objects.get().guest.id_number, "")
-        self.assertContains(self.client.get(f"/stays/{Stay.objects.get().pk}/"), "Not provided")
         Stay.objects.all().delete(); Guest.objects.all().delete()
         # Foreign national details are required at check-in (not when booking ahead)
-        r = self._new_stay_post(**{"g-nationality": "British", "g-id_type": "passport", "g-id_number": "X1",
-                                   "g-phone": "+44 7700 900111", "checkin": "1"})
+        r = self._new_stay_post(**{"g-nationality": "British", "g-phone": "+44 7700 900111", "checkin": "1"})
         self.assertContains(r, "Required for foreign nationals")
         r = self._new_stay_post(**{"s-num_guests": 11})
         self.assertContains(r, "Up to 10 guests")
@@ -447,43 +446,48 @@ class ViewTests(TestCase):
         self.assertContains(r, "123412341234")
         self.assertTrue(AuditLog.objects.filter(action="reveal_id").exists())
 
-    def test_other_guests_ids_optional(self):
+    def test_free_rooms_for_the_dates(self):
+        s = stay(make_guest(), self.rooms["101"], 0, 2)
+        url = f"/stays/free-rooms/?check_in={T.isoformat()}&check_out={(T + timedelta(days=2)).isoformat()}"
+        free = [r["number"] for r in self.client.get(url).json()["rooms"]]
+        self.assertNotIn("101", free)
+        self.assertIn("102", free)
+        self.assertEqual(free, sorted(free, key=int))
+        self.assertIn("101", [r["number"] for r in self.client.get(f"{url}&stay={s.pk}").json()["rooms"]])  # its own room
+        later = (T + timedelta(days=2)).isoformat()
+        self.assertIn("101", [r["number"] for r in self.client.get(
+            f"/stays/free-rooms/?check_in={later}&check_out={(T + timedelta(days=3)).isoformat()}").json()["rooms"]])
+        self.assertEqual(self.client.get(f"/stays/free-rooms/?check_in={later}&check_out={later}").json()["rooms"], [])
+
+    def test_other_guests_name_and_phone(self):
         RoomType.objects.filter(pk=self.ac.pk).update(max_guests=3)
-        # 2 guests: second guest's ID saved (encrypted), third row ignored
-        r = self._new_stay_post(**{"o-0-name": "Sita Kumar", "o-0-phone": "+91 91234 56789", "o-0-id_number": "5678 5678 5678",
-                                   "o-1-name": "Ignored", "o-1-id_number": "1111"})
+        # 2 guests: second guest saved (name, phone), third row ignored; no ID asked
+        r = self._new_stay_post(**{"o-0-name": "Sita Kumar", "o-0-phone": "+91 91234 56789", "o-1-name": "Ignored"})
         s = Stay.objects.get()
         others = list(s.other_guests.all())
         self.assertEqual([(o.position, o.name, o.phone, o.id_number) for o in others],
-                         [(2, "Sita Kumar", "+91 91234 56789", "567856785678")])
-        with connection.cursor() as cur:
-            cur.execute(f"SELECT id_number FROM {StayGuest._meta.db_table}")
-            self.assertTrue(cur.fetchone()[0].startswith("enc:"))
+                         [(2, "Sita Kumar", "+91 91234 56789", "")])
         page = self.client.get(f"/stays/{s.pk}/")
         self.assertContains(page, "Sita Kumar")
         self.assertContains(page, 'href="tel:+91 91234 56789"')
-        self.assertNotContains(page, "567856785678")
+        # an ID number saved before (old form) is still shown masked and kept on edit
+        StayGuest.objects.filter(pk=others[0].pk).update(id_number="567856785678")
+        self.assertNotContains(self.client.get(f"/stays/{s.pk}/"), "567856785678")
         r = self.client.post(f"/stays/{s.pk}/reveal-id/", {"field": f"other:{others[0].pk}"})
         self.assertContains(r, "567856785678")
 
-        # Edit: 3 guests, guest 2 ID left blank → kept; guest 3 name only (ID optional)
+        # Edit: 3 guests, guest 3 phone only
         o = others[0]
         r = self.client.post(f"/stays/{s.pk}/edit/", {
             **{k: v for k, v in self._post_data().items()}, "s-num_guests": 3,
             "o-TOTAL_FORMS": "2", "o-INITIAL_FORMS": "1", "o-0-id": o.pk, "o-0-stay": s.pk, "o-0-name": "Sita Kumar",
-            "o-0-phone": "+91 91234 56789", "o-0-id_type": "aadhaar", "o-0-id_number": "",
-            "o-1-name": "", "o-1-phone": "+91 99999 00000", "o-1-id_type": "aadhaar", "o-1-id_number": "",
+            "o-0-phone": "+91 91234 56789", "o-1-name": "", "o-1-phone": "+91 99999 00000",
         })
         self.assertRedirects(r, f"/stays/{s.pk}/")
         self.assertEqual([(x.position, x.name, x.id_number) for x in s.other_guests.all()],
                          [(2, "Sita Kumar", "567856785678"), (3, "", "")])
         self.assertEqual(s.other_guests.get(position=3).phone, "+91 99999 00000")  # phone only is enough
 
-        # Bad Aadhaar on an extra guest is rejected
-        r = self.client.post(f"/stays/{s.pk}/edit/", {**self._post_data(), "s-num_guests": 2, "o-TOTAL_FORMS": "1",
-                                                      "o-INITIAL_FORMS": "0", "o-0-name": "X", "o-0-id_type": "aadhaar",
-                                                      "o-0-id_number": "12"})
-        self.assertContains(r, "Aadhaar number must be 12 digits")
         r = self.client.post(f"/stays/{s.pk}/edit/", {**self._post_data(), "s-num_guests": 2, "o-TOTAL_FORMS": "1",
                                                       "o-INITIAL_FORMS": "0", "o-0-phone": "123"})
         self.assertContains(r, "at least 10 digits")

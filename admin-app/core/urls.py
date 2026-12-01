@@ -48,6 +48,7 @@ urlpatterns = [
     path("guests/", guests.guest_list, name="guest_list"),
     path("guests/<int:pk>/", guests.guest_detail, name="guest_detail"),
     path("guests/lookup/", stays.guest_lookup, name="guest_lookup"),
+    path("stays/free-rooms/", stays.free_rooms, name="free_rooms"),
     path("rooms/", rooms.rooms_home, name="rooms"),
     path("rooms/type/new/", rooms.edit, {"kind": "type"}, name="roomtype_new"),
     path("rooms/type/<int:pk>/", rooms.edit, {"kind": "type"}, name="roomtype_edit"),

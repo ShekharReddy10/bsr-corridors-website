@@ -609,6 +609,44 @@
   }
   update();
 
+  // ── Rooms free for the chosen dates, in green beside "Room"; tap one to pick it ──
+  const freeBox = $("#free-rooms");
+  if (freeBox) {
+    let asked = "";
+    const showFree = async () => {
+      const key = `${ci.value}|${co.value}`;
+      if (key === asked) return;
+      asked = key;
+      freeBox.textContent = "";
+      if (!ci.value || (co.value && co.value <= ci.value)) return;
+      const q = new URLSearchParams({ check_in: ci.value, check_out: co.value });
+      if (freeBox.dataset.stay) q.set("stay", freeBox.dataset.stay);
+      try {
+        const d = await (await fetch(`${freeBox.dataset.url}?${q}`, { headers: { Accept: "application/json" } })).json();
+        if (key !== asked) return;
+        if (!d.rooms.length) { freeBox.textContent = "no room free for these dates"; freeBox.classList.add("none"); return; }
+        freeBox.classList.remove("none");
+        freeBox.append("Free: ");
+        d.rooms.forEach((r, i) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = r.number;
+          b.title = `Pick room ${r.number}`;
+          b.addEventListener("click", (e) => {
+            e.preventDefault();
+            const sel = f("s-room");
+            sel.value = String(r.id);
+            sel.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+          freeBox.append(b);
+          if (i < d.rooms.length - 1) freeBox.append(", ");
+        });
+      } catch (_) { asked = ""; }
+    };
+    ["change", "input"].forEach((ev) => { ci.addEventListener(ev, showFree); co.addEventListener(ev, showFree); });
+    showFree();
+  }
+
   // ── Returning guest autofill (new stays only) ──
   const guestId = f("g-guest_id");
   if (guestId.value) return; // editing an existing stay's guest
@@ -616,13 +654,9 @@
   const phone = f("g-phone");
   let timer, lastLookup = "";
 
-  const idField = f("g-id_number");
-  const idPlaceholder = idField.placeholder;
-
   const clearReturning = () => {
     guestId.value = "";
     box.hidden = true;
-    idField.placeholder = idPlaceholder;
   };
 
   const lookup = async () => {
@@ -646,9 +680,6 @@
         f("g-name").value = g.name;
         f("g-address").value = g.address;
         f("g-nationality").value = g.nationality;
-        f("g-id_type").value = g.id_type;
-        idField.value = "";
-        idField.placeholder = `Saved: ${g.id_masked} — leave blank to keep`;
         f("g-visa_number").value = g.visa_number;
         f("g-visa_type").value = g.visa_type;
         f("g-arrival_in_india").value = g.arrival_in_india;
