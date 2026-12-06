@@ -115,7 +115,7 @@
   <section class="card" id="vacant">
     <h2>Vacant tonight <span class="count">{{ vacant|length }}</span></h2>
     <div class="chips">
-      {% for r in vacant %}<a class="chip{% if r.needs_cleaning %} chip-dirty{% endif %}" href="{% url 'stay_new' %}?room={{ r.pk }}&check_in={{ today|date:'Y-m-d' }}" title="New stay in {{ r }}{% if r.needs_cleaning %} — not cleaned yet{% endif %}">{{ r.number }} · {{ r.room_type.name }}{% if r.needs_cleaning %} · 🧹{% endif %}</a>{% empty %}<p class="muted">All rooms are occupied.</p>{% endfor %}
+      {% for r in vacant %}<a class="chip{% if r.needs_cleaning %} chip-dirty{% endif %}" href="{% url 'stay_new' %}?room={{ r.pk }}&check_in={{ today|date:'Y-m-d' }}" title="New stay in {{ r }}{% if r.needs_cleaning %} — not cleaned yet{% endif %}">{{ r.number }}{% include "partials/ac.html" with r=r %} · {{ r.room_type.name }}{% if r.needs_cleaning %} · 🧹{% endif %}</a>{% empty %}<p class="muted">All rooms are occupied.</p>{% endfor %}
     </div>
     {% if to_clean %}<h3 class="small">To clean</h3>
     <div class="chips">{% for r in to_clean %}<form method="post" action="{% url 'room_cleaned' r.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="chip chip-dirty" title="Tap when {{ r }} is clean">🧹 {{ r.number }} — Cleaned</button></form>{% endfor %}</div>{% endif %}
@@ -148,7 +148,7 @@
     <h2>Vacant tomorrow night <span class="count">{{ vacant_tomorrow|length }}</span></h2>
     <p class="muted small">{{ tomorrow|date:"l, d F" }} — includes rooms freed by tomorrow’s departures</p>
     <div class="chips">
-      {% for r in vacant_tomorrow %}<a class="chip" href="{% url 'stay_new' %}?room={{ r.pk }}&check_in={{ tomorrow|date:'Y-m-d' }}" title="New stay in {{ r }} from tomorrow">{{ r.number }} · {{ r.room_type.name }}</a>{% empty %}<p class="muted">All rooms are booked for tomorrow night.</p>{% endfor %}
+      {% for r in vacant_tomorrow %}<a class="chip" href="{% url 'stay_new' %}?room={{ r.pk }}&check_in={{ tomorrow|date:'Y-m-d' }}" title="New stay in {{ r }} from tomorrow">{{ r.number }}{% include "partials/ac.html" with r=r %} · {{ r.room_type.name }}</a>{% empty %}<p class="muted">All rooms are booked for tomorrow night.</p>{% endfor %}
     </div>
   </section>
 </div>

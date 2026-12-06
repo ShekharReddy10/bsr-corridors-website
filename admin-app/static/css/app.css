@@ -40,7 +40,9 @@ h2 { font-size: 1.05rem; margin: 0 0 12px; }
 
 /* Layout */
 .sidebar { display: none; }
-.main { padding: 12px 16px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); max-width: 1400px; }
+.main { padding: 12px 16px calc(var(--tabbar-h) + 24px + env(safe-area-inset-bottom)); }
+/* Wide screens: the page stays centred in the space next to the side menu (no empty band on the right) */
+.main > .topbar, .main > .messages, .main > .page-enter { max-width: 1480px; margin-left: auto; margin-right: auto; }
 .topbar { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; }
 .topbar-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); text-decoration: none; }
 .topbar-brand img { border-radius: 6px; }
@@ -1089,7 +1091,7 @@ html { scroll-behavior: smooth; }
 .ac-mark { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; vertical-align: middle;
   background: #e9f6ff; color: #1b6fa8; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); font-style: normal; }
 .room-badge .ac-mark, .room-tile .ac-mark { position: absolute; top: -6px; right: -6px; }
-.tape-room b .ac-mark, .room-no .ac-mark { margin-left: 5px; }
+.tape-room b .ac-mark, .room-no .ac-mark, .chip .ac-mark { margin-left: 5px; }
 h1 .ac-mark { width: 22px; height: 22px; margin-left: 8px; }
 h1 .ac-mark svg { width: 13px; height: 13px; }
 
