@@ -444,53 +444,20 @@ html.ui-glass {
 .ui-glass input[list] { padding-right: 36px; background-repeat: no-repeat; background-position: right 12px center;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffffb3' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
 
-/* ── Fluid glass buttons: thick glass pills — a soft gloss across the top, a light rim, depth at the bottom, and a
-   gentle press when tapped. Main buttons are glass tinted in the property's colour; the rest are clear glass. ── */
-.ui-glass .btn-primary, .ui-glass .btn-outline, .ui-glass .btn-danger, .ui-glass .hdr-bell, .ui-glass .tab-new .tsvg, .ui-glass .gcal-nav {
-  position: relative; overflow: hidden; isolation: isolate;
-  transition: transform .12s ease, box-shadow .15s ease, background-color .15s ease, filter .15s ease;
+/* ── Buttons: plain glass pills — one even colour inside, a thin faint edge, a light shadow (like "Continue
+   Learning" / "Advanced" in the reference). Main buttons in the property's colour; the rest see-through grey. ── */
+.ui-glass .btn-primary, .ui-glass .btn-outline, .ui-glass .btn-danger, .ui-glass .hdr-bell {
+  border: 1px solid rgba(255, 255, 255, .12); background-image: none; text-shadow: none;
+  transition: transform .12s ease, background-color .15s ease, border-color .15s ease;
 }
-.ui-glass .btn-primary, .ui-glass .btn-outline, .ui-glass .btn-danger, .ui-glass .hdr-bell { border: 0; }
-/* the gloss: a soft light band across the upper half */
-.ui-glass .btn-primary::after, .ui-glass .btn-outline::after, .ui-glass .btn-danger::after, .ui-glass .hdr-bell::after {
-  content: ""; position: absolute; z-index: -1; left: 8%; right: 8%; top: 2px; height: 48%; border-radius: 999px; pointer-events: none;
-  background: linear-gradient(180deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0));
-}
-.ui-glass .btn-primary {
-  color: #fff; text-shadow: 0 1px 1px rgba(0, 0, 0, .25);
-  background: color-mix(in srgb, var(--gold) 78%, transparent);
-  -webkit-backdrop-filter: blur(12px) saturate(180%); backdrop-filter: blur(12px) saturate(180%);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, .65),                       /* top light */
-    inset 0 0 0 1px rgba(255, 255, 255, .22),                       /* rim */
-    inset 0 -3px 8px color-mix(in srgb, var(--gold) 55%, #000),     /* depth at the bottom */
-    inset 0 10px 18px -10px rgba(255, 255, 255, .45),               /* inner glow */
-    0 8px 20px color-mix(in srgb, var(--gold) 32%, transparent), 0 2px 4px rgba(0, 0, 0, .35);
-}
-.ui-glass .btn-primary:hover { background: color-mix(in srgb, var(--gold) 90%, #fff 6%); filter: brightness(1.05); }
-.ui-glass .btn-outline, .ui-glass .hdr-bell {
-  color: var(--ink); background: rgba(255, 255, 255, .09);
-  -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, .4), inset 0 0 0 1px rgba(255, 255, 255, .14),
-    inset 0 -3px 6px rgba(0, 0, 0, .28), inset 0 10px 16px -10px rgba(255, 255, 255, .22),
-    0 6px 16px rgba(0, 0, 0, .3);
-}
-.ui-glass .btn-outline:hover, .ui-glass .hdr-bell:hover { background: rgba(255, 255, 255, .15); }
-.ui-glass .btn-outline::after, .ui-glass .hdr-bell::after { background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0)); }
-.ui-glass .btn-danger { background: rgba(229, 72, 77, .8);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .55), inset 0 0 0 1px rgba(255, 255, 255, .2), inset 0 -3px 8px rgba(120, 20, 24, .6), 0 8px 20px rgba(229, 72, 77, .3); }
-/* pressed */
-.ui-glass .btn-primary:active, .ui-glass .btn-outline:active, .ui-glass .btn-danger:active, .ui-glass .hdr-bell:active, .ui-glass .gcal-nav:active {
-  transform: translateY(1px) scale(.98);
-}
-.ui-glass .btn-primary:active { box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .2),
-  inset 0 -1px 4px color-mix(in srgb, var(--gold) 55%, #000), 0 3px 8px color-mix(in srgb, var(--gold) 28%, transparent); }
-.ui-glass .btn:disabled { filter: saturate(.4); opacity: .55; }
-/* the round + in the phone's tab bar: a tinted glass orb */
-.ui-glass .tab-new .tsvg {
-  background: color-mix(in srgb, var(--gold) 80%, transparent);
-  box-shadow: inset 0 2px 2px rgba(255, 255, 255, .6), inset 0 0 0 1px rgba(255, 255, 255, .25), inset 0 -4px 10px color-mix(in srgb, var(--gold) 50%, #000),
-    0 8px 22px color-mix(in srgb, var(--gold) 35%, transparent), 0 3px 6px rgba(0, 0, 0, .35);
-}
+.ui-glass .btn-primary { background-color: var(--gold); color: #fff; border-color: color-mix(in srgb, var(--gold) 70%, #fff);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.ui-glass .btn-primary:hover { background-color: color-mix(in srgb, var(--gold) 88%, #fff); filter: none; }
+.ui-glass .btn-outline, .ui-glass .hdr-bell { background-color: rgba(255, 255, 255, .1); color: var(--ink);
+  -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
+.ui-glass .btn-outline:hover, .ui-glass .hdr-bell:hover { background-color: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .2); }
+.ui-glass .btn-danger { background-color: #e5484d; border-color: rgba(255, 255, 255, .18); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.ui-glass .btn-primary:active, .ui-glass .btn-outline:active, .ui-glass .btn-danger:active, .ui-glass .hdr-bell:active { transform: scale(.98); }
+.ui-glass .btn:disabled { opacity: .5; }
+.ui-glass .tab-new .tsvg { background: var(--gold); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--gold) 70%, #fff); }
 @media (prefers-reduced-motion: reduce) { .ui-glass .btn, .ui-glass .hdr-bell { transition: none; } }
