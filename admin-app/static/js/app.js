@@ -1088,13 +1088,42 @@ document.addEventListener("click", (e) => {
   }
 })();
 
-// Glass look on phones: the floating header stays on top — sections reached from Today's counters stop 20px below it
+// Glass look on phones: the floating header stays on top — sections reached from Today's counters stop 20px below it.
+// The search row slides away while scrolling down and comes back once the page is at the top again.
 (() => {
   const bar = document.querySelector(".topbar");
   if (!bar) return;
-  const set = () => document.documentElement.style.setProperty("--hdr-h", `${bar.offsetHeight}px`);
-  set();
-  window.addEventListener("resize", set);
+  const root = document.documentElement;
+  const search = bar.querySelector(".hdr-search");
+  const can = () => search && root.classList.contains("ui-glass") && window.matchMedia("(max-width: 767px)").matches;
+  let full = bar.offsetHeight, compactH = full;
+  const measure = () => {
+    if (root.classList.contains("hdr-compact")) return;
+    full = bar.offsetHeight;
+    compactH = search ? full - search.offsetHeight - 8 : full;
+  };
+  const setVar = () => root.style.setProperty("--hdr-h", `${can() && root.classList.contains("hdr-compact") ? compactH : full}px`);
+  const compact = (on) => {
+    if (on === root.classList.contains("hdr-compact")) return;
+    root.classList.toggle("hdr-compact", on);
+    setVar();
+  };
+  measure(); setVar();
+  window.addEventListener("resize", () => { measure(); setVar(); });
+  window.app = Object.assign(window.app || {}, { compactHeader: () => { if (can()) compact(true); } });
+  if (!search) return;
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    if (!can()) { compact(false); return; }
+    if (bar.contains(document.activeElement) && document.activeElement.matches("input")) { compact(false); return; }  // typing a search
+    const y = window.scrollY;
+    if (y > 60) compact(true);
+    else if (y < 8) compact(false);
+  };
+  window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  window.addEventListener("scrollend", update);  // the page came to rest (e.g. back at the top)
+  update();
 })();
 
 // Date / time fields: tapping anywhere in the field opens the calendar, not only the small icon
@@ -1359,6 +1388,8 @@ document.addEventListener("click", (e) => {
     const target = a && document.getElementById(a.getAttribute("href").slice(1));
     if (!target) return;
     e.preventDefault();
+    // phones, glass: the search row slides away as the page moves down — stop 20px below the smaller header
+    if (window.app && window.app.compactHeader) window.app.compactHeader();
     target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   });
 })();

@@ -498,3 +498,15 @@ html.ui-glass {
 .steps-box li.wa.ready { background: rgba(37, 211, 102, .12); border-color: rgba(37, 211, 102, .3); }
 .steps-box li.wa.ready i { background: #25d366; color: #052e16; }
 .steps-box li.wa.ready i::after { content: "→"; font-weight: 800; }
+
+/* Phones: the search row slides away while scrolling down and comes back at the top of the page */
+@media (max-width: 767px) {
+  .ui-glass .topbar { transition: row-gap .28s ease, padding .28s ease; }
+  .ui-glass .topbar .hdr-search { max-height: 56px; overflow: hidden;
+    transition: max-height .28s ease, opacity .2s ease, transform .28s ease; }
+  .ui-glass.hdr-compact .topbar { row-gap: 0; }
+  .ui-glass.hdr-compact .topbar .hdr-search { max-height: 0; opacity: 0; transform: translateY(-6px); pointer-events: none; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .ui-glass .topbar, .ui-glass .topbar .hdr-search { transition: none; }
+}
