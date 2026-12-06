@@ -5,40 +5,42 @@
 html.ui-glass {
   --ink: #f2f5f6;
   --ink-soft: rgba(255, 255, 255, .7);
-  --bg: #0b0b0c;
-  --card: rgba(255, 255, 255, .07);
-  --card-strong: rgba(26, 26, 28, .96);
-  --line: rgba(255, 255, 255, .14);
+  --bg: #1c1c1e;
+  --card: rgba(72, 72, 78, .42);
+  --card-strong: rgba(44, 44, 48, .97);
+  --line: rgba(255, 255, 255, .1);
   --green: #4ade80;
   --red: #ff8a80;
   --amber: #fcd34d;
   --grey: #9aa5aa;
   --radius: 22px;
-  --blur: blur(22px) saturate(160%);
-  --hi: inset 0 1px 0 rgba(255, 255, 255, .14);
-  --lift: 0 10px 30px rgba(0, 0, 0, .22);
+  --blur: blur(30px) saturate(180%);
+  --hi: inset 0 .5px 0 rgba(255, 255, 255, .18);
+  --lift: 0 8px 24px rgba(0, 0, 0, .18);
   --tabbar-h: 66px;
   color-scheme: dark;
-  background: #0b0b0c;
+  background: #1c1c1e;
 }
 .ui-glass body {
   --blue: color-mix(in srgb, var(--gold) 55%, #fff);
-  font-family: Manrope, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* the iPhone's own font (San Francisco) on Apple devices; Inter — its closest match — everywhere else */
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", Inter, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
   background: transparent;
   min-height: 100vh;
   position: relative;
 }
-/* The glow behind everything: one soft light in the property's own accent colour, top-right, over near-black */
+/* Behind everything: iPhone dark grey with one faint light in the property's own accent colour */
 .ui-glass body::before, .ui-glass body::after {
   content: ""; position: fixed; z-index: -1; pointer-events: none; border-radius: 50%; width: 70vmax; height: 70vmax;
   filter: blur(110px);
 }
-.ui-glass body::before { background: var(--gold); opacity: .3; top: -40vmax; right: -28vmax; }
-.ui-glass body::after { background: var(--gold); opacity: .14; bottom: -46vmax; left: -34vmax; }
+.ui-glass body::before { background: var(--gold); opacity: .16; top: -44vmax; right: -30vmax; }
+.ui-glass body::after { display: none; }
 
 .ui-glass .stat, .ui-glass .tk-tile, .ui-glass .stay-line-main, .ui-glass .sidebar-brand { color: var(--ink); }
-.ui-glass h1 { font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; }
-.ui-glass h2 { font-weight: 800; letter-spacing: -.01em; }
+.ui-glass h1 { font-size: 1.85rem; font-weight: 700; letter-spacing: -.025em; }
+.ui-glass h2 { font-weight: 700; letter-spacing: -.015em; }
 .ui-glass .g-only { display: revert; }
 .ui-glass .ti { display: none; }
 .ui-glass .tsvg { display: block; }
@@ -115,7 +117,7 @@ html.ui-glass {
 .ui-glass .nav-count, .ui-glass .bell-count { background: #e5484d; }
 
 /* ── Calendar tape: sticky parts stay solid so names don't show through ── */
-.ui-glass .tape-head, .ui-glass .tape-room { background: #141416; }
+.ui-glass .tape-head, .ui-glass .tape-room { background: #26262a; }
 .ui-glass .tape-day, .ui-glass .tape-cell { border-left-color: rgba(255, 255, 255, .06); }
 .ui-glass .tape-cell:hover { background: rgba(255, 255, 255, .06); }
 .ui-glass .is-weekend { background: rgba(255, 255, 255, .03); }
@@ -138,13 +140,13 @@ html.ui-glass {
   .ui-glass .main { padding: 10px 12px calc(var(--tabbar-h) + 40px + env(safe-area-inset-bottom)); }
   .ui-glass .in-item .topbar, .ui-glass .topbar {
     border-top: 0; padding: 8px; position: sticky; top: 8px; z-index: 20; border-radius: 26px;
-    background: rgba(24, 24, 26, .55); border: 1px solid var(--line);
+    background: rgba(44, 44, 48, .55); border: 1px solid var(--line);
     -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--hi), var(--lift);
   }
   .ui-glass .topbar-brand { color: var(--ink); padding-left: 4px; }
   .ui-glass .tabbar {
     inset: auto 12px calc(12px + env(safe-area-inset-bottom)) 12px; height: var(--tabbar-h); padding: 6px; border-radius: 30px;
-    background: rgba(24, 24, 26, .6); border: 1px solid var(--line); align-items: center;
+    background: rgba(44, 44, 48, .6); border: 1px solid var(--line); align-items: center;
     -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--hi), 0 14px 40px rgba(0, 0, 0, .4);
   }
   .ui-glass .tabbar > a, .ui-glass .tabbar summary, .ui-glass .tabbar button {
@@ -157,7 +159,7 @@ html.ui-glass {
   .ui-glass .tab-new .tsvg { width: 54px; height: 54px; padding: 15px; border-radius: 50%; background: var(--gold); color: #fff;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), 0 8px 24px rgba(0, 0, 0, .35); }
   .ui-glass .more-sheet { bottom: calc(var(--tabbar-h) + 14px); border-radius: 22px; }
-  .ui-glass .stay-jump { background: rgba(11, 11, 12, .7); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); top: 84px; border-radius: 999px; padding: 6px; }
+  .ui-glass .stay-jump { background: rgba(28, 28, 30, .7); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); top: 84px; border-radius: 999px; padding: 6px; }
   .ui-glass .stay-jump a { background: rgba(255, 255, 255, .07); color: var(--ink); }
 }
 
@@ -176,10 +178,10 @@ html.ui-glass {
 }
 
 /* ── Today ── */
-.ui-glass .hello { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -.02em; }
+.ui-glass .hello { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; }
 .ui-glass .page-head .hello + p { margin-top: 2px; }
 .ui-glass .stat { padding: 14px 16px; }
-.ui-glass .stat b { font-size: 1.85rem; font-weight: 800; }
+.ui-glass .stat b { font-size: 1.85rem; font-weight: 700; }
 .ui-glass .stat span { font-weight: 600; font-size: .8rem; }
 .ui-glass .my-tickets .tk-tile { box-shadow: none; }
 
@@ -196,7 +198,7 @@ html.ui-glass {
 .ui-glass .tk-tile.p-1 { --pc: #ff6b6b; } .ui-glass .tk-tile.p-3 { --pc: #9aa5aa; }
 .ui-glass .tk-top::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pc); margin-right: 4px; }
 .ui-glass .tk-tile.p-1 .tk-top::before { box-shadow: 0 0 10px var(--pc); }
-.ui-glass .tk-type { font-weight: 800; font-size: 1.05rem; }
+.ui-glass .tk-type { font-weight: 700; font-size: 1.05rem; }
 .ui-glass .tk-u.u1 { color: #ffb3ab; }
 .ui-glass .tk-group { text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--ink-soft); }
 .ui-glass .tk-group small { color: var(--ink-soft); }
@@ -226,7 +228,7 @@ html.ui-glass {
   .ui-glass .card.tk-info { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, .09); animation: none; }
   .ui-glass .tk-actions {
     position: fixed; z-index: 25; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom));
-    padding: 10px 12px; border: 1px solid var(--line); border-radius: 26px; background: rgba(24, 24, 26, .7);
+    padding: 10px 12px; border: 1px solid var(--line); border-radius: 26px; background: rgba(44, 44, 48, .7);
     -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--hi), 0 14px 40px rgba(0, 0, 0, .4);
   }
   .ui-glass .tk-actions .tk-steps { flex: 1 1 100%; }
@@ -236,7 +238,7 @@ html.ui-glass {
 
 /* ── New stay: room tiles (free in green, booked crossed out), save bar at the bottom ── */
 .ui-glass .room-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin: 4px 0 2px; }
-.ui-glass .room-tile { font: inherit; font-weight: 800; font-size: .95rem; min-height: 50px; border-radius: 16px; cursor: pointer;
+.ui-glass .room-tile { font: inherit; font-weight: 700; font-size: .95rem; min-height: 50px; border-radius: 16px; cursor: pointer;
   background: rgba(47, 191, 122, .16); border: 1px solid rgba(110, 231, 168, .45); color: #b6f5d3; }
 .ui-glass .room-tile:hover { background: rgba(47, 191, 122, .26); }
 .ui-glass .room-tile[aria-pressed="true"] { background: #2fbf7a; border-color: #8ff0bd; color: #062014;
@@ -246,15 +248,15 @@ html.ui-glass {
 .ui-glass .room-tiles:not(:empty) + select { display: none; }
 .ui-glass .room-tiles:not(:empty) ~ .free-rooms, .ui-glass #wrap-s-room:has(.room-tiles:not(:empty)) .free-rooms { display: none; }
 .ui-glass .free-rooms, .ui-glass .free-count { color: #6ee7a8; }
-.ui-glass .nights-line { font-weight: 800; color: var(--ink); }
+.ui-glass .nights-line { font-weight: 700; color: var(--ink); }
 .ui-glass .stay-form .form-actions { align-items: center; }
 .ui-glass .save-summary { flex: 1; font-weight: 700; color: var(--ink-soft); font-size: .9rem; }
-.ui-glass .save-summary b { display: block; color: var(--ink); font-size: 1.15rem; font-weight: 800; }
+.ui-glass .save-summary b { display: block; color: var(--ink); font-size: 1.15rem; font-weight: 700; }
 @media (max-width: 767px) {
   .ui-glass .main:has(.stay-form) { padding-bottom: calc(var(--tabbar-h) + 120px + env(safe-area-inset-bottom)); }
   .ui-glass .stay-form .form-actions {
     position: fixed; z-index: 25; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); margin: 0;
-    padding: 8px 8px 8px 18px; border: 1px solid var(--line); border-radius: 28px; background: rgba(24, 24, 26, .72); flex-wrap: nowrap;
+    padding: 8px 8px 8px 18px; border: 1px solid var(--line); border-radius: 28px; background: rgba(44, 44, 48, .72); flex-wrap: nowrap;
     -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--hi), 0 14px 40px rgba(0, 0, 0, .4);
   }
   .ui-glass .stay-form .form-actions .btn-ghost { display: none; }
@@ -264,7 +266,7 @@ html.ui-glass {
 /* ── Check out: the steps sheet (checked out → invoice → WhatsApp) ── */
 .steps-sheet { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; background: rgba(6, 10, 12, .45); animation: tk-fade .2s ease-out both; }
 .steps-box { width: min(480px, 100%); margin: 0 auto; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); border-radius: 30px 30px 0 0;
-  background: rgba(26, 26, 28, .8); color: #fff; border: 1px solid rgba(255, 255, 255, .14); display: grid; gap: 12px;
+  background: rgba(44, 44, 48, .92); color: #fff; border: 1px solid rgba(255, 255, 255, .14); display: grid; gap: 12px;
   -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); animation: tk-up .35s cubic-bezier(.2, .9, .3, 1.1) both; }
 @media (min-width: 768px) { .steps-sheet { place-items: center; } .steps-box { border-radius: 28px; } }
 .steps-box::before { content: ""; justify-self: center; width: 40px; height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .3); }
@@ -276,7 +278,7 @@ html.ui-glass {
 .steps-box li.now i { border: 3px solid rgba(255, 255, 255, .2); border-top-color: #fff; background: none; animation: steps-spin 1s linear infinite; }
 .steps-box li.done { background: rgba(47, 191, 122, .14); }
 .steps-box li.done i { background: #2fbf7a; color: #062014; }
-.steps-box li.done i::after { content: "✓"; font-weight: 800; }
+.steps-box li.done i::after { content: "✓"; font-weight: 700; }
 .steps-box li.wa.now i { border-top-color: #25d366; }
 @keyframes steps-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .steps-box, .steps-sheet { animation: none; } .steps-box li.now i { animation: none; } }
@@ -296,11 +298,10 @@ html.ui-glass {
 .ui-glass ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 .ui-glass ::-webkit-scrollbar-corner { background: transparent; }
 
-/* Frosted sheen: a light edge and a soft shine from the top-left, so the panels read as glass on the dark ground */
+/* iPhone-style material: a plain frosted grey panel with a hairline edge — no gradient */
 .ui-glass .card, .ui-glass .stat, .ui-glass .tk-tile, .ui-glass .sidebar, .ui-glass .tape-scroll {
-  background-image: linear-gradient(145deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .03) 45%, rgba(255, 255, 255, .05));
-  border-color: rgba(255, 255, 255, .16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 0 0 0 1px rgba(255, 255, 255, .02), 0 14px 40px rgba(0, 0, 0, .35);
+  background-image: none; border-color: rgba(255, 255, 255, .1);
+  box-shadow: inset 0 .5px 0 rgba(255, 255, 255, .16), 0 8px 24px rgba(0, 0, 0, .18);
 }
 .ui-glass .card .card, .ui-glass .card .tk-tile { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14); }
 
@@ -342,3 +343,5 @@ html.ui-glass {
 .ui-glass .month-day.bar-checked_in { background: var(--green); }
 .ui-glass .month-day.bar-checked_out { background: var(--grey); }
 .ui-glass .month-day.is-booked { border-color: transparent; }
+/* Phones: the floating header stays on top, so sections stop 20px below it */
+@media (max-width: 767px) { .ui-glass .main [id] { scroll-margin-top: calc(var(--hdr-h, 116px) + 28px); } }

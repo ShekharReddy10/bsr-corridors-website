@@ -1028,3 +1028,12 @@ document.addEventListener("click", (e) => {
     }));
   }
 })();
+
+// Glass look on phones: the floating header stays on top — sections reached from Today's counters stop 20px below it
+(() => {
+  const bar = document.querySelector(".topbar");
+  if (!bar) return;
+  const set = () => document.documentElement.style.setProperty("--hdr-h", `${bar.offsetHeight}px`);
+  set();
+  window.addEventListener("resize", set);
+})();

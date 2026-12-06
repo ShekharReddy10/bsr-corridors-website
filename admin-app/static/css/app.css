@@ -1065,3 +1065,8 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 .look-link { display: block; padding: 8px 12px; font-size: .85rem; color: inherit; opacity: .8; }
 .sidebar .look-link { color: #cfd6d9; text-decoration: none; }
 .more-sheet .look-link { padding: 12px 14px; color: var(--ink); text-decoration: none; font-size: inherit; opacity: 1; }
+
+/* Today's counters (Arriving, In-house, Vacant…) glide to their section and stop 20px below the top */
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.main [id] { scroll-margin-top: 20px; }
