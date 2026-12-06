@@ -1042,6 +1042,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("click", (e) => {
   const el = e.target;
   if (!(el instanceof HTMLInputElement) || !/^(date|time|datetime-local|month|week)$/.test(el.type) || el.readOnly || el.disabled) return;
+  if (el.type === "date" && document.documentElement.classList.contains("ui-glass")) return;  // glass: our own calendar
   try { el.showPicker(); } catch (_) { /* older browsers: the icon still opens it */ }
 });
 
@@ -1165,5 +1166,120 @@ document.addEventListener("click", (e) => {
   document.addEventListener("pointerdown", (e) => { if (pop && !pop.contains(e.target) && e.target !== owner) close(false); }, true);
   window.addEventListener("scroll", (e) => { if (pop && !pop.contains(e.target)) close(false); }, true);
   let lastW = window.innerWidth;  // phones "resize" when the address bar hides: only a real width change closes it
+  window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; close(false); } });
+})();
+
+// Glass look: a glass calendar for date fields — under the field and as wide as it (a sheet from the bottom on phones).
+// Typing the date still works; picking a day sets the field and fires "change" like the browser's own calendar.
+(() => {
+  if (!document.documentElement.classList.contains("ui-glass")) return;
+  const phone = () => window.matchMedia("(max-width: 767px)").matches;
+  const pad = (n) => String(n).padStart(2, "0");
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parse = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ""); return m ? new Date(+m[1], m[2] - 1, +m[3]) : null; };
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  let pop = null, owner = null, shown = null;
+
+  function close(refocus) {
+    if (!pop) return;
+    pop.remove();
+    document.removeEventListener("keydown", onKey, true);
+    if (refocus && owner) owner.focus({ preventScroll: true });
+    pop = owner = null;
+  }
+  function pick(v) {
+    const inp = owner;
+    close(true);
+    if (inp.value !== v) {
+      inp.value = v;
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  function onKey(e) {
+    if (e.key === "Escape") { e.preventDefault(); close(true); return; }
+    const days = [...pop.querySelectorAll(".gcal-day:not(:disabled)")];
+    const i = days.indexOf(document.activeElement);
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (step && i >= 0) {
+      e.preventDefault();
+      const d = parse(days[i].dataset.v); d.setDate(d.getDate() + step);
+      const target = pop.querySelector(`.gcal-day[data-v="${iso(d)}"]:not(:disabled)`);
+      if (target) target.focus(); else { shown = new Date(d.getFullYear(), d.getMonth(), 1); render(iso(d)); }
+    }
+  }
+  function render(focusV) {
+    const value = owner.value, today = iso(new Date());
+    const min = owner.min || "", max = owner.max || "";
+    const first = new Date(shown.getFullYear(), shown.getMonth(), 1);
+    const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));  // weeks start on Monday
+    let html = `<div class="gcal-head"><button type="button" class="gcal-nav" data-m="-1" aria-label="Previous month">‹</button>` +
+      `<b>${MONTHS[shown.getMonth()]} ${shown.getFullYear()}</b>` +
+      `<button type="button" class="gcal-nav" data-m="1" aria-label="Next month">›</button></div><div class="gcal-grid">` +
+      ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((w) => `<span class="gcal-wd">${w}</span>`).join("");
+    for (let k = 0; k < 42; k++) {
+      const d = new Date(start); d.setDate(start.getDate() + k);
+      const v = iso(d), off = (min && v < min) || (max && v > max);
+      const cls = ["gcal-day", d.getMonth() !== shown.getMonth() && "out", v === today && "today", v === value && "on"].filter(Boolean).join(" ");
+      html += `<button type="button" class="${cls}" data-v="${v}"${off ? " disabled" : ""} aria-label="${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}"${v === value ? ' aria-pressed="true"' : ""}>${d.getDate()}</button>`;
+    }
+    html += `</div><div class="gcal-foot">${owner.required ? "<span></span>" : '<button type="button" data-clear>Clear</button>'}<button type="button" data-today>Today</button></div>`;
+    pop.innerHTML = html;
+    const f = pop.querySelector(`.gcal-day[data-v="${focusV || value || today}"]:not(:disabled)`) || pop.querySelector(".gcal-day:not(:disabled)");
+    if (f) f.focus({ preventScroll: true });
+  }
+  function place() {
+    if (phone()) { pop.classList.add("is-sheet"); return; }
+    const r = owner.getBoundingClientRect();
+    const width = Math.max(r.width, 300);
+    pop.style.width = `${width}px`;
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
+    const h = pop.offsetHeight;
+    pop.style.top = `${window.innerHeight - r.bottom - 12 >= h || r.top < h ? r.bottom + 6 : r.top - 6 - h}px`;
+  }
+  function open(inp) {
+    close(false);
+    owner = inp;
+    const v = parse(inp.value) || parse(inp.min) || new Date();
+    shown = new Date(v.getFullYear(), v.getMonth(), 1);
+    pop = document.createElement("div");
+    pop.className = "gcal";
+    pop.setAttribute("role", "dialog");
+    const name = inp.labels && inp.labels[0] ? inp.labels[0].textContent.replace("*", "").trim() : inp.getAttribute("aria-label") || "Pick a date";
+    pop.setAttribute("aria-label", name);
+    pop.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.m) { shown = new Date(shown.getFullYear(), shown.getMonth() + +b.dataset.m, 1); render(); }
+      else if (b.dataset.v) pick(b.dataset.v);
+      else if (b.hasAttribute("data-today")) pick(iso(new Date()));
+      else if (b.hasAttribute("data-clear")) pick("");
+    });
+    document.body.append(pop);
+    render();
+    place();
+    document.addEventListener("keydown", onKey, true);
+  }
+
+  document.addEventListener("click", (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || el.type !== "date" || el.readOnly || el.disabled) return;
+    if (owner === el) return;
+    open(el);
+  });
+  // phones: only our calendar (not the phone's own date wheel as well)
+  document.addEventListener("touchend", (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || el.type !== "date" || el.readOnly || el.disabled) return;
+    e.preventDefault();
+    if (owner !== el) open(el);
+  }, { passive: false });
+  document.addEventListener("keydown", (e) => {
+    const el = e.target;
+    if (el instanceof HTMLInputElement && el.type === "date" && !pop && (e.key === "F4" || (e.altKey && e.key === "ArrowDown"))) { e.preventDefault(); open(el); }
+  });
+  document.addEventListener("pointerdown", (e) => { if (pop && !pop.contains(e.target) && e.target !== owner) close(false); }, true);
+  window.addEventListener("scroll", (e) => { if (pop && !pop.contains(e.target)) close(false); }, true);
+  let lastW = window.innerWidth;
   window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; close(false); } });
 })();
