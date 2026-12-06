@@ -1021,8 +1021,10 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 /* Phones: the property name takes what's left of the first line (cut short if long), so the money button and the bell
    always stay on that line next to it */
 @media (max-width: 767px) {
-  .topbar .switcher, .topbar > .topbar-brand { flex: 1 1 0; min-width: 0; overflow: hidden; }
-  .topbar .switcher summary { white-space: nowrap; }
+  .topbar .switcher, .topbar > .topbar-brand { flex: 1 1 0; min-width: 0; }
+  .topbar > .topbar-brand { overflow: hidden; }
+  /* only the name is cut short — not the menu that opens under it (properties list) */
+  .topbar .switcher summary { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .topbar .switcher .kind-badge { display: none; }
   .money-btn.money-top { margin-left: 0; }
   .money-top .btn { padding: 0 8px; }
