@@ -1342,3 +1342,23 @@ document.addEventListener("click", (e) => {
   let lastW = window.innerWidth;
   window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; close(false); } });
 })();
+
+// Today's counters glide to their section without adding "#vacant" etc. to the address — so opening or refreshing
+// the site later starts at the top, not at the section last tapped. An old address with such a "#…" also opens at the top.
+(() => {
+  const stats = document.querySelector(".stats");
+  if (!stats) return;
+  const ids = [...stats.querySelectorAll('a.stat[href^="#"]')].map((a) => a.getAttribute("href").slice(1));
+  if (location.hash && ids.includes(location.hash.slice(1))) {
+    history.replaceState(null, "", location.pathname + location.search);
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  }
+  stats.addEventListener("click", (e) => {
+    const a = e.target.closest('a.stat[href^="#"]');
+    const target = a && document.getElementById(a.getAttribute("href").slice(1));
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  });
+})();

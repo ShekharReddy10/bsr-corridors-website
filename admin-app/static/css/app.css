@@ -1120,4 +1120,4 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 /* Long message names (e.g. "Check-out reminder (tomorrow)") wrap inside their button instead of widening the page */
 .line-actions .btn { white-space: normal; line-height: 1.2; text-align: center; height: auto; padding-block: 6px; }
 /* Phones: the page never scrolls sideways (wide tables and the calendar scroll inside their own boxes) */
-@media (max-width: 767px) { html, body { overflow-x: clip; } .main { max-width: 100vw; } }
+@media (max-width: 767px) { .main { overflow-x: clip; max-width: 100vw; } }  /* not on html / body: that stops the page scrolling */
