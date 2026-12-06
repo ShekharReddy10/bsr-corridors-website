@@ -461,7 +461,12 @@ html.ui-glass {
 .ui-glass .btn:disabled { opacity: .5; }
 .ui-glass .tab-new .tsvg { background: var(--gold); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--gold) 70%, #fff); }
 @media (prefers-reduced-motion: reduce) { .ui-glass .btn, .ui-glass .hdr-bell { transition: none; } }
-.ui-glass .ac-mark { background: rgba(255, 255, 255, .92); color: #1f1f1f; border-color: rgba(255, 255, 255, .5); }
+.ui-glass .ac-mark { background: #e6f4ff; color: #0f5c96; border-color: rgba(255, 255, 255, .6); }
 .ui-glass .room-tile { position: relative; }
 .ui-glass .wa-buttons > .wa-amount input { border-radius: 14px 0 0 14px; }
 .ui-glass .wa-buttons > .wa-amount .btn { border-radius: 0 999px 999px 0; }
+.ui-glass .wa-buttons > .btn, .ui-glass .wa-buttons > .wa-amount .btn { border-radius: 12px; }
+.ui-glass .wa-buttons > .wa-amount input { border-radius: 12px 0 0 12px; }
+.ui-glass .wa-buttons > .wa-amount .btn { border-radius: 0 12px 12px 0; }
+.ui-glass .btn.btn-wa { background-color: #1f9d55; border-color: rgba(255, 255, 255, .18); color: #fff; }
+.ui-glass .btn.btn-wa:hover { background-color: #23b061; }

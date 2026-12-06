@@ -65,16 +65,16 @@
 
 {% if just_checked_in and g.phone and wa_welcome or just_checked_in and g.phone and wa_caretaker %}
   <div class="alert">Checked in.{% if wa_welcome %} Send the <b>welcome message</b> on WhatsApp:
-    <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t=checkin" target="whatsapp">Send welcome message</a>{% endif %}
+    <a class="btn btn-sm btn-primary btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t=checkin" target="whatsapp">Send welcome message</a>{% endif %}
     {% if wa_caretaker %}<a class="btn btn-sm btn-outline" href="{% url 'stay_whatsapp' stay.pk %}?t={{ wa_caretaker.pk }}" target="whatsapp">Send {{ wa_caretaker.name|lower }}</a>{% endif %}</div>
 {% endif %}
 {% if just_checked_out and wa_departure and g.phone %}
   <div class="alert">Checked out. Send the <b>departure message</b> on WhatsApp:
-    <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t=checkout" target="whatsapp"{% if invoice_pending %} data-busy="Generating the invoice…"{% endif %}>Send departure message</a></div>
+    <a class="btn btn-sm btn-primary btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t=checkout" target="whatsapp"{% if invoice_pending %} data-busy="Generating the invoice…"{% endif %}>Send departure message</a></div>
 {% endif %}
 {% if wa_shifted and g.phone %}
   <div class="alert">Room shifted. Tell {{ g.name }} on WhatsApp:
-    <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' now_part.pk %}?t={{ wa_shifted.pk }}" target="whatsapp">Send “{{ wa_shifted.name }}”</a></div>
+    <a class="btn btn-sm btn-primary btn-wa" href="{% url 'stay_whatsapp' now_part.pk %}?t={{ wa_shifted.pk }}" target="whatsapp">Send “{{ wa_shifted.name }}”</a></div>
 {% endif %}
 
 {% if left_early %}
@@ -90,7 +90,7 @@
 
 <div class="grid-2">
   <section class="card">
-    <h2>Guest</h2>
+    <div class="card-head"><h2>Guest</h2><a class="btn btn-outline btn-sm" href="{% url 'stay_new' %}?guest={{ g.pk }}" title="A new booking for {{ g.name }} — their details are filled in">+ New booking</a></div>
     <dl class="dl">
       <dt>Phone</dt><dd>{% if g.phone %}<a href="tel:{{ g.phone }}">{{ g.phone }}</a>{% else %}<span class="muted">Not yet — add at check-in</span>{% endif %}</dd>
       <dt>Address</dt><dd>{{ g.address|linebreaksbr|default:"—" }}</dd>
@@ -120,7 +120,7 @@
     <h2>Payment</h2>
     {% if just_paid and g.phone and stay.paid_to_us %}{% for t in wa_templates %}{% if "{amount}" in t.body and "{payment_link}" not in t.body %}
     <div class="alert">Payment recorded.
-      <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}&amp;amount={{ just_paid|amt }}" target="whatsapp">Send “{{ t.name }}” ({{ just_paid|inr }})</a></div>
+      <a class="btn btn-sm btn-primary btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}&amp;amount={{ just_paid|amt }}" target="whatsapp">Send “{{ t.name }}” ({{ just_paid|inr }})</a></div>
     {% endif %}{% endfor %}{% endif %}
     <dl class="dl">
       <dt>Total</dt><dd>{{ stay.total|inr }} <small class="muted">{% if stay.check_out %}for {{ stay.nights }} night{{ stay.nights|pluralize }}{% else %}rent added so far{% endif %}</small></dd>
@@ -236,18 +236,18 @@
     <form method="post" action="{% url 'stay_pay_link' stay.pk %}" target="whatsapp" class="wa-amount">{% csrf_token %}
       <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="₹" aria-label="Amount to pay" required value="{% if stay.balance > 0 %}{{ stay.balance|amt }}{% endif %}">
       <button class="btn btn-outline btn-sm">{{ t.name }}</button></form>{% endif %}
-    {% elif "{ext_amount}" in t.body %}{% if extended %}<a class="btn btn-outline btn-sm" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp">{{ t.name }}</a>{% endif %}
+    {% elif "{ext_amount}" in t.body %}{% if extended %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp">{{ t.name }}</a>{% endif %}
     {% elif "{amount}" in t.body %}
     <form method="get" action="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp" class="wa-amount"><input type="hidden" name="t" value="{{ t.pk }}">
       <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="₹" aria-label="Amount received" required value="{% if last_payment %}{{ last_payment.amount|amt }}{% endif %}">
       <button class="btn btn-outline btn-sm">{{ t.name }}</button></form>
-    {% else %}<a class="btn btn-outline btn-sm" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp"{% if invoice_pending and t.pk in invoice_msgs %} data-busy="Generating the invoice…"{% endif %}>{{ t.name }}</a>{% endif %}{% endfor %}
+    {% else %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp"{% if invoice_pending and t.pk in invoice_msgs %} data-busy="Generating the invoice…"{% endif %}>{{ t.name }}</a>{% endif %}{% endfor %}
     <a class="btn btn-ghost btn-sm" href="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp">Open chat</a>
   </div>
   <form method="get" action="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp" class="wa-custom">
     <label for="wa-text">Custom message</label>
     <textarea id="wa-text" name="text" rows="3" placeholder="Type a message to {{ g.name }}…" required></textarea>
-    <button class="btn btn-primary btn-sm">Send on WhatsApp</button>
+    <button class="btn btn-primary btn-sm btn-wa">Send on WhatsApp</button>
   </form>
   <p class="muted small">Opens WhatsApp with the message typed in, ending with “- {{ HOTEL_NAME }}” — check it and tap Send. Replies come to your WhatsApp.</p>
 </section>

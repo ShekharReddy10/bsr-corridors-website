@@ -673,7 +673,7 @@
       b.className = "room-tile";
       b.dataset.id = String(r.id);
       b.textContent = r.number;
-      if (r.ac) b.insertAdjacentHTML("beforeend", '<i class="ac-mark" role="img" aria-label="AC room" title="AC room"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.2 6.5l15.6 9M4.2 17.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg></i>');
+      if (r.ac) b.insertAdjacentHTML("beforeend", '<i class="ac-mark" title="AC room"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.2 6.5l15.6 9M4.2 17.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg>AC</i>');
       if (!r.free) { b.disabled = true; b.title = `Room ${r.number} is booked for these dates`; }
       b.addEventListener("click", () => {
         roomSel.value = String(r.id);
@@ -762,25 +762,31 @@
       const res = await fetch(`${document.body.dataset.base || "/"}guests/lookup/?phone=${encodeURIComponent(phone.value)}`, { headers: { Accept: "application/json" } });
       const g = await res.json();
       if (!g.found) { clearReturning(); return; }
+      // A past guest: their details fill in straight away; the room and dates already picked (from the calendar
+      // or Today) stay as they are.
+      guestId.value = g.guest_id;
+      f("g-name").value = g.name;
+      f("g-address").value = g.address;
+      f("g-nationality").value = g.nationality;
+      f("g-visa_number").value = g.visa_number;
+      f("g-visa_type").value = g.visa_type;
+      f("g-arrival_in_india").value = g.arrival_in_india;
+      if (g.passport_masked) f("g-passport_number").placeholder = `Saved: ${g.passport_masked} — leave blank to keep`;
+      toggleForeign();
       box.innerHTML = "";
       const text = document.createElement("span");
-      text.textContent = `Returning guest: ${g.name} — ${g.stays} previous stay${g.stays === 1 ? "" : "s"}${g.last_stay ? ", last on " + g.last_stay : ""}. `;
+      const room = f("s-room") && f("s-room").value ? f("s-room").selectedOptions[0].textContent.split(" — ")[0] : "";
+      text.textContent = `Returning guest: ${g.name} — ${g.stays} previous stay${g.stays === 1 ? "" : "s"}${g.last_stay ? ", last on " + g.last_stay : ""}. ` +
+        `Details filled in${room ? ` — booking Room ${room}` : ""}. Edit anything that has changed. `;
       const use = document.createElement("button");
       use.type = "button";
-      use.className = "btn btn-sm btn-primary";
-      use.textContent = "Use saved details";
+      use.className = "btn btn-sm btn-ghost";
+      use.textContent = "Not them? Clear";
       use.addEventListener("click", () => {
-        guestId.value = g.guest_id;
-        f("g-name").value = g.name;
-        f("g-address").value = g.address;
-        f("g-nationality").value = g.nationality;
-        f("g-visa_number").value = g.visa_number;
-        f("g-visa_type").value = g.visa_type;
-        f("g-arrival_in_india").value = g.arrival_in_india;
-        if (g.passport_masked) f("g-passport_number").placeholder = `Saved: ${g.passport_masked} — leave blank to keep`;
-        toggleForeign();
-        text.textContent = `Using saved details for ${g.name}. Edit anything that has changed.`;
-        use.remove();
+        guestId.value = "";
+        ["g-name", "g-address", "g-visa_number", "g-visa_type", "g-arrival_in_india"].forEach((n) => { if (f(n)) f(n).value = ""; });
+        f("g-name").focus();
+        box.hidden = true;
       });
       box.append(text, use);
       box.hidden = false;
