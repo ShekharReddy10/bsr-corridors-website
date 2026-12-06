@@ -31,14 +31,13 @@ html.ui-glass {
   min-height: 100vh;
   position: relative;
 }
-/* Behind everything: a soft wallpaper in the property's own colour with a fine grain — the glass needs something
-   to show through it, as on an iPhone home screen */
+/* Behind everything: a neutral grey wallpaper with soft light and a fine grain — the glass needs something to show
+   through it. The property's colour is kept for buttons, the loader and other accents, never the background. */
 .ui-glass body::before, .ui-glass body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
 .ui-glass body::before {
   background:
-    radial-gradient(60vmax 50vmax at 88% -8%, color-mix(in srgb, var(--gold) 62%, transparent), transparent 70%),
-    radial-gradient(55vmax 45vmax at -10% 105%, color-mix(in srgb, var(--gold) 38%, #3a3a40), transparent 72%),
-    radial-gradient(40vmax 30vmax at 40% 45%, rgba(255, 255, 255, .06), transparent 70%),
+    radial-gradient(60vmax 50vmax at 88% -8%, rgba(255, 255, 255, .1), transparent 70%),
+    radial-gradient(55vmax 45vmax at -10% 105%, rgba(255, 255, 255, .05), transparent 72%),
     linear-gradient(160deg, #2a2a2e, #18181b 60%, #121214);
 }
 .ui-glass body::after {  /* grain, so the frosting has a texture to blur */
