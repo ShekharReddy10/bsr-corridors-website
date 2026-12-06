@@ -561,12 +561,12 @@ def remove_from_drive(stay: Stay) -> None:
         forget(stay)
 
 
-def on_check_out(request, stay: Stay) -> None:
+def on_check_out(request, stay: Stay) -> str | None:
     """Check-out generates the invoice (or updates it) once the guest has left — if the stay has one. Never blocks
-    the check-out itself."""
+    the check-out itself. Returns how it went ("saved", "no-drive", "failed") or None when there's no invoice."""
     from django.contrib import messages
     if not (eligible(stay) or has_invoice(stay)) or _live_chain(stay)[-1].status != Stay.Status.CHECKED_OUT:
-        return  # platform bookings: only if an invoice was made by hand
+        return None  # platform bookings: only if an invoice was made by hand
     again = bool(generated_at(stay))
     result = generate(stay)  # the dates may have changed (early check-out): always brought up to date
     from .models import AuditLog
@@ -574,6 +574,7 @@ def on_check_out(request, stay: Stay) -> None:
     if result == "failed":
         messages.warning(request, "The invoice was generated but couldn’t be saved to Google Drive just now — "
                                   "use Update invoice on the stay page to try again.")
+    return result
 
 
 def tidy() -> int:

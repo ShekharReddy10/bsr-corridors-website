@@ -71,6 +71,28 @@
     // Check in / out: open the welcome / departure message in WhatsApp in the same tap, in the "whatsapp"
     // tab (reused for every message, so WhatsApp Web isn't opened twice), while the form still goes through.
     const wa = e.target.dataset && e.target.dataset.waOpen;
+    if (wa && document.documentElement.classList.contains("ui-glass") && /\/check-out\/?$/.test(new URL(e.target.action, location.href).pathname)) {
+      // Glass look, Check out: the sheet opens; check out and make the invoice first, and only then WhatsApp — by
+      // itself on Android / computers (or by tapping "Send on WhatsApp" if the browser holds it back); on iPhone
+      // always by tapping "Send on WhatsApp", so nothing interrupts the check-out.
+      e.preventDefault();
+      const form = e.target;
+      const sheet = stepsSheet(form);
+      fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" } })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!d.ok) { sheet.fail(); location.href = d.next; return; }
+          sheet.done(d, d.next);
+          if (d.wa && !IOS) {
+            const win = window.open(d.wa, "whatsapp");
+            if (win) setTimeout(() => { location.href = d.next; }, 2500);  // opened: the page moves on to the stay
+            else sheet.waitForTap();
+          } else if (d.wa) sheet.waitForTap();
+          else setTimeout(() => { location.href = d.next; }, 1800);
+        })
+        .catch(() => { sheet.fail(); location.reload(); });
+      return;
+    }
     if (wa && IOS) {
       // iPhone (Safari and Chrome) jumps to WhatsApp and stops the page's own form send, so the check-out
       // was lost. Send it as a "keep-alive" request instead (finished even after the browser goes to the background),
@@ -103,10 +125,10 @@
       fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" } })
         .then((r) => r.json())
         .then((d) => {
-          if (sheet) sheet.done(d.ok && d.wa);
+          if (sheet) { if (d.ok) sheet.done(d); else sheet.fail(); }
           if (d.ok && d.wa && win) win.location.href = d.wa;
           else if (win) { try { if (!win.location.href.startsWith("https://web.whatsapp")) win.close(); } catch (_) { /* WhatsApp Web open */ } }
-          location.href = d.next;
+          setTimeout(() => { location.href = d.next; }, sheet && d.ok ? 2200 : 0);  // the sheet shows what was done
         })
         .catch(() => { if (win) { try { win.close(); } catch (_) {} } location.reload(); });
       return;
@@ -115,24 +137,54 @@
     if (e.target.dataset && e.target.dataset.busy) busy(e.target.dataset.busy, false);  // the page itself moves on to the result
   });
 
-  // Glass look, Check out: a sheet that ticks off each step — checked out, invoice ready, opening WhatsApp
+  // Glass look, Check out: a sheet (a drawer on phones, a popup on computers) that ticks off each step — checked out,
+  // invoice ready, opening WhatsApp — with a green "Send on WhatsApp" button in case WhatsApp didn't open by itself.
   function stepsSheet(form) {
+    const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const d = form.dataset, invoice = /invoice/i.test(d.busy || "");
     const el = document.createElement("div");
     el.className = "steps-sheet";
-    el.setAttribute("role", "status");
-    el.setAttribute("aria-live", "polite");
-    const invoice = /invoice/i.test(form.dataset.busy || "");
-    el.innerHTML = '<div class="steps-box"><h2>Checking out</h2><ol>' +
-      '<li class="now"><i></i><span>Check out<small>Freeing the room</small></span></li>' +
-      (invoice ? '<li class="now"><i></i><span>Invoice<small>Making it and saving it in Google Drive</small></span></li>' : "") +
-      '<li class="wa"><i></i><span>WhatsApp<small>Opens with the message once the rest is done</small></span></li></ol></div>';
+    el.innerHTML = `<div class="steps-box" role="dialog" aria-modal="true" aria-labelledby="steps-title">
+      <div class="steps-head"><span class="steps-room">${esc(d.room)}</span><div><h2 id="steps-title">Checking out ${esc(d.guest || "")}</h2>
+        <small>${esc(d.sub)}</small></div></div>
+      <ol aria-live="polite">
+        <li class="now" data-step="out"><i></i><span><b>Checking out</b><small>Freeing the room</small></span></li>
+        ${invoice ? '<li class="now" data-step="inv"><i></i><span><b>Making the invoice</b><small>Saving it in Google Drive</small></span></li>' : ""}
+        <li class="wa" data-step="wa"><i></i><span><b>WhatsApp</b><small>Opens with the thank-you message once the rest is done</small></span></li>
+      </ol>
+      <a class="steps-send" aria-disabled="true" target="whatsapp" rel="noopener">Send on WhatsApp</a>
+      <p class="steps-note">WhatsApp opens on its own once the invoice is ready.</p></div>`;
     document.body.append(el);
+    const step = (k) => el.querySelector(`[data-step="${k}"]`);
+    const say = (k, title, small) => { const li = step(k); if (!li) return; li.querySelector("b").textContent = title; li.querySelector("small").textContent = small; };
     return {
-      done(wa) {
-        el.querySelectorAll("li:not(.wa)").forEach((li) => { li.className = "done"; });
-        const last = el.querySelector("li.wa");
-        if (wa) { last.classList.add("now"); last.querySelector("small").textContent = "Opening the message…"; } else last.remove();
+      done(r, next) {
+        const out = step("out"); out.className = "done";
+        say("out", "Checked out", `Room ${r.room || d.room} is free${r.at ? " · " + r.at : ""}`);
+        const inv = step("inv");
+        if (r.invoice) {
+          if (!inv) step("wa").insertAdjacentHTML("beforebegin", '<li data-step="inv"><i></i><span><b></b><small></small></span></li>');
+          const li = step("inv"); li.className = r.invoice.saved === "failed" ? "warn" : "done";
+          say("inv", `Invoice ${r.invoice.no} ready`, r.invoice.saved === "saved" ? "Saved in Google Drive" : r.invoice.saved === "failed"
+            ? "Made, but not saved to Google Drive — try Update invoice later" : "Made (Google Drive isn’t connected)");
+          li.insertAdjacentHTML("beforeend", `<a class="steps-view" href="${esc(r.invoice.url)}" target="_blank" rel="noopener">View</a>`);
+        } else if (inv) inv.remove();
+        const send = el.querySelector(".steps-send"), wa = step("wa");
+        if (r.wa) {
+          wa.className = "wa now"; say("wa", "Opening WhatsApp", "Thank-you message with the invoice link");
+          send.href = r.wa; send.removeAttribute("aria-disabled");
+        } else { wa.remove(); send.remove(); el.querySelector(".steps-note").textContent = "No WhatsApp message to send for this guest."; }
+        if (next) {
+          el.querySelector(".steps-box").insertAdjacentHTML("beforeend", `<a class="steps-done" href="${esc(next)}">Done</a>`);
+          send.addEventListener("click", () => setTimeout(() => { location.href = next; }, 1200));  // after sending: the stay page
+        }
       },
+      waitForTap() {
+        const wa = step("wa");
+        if (wa) { wa.className = "wa ready"; say("wa", "Ready to send on WhatsApp", "Tap the green button — the thank-you message with the invoice link"); }
+        el.querySelector(".steps-note").textContent = "Tap “Send on WhatsApp”, then check the message and send it.";
+      },
+      fail() { el.remove(); },
     };
   }
 

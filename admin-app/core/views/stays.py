@@ -352,11 +352,17 @@ def stay_action(request, pk, action):
                     return JsonResponse({"ok": True, "wa": "", "next": local(f"/stays/{cont.pk}/")})
                 return redirect("stay_detail", pk=cont.pk)
             messages.success(request, f"{stay.guest.name} checked out of {stay.room}.")
-            invoice.on_check_out(request, stay)  # made (or updated) before WhatsApp opens, so its link is ready
+            made = invoice.on_check_out(request, stay)  # made (or updated) before WhatsApp opens, so its link is ready
             if fetch:
                 wa = (local(f"/stays/{stay.pk}/whatsapp/?t=checkout")
                       if stay.guest.phone and MessageTemplate.objects.filter(on_check_out=True).exists() else "")
-                return JsonResponse({"ok": True, "wa": wa, "next": local(f"/stays/{stay.pk}/?departed=1")})
+                from django.utils import timezone
+                return JsonResponse({
+                    "ok": True, "wa": wa, "next": local(f"/stays/{stay.pk}/?departed=1"), "room": stay.room.number,
+                    "at": timezone.localtime().strftime("%I:%M %p").lstrip("0"),
+                    "invoice": {"no": invoice.number(stay), "url": local(f"/stays/{stay.pk}/invoice/"), "saved": made}
+                    if made else None,
+                })
             return redirect(local(f"/stays/{stay.pk}/?departed=1"))
         elif action == "cancel":
             services.cancel(stay)
