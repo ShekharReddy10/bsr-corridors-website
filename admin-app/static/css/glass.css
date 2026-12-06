@@ -75,14 +75,52 @@ html.ui-glass {
 .ui-glass .btn-danger { background: #e5484d; }
 .ui-glass .link-btn { color: color-mix(in srgb, var(--gold) 55%, #fff); }
 
-/* ── Fields ── */
-.ui-glass input, .ui-glass select, .ui-glass textarea {
-  background: rgba(255, 255, 255, .07); border: 1px solid var(--line); border-radius: 14px; color: var(--ink);
+/* ── Fields: frosted glass, hairline edge, a soft ring in the accent colour when in use ── */
+.ui-glass input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), .ui-glass select, .ui-glass textarea {
+  background-color: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px; color: var(--ink);
+  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .08); transition: border-color .15s, box-shadow .15s, background-color .15s;
 }
-.ui-glass input::placeholder, .ui-glass textarea::placeholder { color: rgba(255, 255, 255, .5); }
-.ui-glass option, .ui-glass optgroup { background: #1c1c1e; color: #fff; }
-.ui-glass input:focus, .ui-glass select:focus, .ui-glass textarea:focus { outline: 2px solid color-mix(in srgb, var(--gold) 70%, #fff); }
-.ui-glass input[type="checkbox"], .ui-glass input[type="radio"] { background: none; }
+.ui-glass input:hover, .ui-glass select:hover, .ui-glass textarea:hover { background-color: rgba(255, 255, 255, .11); }
+.ui-glass input::placeholder, .ui-glass textarea::placeholder { color: rgba(255, 255, 255, .45); }
+.ui-glass input:focus, .ui-glass select:focus, .ui-glass textarea:focus {
+  outline: none; border-color: color-mix(in srgb, var(--gold) 75%, #fff);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 30%, transparent), inset 0 1px 1px rgba(255, 255, 255, .08);
+}
+/* dropdowns: our own chevron, the same on every device */
+.ui-glass select { -webkit-appearance: none; appearance: none; padding-right: 36px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23ffffffb3' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; }
+.ui-glass option, .ui-glass optgroup { background: #2c2c2e; color: #fff; }
+/* dates and times: the calendar icon in light grey */
+.ui-glass input::-webkit-calendar-picker-indicator { filter: invert(1); opacity: .6; cursor: pointer; }
+.ui-glass input[type="date"], .ui-glass input[type="time"], .ui-glass input[type="datetime-local"], .ui-glass input[type="month"] { cursor: pointer; }
+/* ticks and choices in the accent colour */
+.ui-glass input[type="checkbox"], .ui-glass input[type="radio"] { background: none; accent-color: var(--gold); }
+/* file pickers: a glass pill button */
+.ui-glass input[type="file"] { padding: 6px; }
+.ui-glass input[type="file"]::file-selector-button { font: inherit; font-weight: 600; color: var(--ink); margin-right: 10px; padding: 7px 14px;
+  border: 1px solid rgba(255, 255, 255, .18); border-radius: 999px; background: rgba(255, 255, 255, .1); cursor: pointer; }
+.ui-glass .has-error input, .ui-glass .has-error select, .ui-glass .has-error textarea { border-color: var(--red); }
+
+/* The glass dropdown list: under the field on computers, a sheet from the bottom on phones */
+.gsel-pop { position: fixed; z-index: 1200; display: flex; flex-direction: column; overflow: hidden; padding: 6px;
+  background: rgba(44, 44, 48, .9); color: #fff; border: 1px solid rgba(255, 255, 255, .14); border-radius: 16px;
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, .16), 0 18px 50px rgba(0, 0, 0, .45); animation: pop-in .14s ease-out; font-size: .95rem; }
+.gsel-list { overflow-y: auto; display: grid; gap: 1px; overscroll-behavior: contain; }
+.gsel-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 12px 8px 30px; border: 0; border-radius: 10px;
+  background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; position: relative; }
+.gsel-opt:hover, .gsel-opt:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
+.gsel-opt.on { font-weight: 700; }
+.gsel-opt.on::before { content: "✓"; position: absolute; left: 11px; color: var(--gold); font-weight: 800; }
+.gsel-opt:disabled { opacity: .4; cursor: default; }
+.gsel-group { padding: 8px 12px 4px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.gsel-title { padding: 6px 12px 10px; font-weight: 700; text-align: center; border-bottom: 1px solid rgba(255, 255, 255, .1); margin-bottom: 6px; }
+.gsel-pop.is-sheet { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); max-height: 60vh; border-radius: 22px; padding: 8px;
+  animation: tk-up .22s cubic-bezier(.2, .9, .3, 1.1); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .4), 0 -10px 40px rgba(0, 0, 0, .4); }
+.gsel-pop.is-sheet .gsel-opt { min-height: 48px; font-size: 1rem; }
+@media (prefers-reduced-motion: reduce) { .gsel-pop, .gsel-pop.is-sheet { animation: none; } }
 .ui-glass .hdr-search input { background-color: rgba(255, 255, 255, .08); border-radius: 999px; }
 .ui-glass .copy-field { background: rgba(255, 255, 255, .06); }
 

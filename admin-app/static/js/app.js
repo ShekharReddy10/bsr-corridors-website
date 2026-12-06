@@ -1037,3 +1037,133 @@ document.addEventListener("click", (e) => {
   set();
   window.addEventListener("resize", set);
 })();
+
+// Date / time fields: tapping anywhere in the field opens the calendar, not only the small icon
+document.addEventListener("click", (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || !/^(date|time|datetime-local|month|week)$/.test(el.type) || el.readOnly || el.disabled) return;
+  try { el.showPicker(); } catch (_) { /* older browsers: the icon still opens it */ }
+});
+
+// Glass look: dropdowns open a glass list right under the field (on phones a sheet from the bottom) instead of the
+// browser's own list, which can't be styled and may open away from the field. The real <select> stays in the form:
+// picking sets it and fires "change", so every page's behaviour (submit on change, totals…) is unchanged.
+(() => {
+  if (!document.documentElement.classList.contains("ui-glass")) return;
+  const phone = () => window.matchMedia("(max-width: 767px)").matches;
+  const usable = (s) => s instanceof HTMLSelectElement && !s.multiple && s.size <= 1 && !s.disabled && !s.closest("[data-native]");
+  let pop = null, owner = null;
+
+  function close(refocus) {
+    if (!pop) return;
+    pop.remove();
+    document.removeEventListener("keydown", onKey, true);
+    if (refocus && owner) owner.focus({ preventScroll: true });
+    pop = owner = null;
+  }
+  function choose(opt) {
+    const s = owner;
+    close(true);
+    if (s.value !== opt.value) {
+      s.value = opt.value;
+      s.dispatchEvent(new Event("input", { bubbles: true }));
+      s.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+  function onKey(e) {
+    const items = [...pop.querySelectorAll(".gsel-opt:not(:disabled)")];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); close(true); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
+    else if (e.key === "Tab") close(false);
+    else if (e.key.length === 1 && /\S/.test(e.key)) {  // type a letter: jump to the next option starting with it
+      const k = e.key.toLowerCase();
+      const next = items.slice(i + 1).concat(items.slice(0, i + 1)).find((b) => b.textContent.trim().toLowerCase().startsWith(k));
+      if (next) next.focus();
+    }
+  }
+  function open(s) {
+    close(false);
+    owner = s;
+    pop = document.createElement("div");
+    pop.className = "gsel-pop" + (phone() ? " is-sheet" : "");
+    pop.setAttribute("role", "listbox");
+    const name = s.getAttribute("aria-label") || (s.labels && s.labels[0] ? s.labels[0].textContent.replace("*", "").trim() : "");
+    if (name) pop.setAttribute("aria-label", name);
+    if (phone() && name) {
+      const h = document.createElement("div");
+      h.className = "gsel-title";
+      h.textContent = name;
+      pop.append(h);
+    }
+    const list = document.createElement("div");
+    list.className = "gsel-list";
+    let current = null;
+    [...s.children].forEach((node) => {
+      const opts = node.tagName === "OPTGROUP" ? [...node.children] : [node];
+      if (node.tagName === "OPTGROUP") {
+        const g = document.createElement("div");
+        g.className = "gsel-group";
+        g.textContent = node.label;
+        list.append(g);
+      }
+      opts.forEach((o) => {
+        if (o.hidden) return;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "gsel-opt";
+        b.setAttribute("role", "option");
+        b.textContent = o.textContent;
+        b.disabled = o.disabled || node.disabled;
+        if (o.selected) { b.classList.add("on"); b.setAttribute("aria-selected", "true"); current = b; }
+        b.addEventListener("click", () => choose(o));
+        list.append(b);
+      });
+    });
+    pop.append(list);
+    document.body.append(pop);
+    if (!phone()) {
+      const r = s.getBoundingClientRect();
+      const width = Math.max(r.width, 180);
+      pop.style.width = `${width}px`;
+      pop.style.left = `${Math.min(r.left, window.innerWidth - width - 8)}px`;
+      const below = window.innerHeight - r.bottom - 12, above = r.top - 12;
+      const h = Math.min(list.scrollHeight + 12, Math.max(below, above), 360);
+      pop.style.maxHeight = `${h}px`;
+      if (below >= Math.min(h, 200) || below >= above) pop.style.top = `${r.bottom + 6}px`;
+      else pop.style.top = `${r.top - 6 - h}px`;
+    }
+    (current || list.querySelector(".gsel-opt:not(:disabled)"))?.focus({ preventScroll: true });
+    if (current) current.scrollIntoView({ block: "nearest" });
+    document.addEventListener("keydown", onKey, true);
+  }
+
+  // Open ours instead of the browser's list: mouse, touch, and the keys that would open it
+  document.addEventListener("mousedown", (e) => {
+    const s = e.target.closest && e.target.closest("select");
+    if (!usable(s) || e.button !== 0) return;
+    e.preventDefault();
+    if (owner === s) close(true); else open(s);
+  });
+  let touchY = null;
+  document.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener("touchend", (e) => {
+    const s = e.target.closest && e.target.closest("select");
+    if (!usable(s)) return;
+    if (touchY !== null && Math.abs(e.changedTouches[0].clientY - touchY) > 10) return;  // it was a scroll
+    e.preventDefault();
+    if (owner === s) { close(true); return; }
+    open(s);
+  }, { passive: false });
+  document.addEventListener("keydown", (e) => {
+    const s = e.target;
+    if (!usable(s) || pop) return;
+    if (e.key === " " || e.key === "Enter" || e.key === "F4" || (e.altKey && /Arrow(Down|Up)/.test(e.key))) { e.preventDefault(); open(s); }
+  });
+  // Close when tapping elsewhere, scrolling the page or resizing
+  document.addEventListener("pointerdown", (e) => { if (pop && !pop.contains(e.target) && e.target !== owner) close(false); }, true);
+  window.addEventListener("scroll", (e) => { if (pop && !pop.contains(e.target)) close(false); }, true);
+  let lastW = window.innerWidth;  // phones "resize" when the address bar hides: only a real width change closes it
+  window.addEventListener("resize", () => { if (window.innerWidth !== lastW) { lastW = window.innerWidth; close(false); } });
+})();
