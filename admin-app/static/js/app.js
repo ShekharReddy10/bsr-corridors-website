@@ -673,6 +673,7 @@
       b.className = "room-tile";
       b.dataset.id = String(r.id);
       b.textContent = r.number;
+      if (r.ac) b.insertAdjacentHTML("beforeend", '<i class="ac-mark" role="img" aria-label="AC room" title="AC room"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M4.2 6.5l15.6 9M4.2 17.5l15.6-9M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg></i>');
       if (!r.free) { b.disabled = true; b.title = `Room ${r.number} is booked for these dates`; }
       b.addEventListener("click", () => {
         roomSel.value = String(r.id);

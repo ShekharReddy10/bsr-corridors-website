@@ -80,7 +80,7 @@ def dashboard(request):
         "departing_count": len(departures) + len(overdue_departures),
         "checked_out_today": list(Stay.objects.filter(status=Stay.Status.CHECKED_OUT)
                                   .filter(Q(check_out=t) | Q(checked_out_at__date=t))
-                                  .select_related("guest", "room").order_by("room__number")),
+                                  .select_related("guest", "room", "room__room_type").order_by("room__number")),
         "vacant": sorted([r for r in rooms if r.pk not in occupied and r.status == Room.Status.ACTIVE],
                          key=lambda r: r.needs_cleaning),  # clean rooms first
         "to_clean": [r for r in rooms if r.needs_cleaning],

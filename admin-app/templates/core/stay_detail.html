@@ -220,7 +220,7 @@
   <p class="muted small">Shifted rooms and extra rooms — one invoice. To give up an extra room early, open it and check it out.</p>
   {% for s in chain %}
     <div class="stay-line{% if s.pk == stay.pk %} is-current{% endif %}">
-      <a class="stay-line-main" href="{% url 'stay_detail' s.pk %}"><span class="room-badge">{{ s.room.number }}</span>
+      <a class="stay-line-main" href="{% url 'stay_detail' s.pk %}"><span class="room-badge">{{ s.room.number }}{% include "partials/ac.html" with r=s.room %}</span>
         <span><b>{{ s.dates_label }}</b><small>{{ s.get_status_display }} · {{ s.total|inr }} · paid {{ s.amount_paid|inr }}</small></span></a>
     </div>
   {% endfor %}

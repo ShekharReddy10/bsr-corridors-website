@@ -56,7 +56,7 @@
   <div class="alert">
     <b>Monthly rent to add to the bill</b> — a new month has started:
     {% for s, n, missing in rent_due %}
-    <div class="stay-line"><a class="stay-line-main" href="{% url 'stay_detail' s.pk %}"><span class="room-badge">{{ s.room.number }}</span>
+    <div class="stay-line"><a class="stay-line-main" href="{% url 'stay_detail' s.pk %}"><span class="room-badge">{{ s.room.number }}{% include "partials/ac.html" with r=s.room %}</span>
       <span><b>{{ s.guest.name }}</b><small>month {{ n }} · {{ missing|inr }} not added yet</small></span></a>
       <form method="post" action="{% url 'stay_action' s.pk 'add-rent' %}" class="inline-form" data-confirm="Add a month’s rent ({{ s.monthly_rent|inr }}) to {{ s.guest.name }}’s bill?">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn btn-outline btn-sm">Add {{ s.monthly_rent|inr }}</button></form>
     </div>

@@ -29,7 +29,7 @@
     <thead><tr><th>Room</th><th>Floor</th><th>Type</th><th>Status</th><th>Stays</th><th></th></tr></thead>
     <tbody>{% for r in rooms %}
       <tr{% if not r.is_active %} class="is-inactive"{% endif %}>
-        <td data-label="Room"><b>{{ r.number }}</b>{% if not r.is_active %} <span class="tag">Inactive</span>{% endif %}</td>
+        <td data-label="Room"><b class="room-no">{{ r.number }}{% include "partials/ac.html" with r=r %}</b>{% if not r.is_active %} <span class="tag">Inactive</span>{% endif %}</td>
         <td data-label="Floor">{{ r.floor|default:"—" }}</td>
         <td data-label="Type">{{ r.room_type.name }}</td>
         <td data-label="Status">{% if r.status == 'maintenance' %}<span class="warn">Maintenance</span>{% else %}Active{% endif %}</td>

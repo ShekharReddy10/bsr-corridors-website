@@ -1070,3 +1070,33 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .main [id] { scroll-margin-top: 20px; }
+
+/* Guest lines (Today…): the WhatsApp message and Check in / Check out buttons together on the right, the same width;
+   on phones one under the other */
+.stay-line > .line-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: auto; }
+.line-actions form { margin: 0; display: flex; }
+.line-actions .btn { min-width: 112px; justify-content: center; }
+@media (max-width: 767px) {
+  .stay-line:has(> .line-actions) { flex-wrap: nowrap; }
+  .stay-line:has(> .line-actions) > .stay-line-main { flex: 1 1 0; }
+  .stay-line > .line-actions { flex-direction: column; align-items: stretch; width: 132px; }
+  .line-actions .btn { min-width: 0; padding-inline: 10px; }
+  .line-actions .btn, .line-actions form, .line-actions form .btn { width: 100%; }
+}
+
+/* AC rooms: a small snowflake on the room number */
+.room-badge { position: relative; }
+.ac-mark { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; vertical-align: middle;
+  background: #e9f6ff; color: #1b6fa8; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); font-style: normal; }
+.room-badge .ac-mark, .room-tile .ac-mark { position: absolute; top: -6px; right: -6px; }
+.tape-room b .ac-mark, .room-no .ac-mark { margin-left: 5px; }
+h1 .ac-mark { width: 22px; height: 22px; margin-left: 8px; }
+h1 .ac-mark svg { width: 13px; height: 13px; }
+
+/* Stay page: WhatsApp messages as an even grid of buttons; ones that need an amount take a full row */
+.wa-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.wa-buttons > .btn { width: 100%; justify-content: flex-start; white-space: normal; text-align: left; line-height: 1.25; min-height: 44px; padding-block: 8px; }
+.wa-buttons > .wa-amount { grid-column: 1 / -1; display: flex; }
+.wa-buttons > .wa-amount input { width: 110px; flex: none; min-height: 44px; }
+.wa-buttons > .wa-amount .btn { flex: 1; justify-content: flex-start; min-height: 44px; }
+.wa-buttons > .btn-ghost { justify-content: center; }

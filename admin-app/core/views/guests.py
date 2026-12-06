@@ -22,7 +22,7 @@ def guest_list(request):
 
 def guest_detail(request, pk):
     guest = get_object_or_404(Guest, pk=pk)
-    stays = guest.stays.select_related("room").order_by("-check_in")
+    stays = guest.stays.select_related("room", "room__room_type").order_by("-check_in")
     live = stays.live()
     totals = live.aggregate(total=Sum("total_amount"), paid=Sum("amount_paid"))
     total, paid = totals["total"] or 0, totals["paid"] or 0

@@ -1,8 +1,9 @@
 {% load bsr %}<div class="stay-line{% if warn %} is-warn{% endif %}">
   <a class="stay-line-main" href="{% url 'stay_detail' s.pk %}">
-    <span class="room-badge">{{ s.room.number }}</span>
+    <span class="room-badge">{{ s.room.number }}{% include "partials/ac.html" with r=s.room %}</span>
     <span><b>{{ s.guest.name }}</b><small>{% if s.moves_from %}<b>Moves from {{ s.moves_from }}</b> · {% elif s.moves_to %}<b>Moves to {{ s.moves_to }} today</b> · {% endif %}{{ s.guest.phone|default:"No phone yet" }}{% if note and d1 %} · {{ note }} {{ d1|date:"d-m" }}{% if d2 %} → {{ d2|date:"d-m" }}{% endif %}{% elif note and not s.is_open_ended %} · {{ note }}{% endif %}{% if s.is_open_ended %} · Monthly{% endif %}{% if s.balance > 0 and s.status != 'upcoming' %} · <span class="warn">{{ s.balance|inr }} due</span>{% endif %}</small></span>
   </a>
+  {% if wa_btn and s.guest.phone or action %}<div class="line-actions">{% endif %}
   {% if wa_btn and s.guest.phone %}
   <a class="btn btn-sm btn-outline{% if s.pk in wa_sent %} is-sent{% endif %}" href="{% url 'stay_whatsapp' s.pk %}?t={{ wa_btn.pk }}" target="whatsapp" rel="noopener"{% if s.pk in wa_sent %} title="A WhatsApp message was sent to {{ s.guest.name }} today"{% endif %}{% if "{invoice_link}" in wa_btn.body and s|invoice_pending %} data-busy="Generating the invoice…"{% endif %}>{% if s.pk in wa_sent %}✓ {% endif %}{{ wa_btn.name }}</a>
   {% endif %}
@@ -11,4 +12,5 @@
     <button class="btn btn-sm {% if action == 'check-in' %}btn-primary{% else %}btn-outline{% endif %}">{% if action == 'check-in' and s.moves_from %}Move in{% elif action == 'check-in' %}Check in{% elif s.moves_to %}Move to {{ s.moves_to }}{% else %}Check out{% endif %}</button>
   </form>
   {% endif %}
+  {% if wa_btn and s.guest.phone or action %}</div>{% endif %}
 </div>

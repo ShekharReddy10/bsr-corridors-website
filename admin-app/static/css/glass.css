@@ -461,3 +461,7 @@ html.ui-glass {
 .ui-glass .btn:disabled { opacity: .5; }
 .ui-glass .tab-new .tsvg { background: var(--gold); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); border: 1px solid color-mix(in srgb, var(--gold) 70%, #fff); }
 @media (prefers-reduced-motion: reduce) { .ui-glass .btn, .ui-glass .hdr-bell { transition: none; } }
+.ui-glass .ac-mark { background: rgba(255, 255, 255, .92); color: #1f1f1f; border-color: rgba(255, 255, 255, .5); }
+.ui-glass .room-tile { position: relative; }
+.ui-glass .wa-buttons > .wa-amount input { border-radius: 14px 0 0 14px; }
+.ui-glass .wa-buttons > .wa-amount .btn { border-radius: 0 999px 999px 0; }

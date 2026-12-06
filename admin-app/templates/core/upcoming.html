@@ -21,7 +21,7 @@
   {% for s in day.list %}
     <div class="stay-line">
       <a class="stay-line-main" href="{% url 'stay_detail' s.pk %}">
-        <span class="room-badge">{{ s.room.number }}</span>
+        <span class="room-badge">{{ s.room.number }}{% include "partials/ac.html" with r=s.room %}</span>
         <span><b>{{ s.guest.name }}</b>
           <small>{{ s.room.room_type.name }} · {% if s.check_out %}until {{ s.check_out|date:"d-m" }} ({{ s.nights }} night{{ s.nights|pluralize }}){% else %}monthly{% endif %}
             · {{ s.get_source_display }}{% if s.total %} · {{ s.total|inr }}{% endif %}{% if s.amount_paid %} · advance {{ s.amount_paid|inr }}{% endif %}
