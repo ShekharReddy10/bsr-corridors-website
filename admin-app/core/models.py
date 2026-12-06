@@ -249,6 +249,12 @@ class Stay(models.Model):
         return self.source in self.DIRECT_SOURCES
 
     @property
+    def paid_to_us(self) -> bool:
+        """Walk-in / Direct, or an online booking extended directly with us: the guest pays us, so a payment
+        recorded here opens the "Payment received" WhatsApp message. Online bookings: the payment is only recorded."""
+        return self.is_direct_booking or bool(self.direct_from)
+
+    @property
     def is_void(self) -> bool:
         return self.status in self.VOID_STATUSES
 

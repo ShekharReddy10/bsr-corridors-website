@@ -413,7 +413,7 @@ def stay_action(request, pk, action):
                 if request.headers.get("X-Requested-With") == "fetch":  # stay page: WhatsApp opens with the thanks
                     t = _payment_message()
                     wa = (local(f"/stays/{stay.pk}/whatsapp/?t={t.pk}&amount={c['amount']:.0f}")
-                          if t and stay.guest.phone else "")
+                          if t and stay.guest.phone and stay.paid_to_us else "")
                     return JsonResponse({"ok": True, "wa": wa})
                 if not request.POST.get("next"):
                     return redirect(local(f"/stays/{stay.pk}/?paid={c['amount']:.0f}#payment"))

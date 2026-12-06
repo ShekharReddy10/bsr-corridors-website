@@ -118,7 +118,7 @@
 
   <section class="card" id="payment">
     <h2>Payment</h2>
-    {% if just_paid and g.phone %}{% for t in wa_templates %}{% if "{amount}" in t.body and "{payment_link}" not in t.body %}
+    {% if just_paid and g.phone and stay.paid_to_us %}{% for t in wa_templates %}{% if "{amount}" in t.body and "{payment_link}" not in t.body %}
     <div class="alert">Payment recorded.
       <a class="btn btn-sm btn-primary" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}&amp;amount={{ just_paid|amt }}" target="whatsapp">Send “{{ t.name }}” ({{ just_paid|inr }})</a></div>
     {% endif %}{% endfor %}{% endif %}
@@ -134,7 +134,7 @@
     <div class="alert pay-verify">
       <span><b>Guest says they paid {{ r.amount|inr }} by UPI</b>{% if r.reference %} · ref <b>{{ r.reference }}</b>{% endif %} · {{ r.claimed_at|date:"d-m-Y h:i A" }}. Please check your UPI / bank app.</span>
       <span class="inline-form">
-        <form method="post" action="{% url 'stay_action' stay.pk 'payment' %}" class="inline-form"{% if g.phone %} data-pay-wa{% endif %}>{% csrf_token %}
+        <form method="post" action="{% url 'stay_action' stay.pk 'payment' %}" class="inline-form"{% if g.phone and stay.paid_to_us %} data-pay-wa{% endif %}>{% csrf_token %}
           <input type="hidden" name="amount" value="{{ r.amount|amt }}"><input type="hidden" name="mode" value="upi">
           <input type="hidden" name="note" value="UPI payment link{% if r.reference %} · ref {{ r.reference }}{% endif %}"><input type="hidden" name="pay_request" value="{{ r.pk }}">
           <input type="hidden" name="date" value="{{ today|date:'Y-m-d' }}">
@@ -145,7 +145,7 @@
     </div>
     {% endfor %}
     {% if not stay.is_void %}
-    <form method="post" action="{% url 'stay_action' stay.pk 'payment' %}" class="pay-form"{% if g.phone %} data-pay-wa{% endif %}>{% csrf_token %}
+    <form method="post" action="{% url 'stay_action' stay.pk 'payment' %}" class="pay-form"{% if g.phone and stay.paid_to_us %} data-pay-wa{% endif %}>{% csrf_token %}
       <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="Amount ₹" required aria-label="Payment amount"
              {% if stay.balance > 0 %}value="{{ stay.balance|amt }}"{% endif %}>
       <select name="mode" aria-label="Payment mode">{% for v, l in payment_form.fields.mode.choices %}<option value="{{ v }}" {% if v == stay.payment_mode %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>

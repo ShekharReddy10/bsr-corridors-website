@@ -1453,6 +1453,19 @@ class InvoiceTests(TestCase):
         self.assertEqual(s.amount_paid, Decimal(1200))
         self.assertEqual(self.client.post(f"/stays/{s.pk}/payment/", {"amount": "0"},
                                           HTTP_X_REQUESTED_WITH="fetch").json()["ok"], False)
+        # Online booking (Airbnb…): the payment is only recorded, no WhatsApp message
+        online = stay(make_guest("Online", "+91 90000 00031"), self.rooms["102"], -1, 2, status=Stay.Status.CHECKED_IN,
+                      source="airbnb")
+        self.assertNotIn("data-pay-wa", self.client.get(f"/stays/{online.pk}/").content.decode())
+        r = self.client.post(f"/stays/{online.pk}/payment/", {"amount": "500", "mode": "upi"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.json(), {"ok": True, "wa": ""})
+        self.assertNotIn("Send “Payment done”", self.client.get(f"/stays/{online.pk}/?paid=500").content.decode())
+        # …but extended directly with us: the guest pays us, so the message opens
+        online.direct_from = T
+        services.save_stay(online, action="update", summary="test")
+        self.assertIn("data-pay-wa", self.client.get(f"/stays/{online.pk}/").content.decode())
+        self.assertTrue(self.client.post(f"/stays/{online.pk}/payment/", {"amount": "700", "mode": "upi"},
+                                         HTTP_X_REQUESTED_WITH="fetch").json()["wa"])
 
     def test_invoice_made_only_by_button_or_check_out(self):
         from unittest import mock
