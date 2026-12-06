@@ -1117,3 +1117,7 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
   .wa-buttons > .btn { display: flex; align-items: center; white-space: normal; line-height: 1.2; padding: 6px 10px; min-height: 46px; text-align: left; }
   .wa-buttons > .btn:not(.btn-ghost)::before { vertical-align: 0; }
 }
+/* Long message names (e.g. "Check-out reminder (tomorrow)") wrap inside their button instead of widening the page */
+.line-actions .btn { white-space: normal; line-height: 1.2; text-align: center; height: auto; padding-block: 6px; }
+/* Phones: the page never scrolls sideways (wide tables and the calendar scroll inside their own boxes) */
+@media (max-width: 767px) { html, body { overflow-x: clip; } .main { max-width: 100vw; } }
