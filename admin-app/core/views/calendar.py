@@ -126,6 +126,8 @@ def room_month(request, pk):
                      and s.check_in <= d and (s.check_out is None or d < s.check_out)), None)
 
     freed = {d for days in _free_after_checkout(stays, grid_start, grid_end, t).values() for d in days}
+    for s in stays:  # each night shows its equal share of what was paid: ₹4,000 paid for 5 nights → ₹800 a night
+        s.paid_per_night = (s.amount_paid or 0) / s.nights if s.nights > 0 else None
 
     prev_month = (first - timedelta(days=1)).replace(day=1)
     next_month = (first + timedelta(days=32)).replace(day=1)

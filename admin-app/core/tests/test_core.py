@@ -436,6 +436,15 @@ class ViewTests(TestCase):
         cont = Stay.objects.get(linked_to=s)
         self.assertEqual((cont.room.number, cont.total, cont.source), ("201", Decimal("1500"), s.source))
 
+    def test_room_month_shows_guest_and_paid_share_every_night(self):
+        open_money(self.client)
+        s = stay(make_guest("Kiran Rao", "+91 90000 10004"), self.rooms["101"], 0, 5)
+        services.add_payment(s, Decimal(4000), "cash", day=T)
+        html = self.client.get(f"/calendar/room/{self.rooms['101'].pk}/?month={T:%Y-%m}").content.decode()
+        nights_this_month = sum(1 for i in range(5) if (T + timedelta(days=i)).month == T.month)
+        self.assertEqual(html.count(">₹800<"), nights_this_month)  # ₹4,000 paid ÷ 5 nights, on each night
+        self.assertGreaterEqual(html.count("Kiran Rao"), nights_this_month)
+
     def test_glass_look_and_back_to_classic(self):
         page = self.client.get("/").content.decode()  # glass is the default look
         self.assertIn('class="ui-glass"', page)

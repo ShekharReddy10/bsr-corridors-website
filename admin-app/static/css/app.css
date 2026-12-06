@@ -302,6 +302,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); bord
 }
 .month-day small { font-size: .68rem; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .month-day small.host { font-size: .6rem; opacity: .85; }
+.month-day small.month-amt { font-weight: 700; opacity: .95; }
 .month-day.is-booked { color: #fff; border-color: transparent; }
 .month-day.bar-upcoming { background: var(--blue); }
 .month-day.bar-checked_in { background: var(--green); }
@@ -829,6 +830,7 @@ button.chip { cursor: pointer; font: inherit; }
 .topbar .switcher { order: 1; min-width: 0; }
 .money-btn.money-top { order: 2; margin-left: auto; }
 .money-top .mb-word { display: none; }  /* phones: "🔓 till 04:25 PM" */
+.money-top .btn-outline .mb-word { display: inline; }  /* locked: "💰 Check money" */
 .hdr-bell { order: 3; position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
             color: var(--ink); text-decoration: none; flex: none; }
 .money-btn.money-top + .hdr-bell { margin-left: 0; }

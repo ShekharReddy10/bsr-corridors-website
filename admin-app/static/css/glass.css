@@ -316,3 +316,29 @@ html.ui-glass {
 /* Side menu: scrolls without showing a scrollbar (it stuck out of the rounded panel) */
 .ui-glass .sidebar { scrollbar-width: none; }
 .ui-glass .sidebar::-webkit-scrollbar { display: none; width: 0; }
+
+/* Phones, header: property name on the left; bell and + Stay / + Move in on the right; search across the whole width
+   underneath. No "+ Ticket" here (it's on the Tickets page and in More). */
+@media (max-width: 767px) {
+  .ui-glass .topbar { align-items: center; row-gap: 8px; }
+  .ui-glass .topbar .hdr-actions { display: contents; }
+  .ui-glass .topbar .hdr-break { display: none; }
+  .ui-glass .topbar .switcher, .ui-glass .topbar > .topbar-brand { order: 1; }
+  .ui-glass .topbar .money-btn.money-top { order: 2; margin-left: auto; }
+  .ui-glass .topbar .hdr-bell { order: 3; }
+  .ui-glass .topbar .hdr-btn.btn-outline { display: none; }
+  .ui-glass .topbar .hdr-btn.btn-primary { order: 4; }
+  .ui-glass .topbar .hdr-search { order: 5; flex: 1 1 100%; }
+  .ui-glass .topbar .switcher + .hdr-bell { margin-left: auto; }
+}
+@media (max-width: 767px) {
+  /* money button: just the icon on phones, so the property name has room (the time is in its tooltip) */
+  .ui-glass .topbar .money-top .mb-till, .ui-glass .topbar .money-top .mb-word { display: none; }
+  .ui-glass .topbar .money-top .btn { width: 42px; height: 42px; min-height: 42px; padding: 0; border-radius: 50%;
+    background: rgba(255, 255, 255, .08); border: 1px solid var(--line); }
+}
+/* Room month: booked days keep their colours (dark text on them) */
+.ui-glass .month-day.bar-upcoming { background: var(--blue); }
+.ui-glass .month-day.bar-checked_in { background: var(--green); }
+.ui-glass .month-day.bar-checked_out { background: var(--grey); }
+.ui-glass .month-day.is-booked { border-color: transparent; }
