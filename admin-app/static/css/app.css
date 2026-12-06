@@ -1055,3 +1055,9 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 }
 .tk-back { display: inline-block; margin-bottom: 6px; font-weight: 600; text-decoration: none; color: var(--ink-soft); }
 .tk-back:hover { color: var(--ink); }
+
+/* Glass look only (static/css/glass.css shows these); the classic look hides them */
+.g-only, .tsvg { display: none; }
+.look-link { display: block; padding: 8px 12px; font-size: .85rem; color: inherit; opacity: .8; }
+.sidebar .look-link { color: #cfd6d9; text-decoration: none; }
+.more-sheet .look-link { padding: 12px 14px; color: var(--ink); text-decoration: none; font-size: inherit; opacity: 1; }

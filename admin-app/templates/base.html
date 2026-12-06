@@ -1,10 +1,10 @@
 {% load static bsr %}<!doctype html>
-<html lang="en">
+<html lang="en"{% if ui_glass %} class="ui-glass"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="{% if theme %}{{ theme.2 }}{% else %}#1f2a30{% endif %}">
+  <meta name="theme-color" content="{% if ui_glass %}#0e171b{% elif theme %}{{ theme.2 }}{% else %}#1f2a30{% endif %}">
   <title>{% block title %}Admin{% endblock %} · {% if item %}{{ HOTEL_NAME }}{% else %}{{ CLUSTER_NAME }}{% endif %}</title>
   <link rel="icon" href="{% static 'img/icon.png' %}">
   <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
@@ -13,6 +13,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="BSR Admin">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% if ui_glass %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+  <link rel="stylesheet" href="{% static 'css/glass.css' %}">{% endif %}
   <script src="{% static 'js/htmx.min.js' %}" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
 </head>
@@ -61,6 +64,7 @@
       {% if 'manage' in caps %}<a href="{% url 'testing' %}" {% if url == 'testing' %}aria-current="page"{% endif %}>Testing</a>{% endif %}
     </nav>
     {% endif %}
+    {% include "partials/look_link.html" %}
     <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><button class="btn btn-ghost">Sign out</button></form>
   </aside>
 {% else %}
@@ -79,6 +83,7 @@
       <a href="{% url 'cluster_activity' %}" {% if url == 'cluster_activity' %}aria-current="page"{% endif %}>Activity log</a>
       {% endif %}
     </nav>
+    {% include "partials/look_link.html" %}
     <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><button class="btn btn-ghost">Sign out</button></form>
   </aside>
 {% endif %}
@@ -120,12 +125,12 @@
 
 {% if item and item.kind != 'hotel' %}
   <nav class="tabbar" aria-label="Main navigation">
-    <a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}><span class="ti">◉</span>Today</a>
-    <a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}><span class="ti">▦</span>Rooms</a>
-    {% if 'work' in caps %}<a href="{% url 'pg_home' %}#vacant" class="tab-new"><span class="ti">＋</span>Move in</a>{% endif %}
-    <a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' %}aria-current="page"{% endif %}><span class="ti">☺</span>Residents</a>
+    <a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="home" %}Today</a>
+    <a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}><span class="ti">▦</span>{% include "partials/icon.html" with i="grid" %}Rooms</a>
+    {% if 'work' in caps %}<a href="{% url 'pg_home' %}#vacant" class="tab-new"><span class="ti">＋</span>{% include "partials/icon.html" with i="plus" %}Move in</a>{% endif %}
+    <a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' %}aria-current="page"{% endif %}><span class="ti">☺</span>{% include "partials/icon.html" with i="user" %}Residents</a>
     <details class="tab-more">
-      <summary><span class="ti">⋯</span>More</summary>
+      <summary><span class="ti">⋯</span>{% include "partials/icon.html" with i="more" %}More</summary>
       <div class="more-sheet">
         <a href="{% url 'pg_complaints' %}">Complaints{% if open_complaints %} ({{ open_complaints }}){% endif %}</a>
         <a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>
@@ -136,18 +141,19 @@
         <a href="{% url 'backups' %}">Backups</a>
         <a href="{% url 'settings' %}">Settings &amp; log</a>
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
+        {% include "partials/look_link.html" %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
   </nav>
 {% elif item %}
   <nav class="tabbar" aria-label="Main navigation">
-    <a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}><span class="ti">◉</span>Today</a>
-    <a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}><span class="ti">▦</span>Calendar</a>
-    {% if 'work' in caps %}<a href="{% url 'stay_new' %}" class="tab-new"><span class="ti">＋</span>New</a>{% else %}<a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}><span class="ti">☺</span>Guests</a>{% endif %}
-    <a href="{% url 'stay_list' %}" {% if 'stay' in url and url != 'stay_new' %}aria-current="page"{% endif %}><span class="ti">☰</span>Stays</a>
+    <a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="home" %}Today</a>
+    <a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}><span class="ti">▦</span>{% include "partials/icon.html" with i="calendar" %}Calendar</a>
+    {% if 'work' in caps %}<a href="{% url 'stay_new' %}" class="tab-new"><span class="ti">＋</span>{% include "partials/icon.html" with i="plus" %}New</a>{% else %}<a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}><span class="ti">☺</span>{% include "partials/icon.html" with i="user" %}Guests</a>{% endif %}
+    <a href="{% url 'stay_list' %}" {% if 'stay' in url and url != 'stay_new' %}aria-current="page"{% endif %}><span class="ti">☰</span>{% include "partials/icon.html" with i="list" %}Stays</a>
     <details class="tab-more">
-      <summary><span class="ti">⋯</span>More</summary>
+      <summary><span class="ti">⋯</span>{% include "partials/icon.html" with i="more" %}More</summary>
       <div class="more-sheet">
         <a href="{% url 'upcoming' %}">Upcoming bookings</a>
         <a href="{% url 'guest_list' %}">Guests (search by phone)</a>
@@ -161,30 +167,32 @@
         <a href="{% url 'settings' %}">Settings &amp; log</a>
         {% if 'manage' in caps %}<a href="{% url 'testing' %}">Testing</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
+        {% include "partials/look_link.html" %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
   </nav>
 {% else %}
   <nav class="tabbar tabbar-cluster" aria-label="Main navigation">
-    <a href="{% url 'cluster_home' %}" {% if url == 'cluster_home' %}aria-current="page"{% endif %}><span class="ti">▣</span>Properties</a>
+    <a href="{% url 'cluster_home' %}" {% if url == 'cluster_home' %}aria-current="page"{% endif %}><span class="ti">▣</span>{% include "partials/icon.html" with i="building" %}Properties</a>
     {% if user.is_superuser %}
-    <a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}><span class="ti">◉</span>Overview</a>
-    <a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}><span class="ti">⌕</span>Find</a>
+    <a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="chart" %}Overview</a>
+    <a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}><span class="ti">⌕</span>{% include "partials/icon.html" with i="search" %}Find</a>
     <details class="tab-more">
-      <summary><span class="ti">⋯</span>More</summary>
+      <summary><span class="ti">⋯</span>{% include "partials/icon.html" with i="more" %}More</summary>
       <div class="more-sheet">
         <a href="{% url 'users' %}">Users &amp; access</a>
         <a href="{% url 'all_tickets' %}">Tickets</a>
         <a href="{% url 'cluster_archive' %}">Archive</a>
         <a href="{% url 'cluster_activity' %}">Activity log</a>
         <a href="{% url 'my_password' %}">Change my password</a>
+        {% include "partials/look_link.html" %}
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
     {% else %}
-    <a href="{% url 'all_tickets' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}><span class="ti">✓</span>Tickets</a>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button><span class="ti">⏻</span>Sign out</button></form>
+    <a href="{% url 'all_tickets' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}><span class="ti">✓</span>{% include "partials/icon.html" with i="ticket" %}Tickets</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button><span class="ti">⏻</span>{% include "partials/icon.html" with i="power" %}Sign out</button></form>
     {% endif %}
   </nav>
 {% endif %}

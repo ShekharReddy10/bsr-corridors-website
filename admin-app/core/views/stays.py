@@ -83,10 +83,13 @@ def free_rooms(request):
     """New / edit stay: the rooms free for the chosen check-in and check-out (shown in green beside "Room")."""
     start, end = parse_date(request.GET.get("check_in") or ""), parse_date(request.GET.get("check_out") or "")
     if not start or (end and end <= start):
-        return JsonResponse({"rooms": []})
+        return JsonResponse({"rooms": [], "all": []})
     stay = request.GET.get("stay", "")
     rooms = services.free_rooms(start, end, exclude_ids=[int(stay)] if stay.isdigit() else ())
-    return JsonResponse({"rooms": [{"id": r.pk, "number": r.number} for r in sorted(rooms, key=_room_order)]})
+    free = {r.pk for r in rooms}
+    every = sorted(Room.objects.filter(is_active=True), key=_room_order)  # glass look: tiles, booked ones crossed out
+    return JsonResponse({"rooms": [{"id": r.pk, "number": r.number} for r in sorted(rooms, key=_room_order)],
+                         "all": [{"id": r.pk, "number": r.number, "free": r.pk in free} for r in every]})
 
 
 def _room_order(room):

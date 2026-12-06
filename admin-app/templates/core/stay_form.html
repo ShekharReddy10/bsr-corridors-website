@@ -52,7 +52,8 @@
       {% with f=sform.room %}
       <div class="field span-2{% if f.errors %} has-error{% endif %}" id="wrap-{{ f.html_name }}">
         <label for="{{ f.id_for_label }}">{{ f.label }} <span class="req" aria-hidden="true">*</span>
-          <span class="free-rooms" id="free-rooms" data-url="{% url 'free_rooms' %}"{% if stay %} data-stay="{{ stay.pk }}"{% endif %} aria-live="polite"></span></label>
+          <span class="free-rooms" id="free-rooms" data-url="{% url 'free_rooms' %}"{% if stay %} data-stay="{{ stay.pk }}"{% endif %} aria-live="polite"></span><span class="free-count g-only" id="free-count"></span></label>
+        <div class="room-tiles g-only" id="room-tiles" role="group" aria-label="Rooms for these dates"></div>
         {{ f }}
         {% for e in f.errors %}<small class="error">{{ e }}</small>{% endfor %}
       </div>
@@ -147,6 +148,7 @@
   {% endif %}
 
   <div class="form-actions">
+    <span class="save-summary g-only" id="save-summary" aria-live="polite"></span>
     <button class="btn btn-primary" type="submit">{% if checking_in %}Save &amp; check in{% else %}Save stay{% endif %}</button>
     <a class="btn btn-ghost" href="{% if stay %}{% url 'stay_detail' stay.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Cancel</a>
   </div>

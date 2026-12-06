@@ -436,6 +436,22 @@ class ViewTests(TestCase):
         cont = Stay.objects.get(linked_to=s)
         self.assertEqual((cont.room.number, cont.total, cont.source), ("201", Decimal("1500"), s.source))
 
+    def test_glass_look_and_back_to_classic(self):
+        page = self.client.get("/").content.decode()  # glass is the default look
+        self.assertIn('class="ui-glass"', page)
+        self.assertIn("css/glass.css", page)
+        self.assertIn("Switch to classic look", page)
+        r = self.client.get("/properties/look/?to=classic&next=/stays/")
+        self.assertRedirects(r, "/stays/", fetch_redirect_response=False)
+        self.assertEqual(r.cookies["ui"].value, "classic")
+        page = self.client.get("/").content.decode()
+        self.assertNotIn("glass.css", page)
+        self.assertIn("Switch to glass look", page)
+        r = self.client.get("/properties/look/?to=glass&next=https://evil.example/")  # only our own pages
+        self.assertRedirects(r, "/", fetch_redirect_response=False)
+        free = self.client.get(f"/stays/free-rooms/?check_in={T.isoformat()}&check_out={(T + timedelta(days=1)).isoformat()}").json()
+        self.assertTrue(all("free" in r for r in free["all"]))
+
     def test_check_out_then_whatsapp(self):
         """Android / computer: the page checks out (and makes the invoice) first; only then WhatsApp opens."""
         s = stay(make_guest(), self.rooms["101"], 0, 2)

@@ -2,7 +2,9 @@
 {% block title %}Today{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>Today</h1><p class="muted">{{ today|date:"l, d F Y" }}</p></div>
+  <div><h1 class="c-only">Today</h1>{% now "G" as hr %}
+    <h1 class="g-only hello">{% if hr|add:0 < 12 %}Good morning{% elif hr|add:0 < 17 %}Good afternoon{% else %}Good evening{% endif %}, {{ user.first_name|default:user.username }}</h1>
+    <p class="muted">{{ today|date:"l, d F Y" }}</p></div>
 </div>
 
 {% if not room_count %}
@@ -22,6 +24,12 @@
   <a class="stat {% if unpaid_total > 0 %}stat-warn{% endif %}" href="#unpaid"><b>{{ unpaid_total|inr }}</b><span>Unpaid</span></a>
 </div>
 
+{% if my_tickets %}
+<section class="card g-only my-tickets">
+  <div class="card-head"><h2>Tickets for you <span class="count">{{ my_tickets|length }}</span></h2><a class="btn btn-ghost btn-sm" href="{% url 'ticket_list' %}">All tickets</a></div>
+  <div class="tk-list">{% for t in my_tickets %}{% include "tickets/_tile.html" %}{% endfor %}</div>
+</section>
+{% endif %}
 {% include "partials/check_flags.html" %}
 {% if pay_verify %}
   <div class="alert">

@@ -115,6 +115,9 @@ def dashboard(request):
         "last_good_backup": BackupRun.objects.filter(kind=BackupRun.Kind.BACKUP, ok=True).first(),
         "drive": _drive_health(),
     }
+    from tickets.models import Ticket  # glass look: "Tickets for you" on Today
+    context["my_tickets"] = list(Ticket.objects.filter(item=request.item, assigned_to=request.user, status__in=Ticket.ACTIVE)
+                                 .order_by("urgency", "due_at")[:4]) if request.user.is_authenticated else []
     return render(request, "core/dashboard.html", context)
 
 

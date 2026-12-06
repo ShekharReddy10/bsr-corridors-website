@@ -64,7 +64,9 @@ def app(request):
         from tickets.views import popup_tickets
         return popup_tickets(request)
 
-    return {"ticket_unread": ticket_unread, "my_tickets_here": my_tickets_here, "my_tickets_all": my_tickets_all,
+    from .views.look import current as look
+    ui = look(request)
+    return {"ui": ui, "ui_glass": ui == "glass", "ticket_unread": ticket_unread, "my_tickets_here": my_tickets_here, "my_tickets_all": my_tickets_all,
             "ticket_popup": ticket_popup, "item_logo": logo_url(item), "money_until": money_until,"HOTEL_NAME": hotel_name(), "wa_welcome": wa_welcome, "wa_departure": wa_departure,
             "open_complaints": open_complaints if item is not None and item.kind != "hotel" else 0,
             "wa_buttons": wa_buttons, "item": item, "caps": getattr(request, "caps", set()),

@@ -13,6 +13,12 @@
 {% endif %}
 <section class="card tk-info">
   <p class="tk-desc-full">{{ t.description|linebreaksbr }}</p>
+  {% with st=t.status %}<ol class="tk-steps-line g-only" aria-label="Status: {{ t.get_status_display }}">
+    <li class="{% if st == 'open' %}now{% else %}done{% endif %}"><i>1</i>Open</li>
+    <li class="{% if st == 'progress' %}now{% elif st == 'resolved' or st == 'closed' %}done{% endif %}"><i>2</i>In progress</li>
+    <li class="{% if st == 'resolved' %}now{% elif st == 'closed' %}done{% endif %}"><i>3</i>Resolved</li>
+    <li class="{% if st == 'closed' %}done{% endif %}"><i>4</i>Closed</li>
+  </ol>{% endwith %}
   <dl class="tk-facts">
     <div><dt>Assigned to</dt><dd>{{ who|default:"—" }}
       <details class="tk-assign"><summary class="link-btn">Change</summary>

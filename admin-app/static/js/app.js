@@ -98,10 +98,12 @@
             text.replace(/[<>&]/g, "") + "<br><small style=\"color:#667\">WhatsApp opens when it’s ready.</small></p>";
         }
       } catch (_) { /* the WhatsApp tab already shows WhatsApp Web: leave it */ }
-      busy(text, false);
+      const sheet = document.documentElement.classList.contains("ui-glass") ? stepsSheet(form) : null;
+      if (!sheet) busy(text, false);
       fetch(form.action, { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" } })
         .then((r) => r.json())
         .then((d) => {
+          if (sheet) sheet.done(d.ok && d.wa);
           if (d.ok && d.wa && win) win.location.href = d.wa;
           else if (win) { try { if (!win.location.href.startsWith("https://web.whatsapp")) win.close(); } catch (_) { /* WhatsApp Web open */ } }
           location.href = d.next;
@@ -112,6 +114,27 @@
     if (wa) window.open(wa, "whatsapp");
     if (e.target.dataset && e.target.dataset.busy) busy(e.target.dataset.busy, false);  // the page itself moves on to the result
   });
+
+  // Glass look, Check out: a sheet that ticks off each step — checked out, invoice ready, opening WhatsApp
+  function stepsSheet(form) {
+    const el = document.createElement("div");
+    el.className = "steps-sheet";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    const invoice = /invoice/i.test(form.dataset.busy || "");
+    el.innerHTML = '<div class="steps-box"><h2>Checking out</h2><ol>' +
+      '<li class="now"><i></i><span>Check out<small>Freeing the room</small></span></li>' +
+      (invoice ? '<li class="now"><i></i><span>Invoice<small>Making it and saving it in Google Drive</small></span></li>' : "") +
+      '<li class="wa"><i></i><span>WhatsApp<small>Opens with the message once the rest is done</small></span></li></ol></div>';
+    document.body.append(el);
+    return {
+      done(wa) {
+        el.querySelectorAll("li:not(.wa)").forEach((li) => { li.className = "done"; });
+        const last = el.querySelector("li.wa");
+        if (wa) { last.classList.add("now"); last.querySelector("small").textContent = "Opening the message…"; } else last.remove();
+      },
+    };
+  }
 
   // Record payment (stay page): record it, then open the "Payment done" thanks in WhatsApp with the amount. The
   // WhatsApp tab is opened in the tap itself (browsers block it later) and pointed at the message once the payment
@@ -637,6 +660,48 @@
 
   // ── Rooms free for the chosen dates, in green beside "Room"; tap one to pick it ──
   const freeBox = $("#free-rooms");
+  // Glass look: every room as a tile — free ones green (tap to pick), booked ones crossed out
+  const tiles = document.documentElement.classList.contains("ui-glass") ? $("#room-tiles") : null;
+  const freeCount = $("#free-count");
+  const roomSel = f("s-room");
+  const markTiles = () => tiles && tiles.querySelectorAll(".room-tile").forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.id === roomSel.value)));
+  function drawTiles(d) {
+    tiles.textContent = "";
+    (d.all || []).forEach((r) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "room-tile";
+      b.dataset.id = String(r.id);
+      b.textContent = r.number;
+      if (!r.free) { b.disabled = true; b.title = `Room ${r.number} is booked for these dates`; }
+      b.addEventListener("click", () => {
+        roomSel.value = String(r.id);
+        roomSel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      tiles.append(b);
+    });
+    freeCount.textContent = d.rooms.length ? ` ${d.rooms.length} free for these dates` : " none free for these dates";
+    markTiles();
+  }
+  if (roomSel) roomSel.addEventListener("change", markTiles);
+  // Glass look: the save bar shows what is being saved — room · nights · total
+  const summary = $("#save-summary");
+  if (summary) {
+    const sumUp = () => {
+      const opt = roomSel && roomSel.selectedOptions[0];
+      const room = opt && roomSel.value ? opt.textContent.split(" — ")[0] : "";
+      const a = ci.valueAsDate, b = co.valueAsDate;
+      const n = a && b ? Math.round((b - a) / 86400000) : 0;
+      const total = parseFloat(f("s-total_amount").value) || 0;
+      summary.innerHTML = "";
+      summary.append([room && `Room ${room}`, n > 0 && `${n} night${n === 1 ? "" : "s"}`].filter(Boolean).join(" · ") || "Pick the dates and a room");
+      const big = document.createElement("b");
+      big.textContent = total ? inr(total) : "";
+      summary.append(big);
+    };
+    ["s-room", "s-check_in", "s-check_out", "s-total_amount", "s-kind"].forEach((n) => f(n) && ["input", "change"].forEach((ev) => f(n).addEventListener(ev, () => setTimeout(sumUp, 0))));
+    sumUp();
+  }
   if (freeBox) {
     let asked = "";
     const showFree = async () => {
@@ -644,12 +709,14 @@
       if (key === asked) return;
       asked = key;
       freeBox.textContent = "";
+      if (tiles) { tiles.textContent = ""; freeCount.textContent = ""; }
       if (!ci.value || (co.value && co.value <= ci.value)) return;
       const q = new URLSearchParams({ check_in: ci.value, check_out: co.value });
       if (freeBox.dataset.stay) q.set("stay", freeBox.dataset.stay);
       try {
         const d = await (await fetch(`${freeBox.dataset.url}?${q}`, { headers: { Accept: "application/json" } })).json();
         if (key !== asked) return;
+        if (tiles) drawTiles(d);
         if (!d.rooms.length) { freeBox.textContent = "no room free for these dates"; freeBox.classList.add("none"); return; }
         freeBox.classList.remove("none");
         freeBox.append("Free: ");
