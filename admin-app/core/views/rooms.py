@@ -1,7 +1,7 @@
 from django.contrib import messages
 
 from django.db.models import Count
-from django.http import Http404
+from django.http import JsonResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -110,11 +110,15 @@ def log_delete(request, pk):
 
 @require_POST
 def cleaned(request, pk):
-    """Housekeeping: the room is clean and ready again."""
+    """Housekeeping: the room is clean and ready again — or, with dirty=1, back on the list to clean (undo, or a room
+    that needs cleaning again). From the page's script it answers without reloading the page."""
     room = get_object_or_404(Room, pk=pk)
-    Room.objects.filter(pk=pk).update(needs_cleaning=False)
-    AuditLog.record("rooms", f"{room} cleaned")
-    messages.success(request, f"{room} is clean and ready.")
+    dirty = request.POST.get("dirty") == "1"
+    Room.objects.filter(pk=pk).update(needs_cleaning=dirty)
+    AuditLog.record("rooms", f"{room} marked to clean" if dirty else f"{room} cleaned")
+    if request.headers.get("X-Requested-With") == "fetch":
+        return JsonResponse({"ok": True, "room": room.number, "clean": not dirty})
+    messages.success(request, f"{room} is on the list to clean." if dirty else f"{room} is clean and ready.")
     nxt = request.POST.get("next", "")
     return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else local("/"))
 

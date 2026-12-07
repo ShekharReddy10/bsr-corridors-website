@@ -1393,3 +1393,32 @@ document.addEventListener("click", (e) => {
     target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   });
 })();
+
+// Housekeeping: "Cleaned" / "Undo" / "Mark to clean" save without reloading the page; the button turns into the other
+// one, and the room's 🧹 in "Vacant tonight" goes or comes back.
+document.addEventListener("submit", (e) => {
+  const form = e.target;
+  if (!form.matches || !form.matches("form[data-clean-toggle]")) return;
+  e.preventDefault();
+  const data = new FormData(form);
+  form.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+  fetch(form.action, { method: "POST", body: data, headers: { "X-Requested-With": "fetch" } })
+    .then((r) => r.json())
+    .then((d) => {
+      if (!d.ok) throw new Error();
+      const token = form.querySelector('[name="csrfmiddlewaretoken"]').outerHTML;
+      const next = form.querySelector('[name="next"]').outerHTML;
+      const n = form.dataset.number;
+      form.innerHTML = token + next + (d.clean
+        ? `<input type="hidden" name="dirty" value="1"><span class="chip chip-clean">✓ ${n} clean</span> <button class="link-btn small" title="Put room ${n} back on the list to clean">Undo</button>`
+        : `<button class="chip chip-dirty" title="Tap when room ${n} is clean">🧹 ${n} — Cleaned</button>`);
+      const chip = document.querySelector(`[data-room-chip="${form.dataset.room}"]`);
+      if (chip) {
+        chip.classList.toggle("chip-dirty", !d.clean);
+        const mark = chip.querySelector(".dirty-mark");
+        if (d.clean && mark) mark.remove();
+        if (!d.clean && !mark) chip.insertAdjacentHTML("beforeend", '<span class="dirty-mark"> · 🧹</span>');
+      }
+    })
+    .catch(() => form.submit());  // couldn't save in the background: send it the usual way
+});

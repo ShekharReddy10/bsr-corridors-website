@@ -115,10 +115,10 @@
   <section class="card" id="vacant">
     <h2>Vacant tonight <span class="count">{{ vacant|length }}</span></h2>
     <div class="chips">
-      {% for r in vacant %}<a class="chip{% if r.needs_cleaning %} chip-dirty{% endif %}" href="{% url 'stay_new' %}?room={{ r.pk }}&check_in={{ today|date:'Y-m-d' }}" title="New stay in {{ r }}{% if r.needs_cleaning %} — not cleaned yet{% endif %}">{{ r.number }}{% include "partials/ac.html" with r=r %} · {{ r.room_type.name }}{% if r.needs_cleaning %} · 🧹{% endif %}</a>{% empty %}<p class="muted">All rooms are occupied.</p>{% endfor %}
+      {% for r in vacant %}<a class="chip{% if r.needs_cleaning %} chip-dirty{% endif %}" data-room-chip="{{ r.pk }}" href="{% url 'stay_new' %}?room={{ r.pk }}&check_in={{ today|date:'Y-m-d' }}" title="New stay in {{ r }}{% if r.needs_cleaning %} — not cleaned yet{% endif %}">{{ r.number }}{% include "partials/ac.html" with r=r %} · {{ r.room_type.name }}{% if r.needs_cleaning %}<span class="dirty-mark"> · 🧹</span>{% endif %}</a>{% empty %}<p class="muted">All rooms are occupied.</p>{% endfor %}
     </div>
     {% if to_clean %}<h3 class="small">To clean</h3>
-    <div class="chips">{% for r in to_clean %}<form method="post" action="{% url 'room_cleaned' r.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="chip chip-dirty" title="Tap when {{ r }} is clean">🧹 {{ r.number }} — Cleaned</button></form>{% endfor %}</div>{% endif %}
+    <div class="chips">{% for r in to_clean %}{% include "partials/clean_toggle.html" with r=r %}{% endfor %}</div>{% endif %}
     {% if maintenance %}<p class="muted small">Under maintenance: {% for r in maintenance %}{{ r.number }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
   </section>
 </div>

@@ -1121,3 +1121,6 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 .line-actions .btn { white-space: normal; line-height: 1.2; text-align: center; height: auto; padding-block: 6px; }
 /* Phones: the page never scrolls sideways (wide tables and the calendar scroll inside their own boxes) */
 @media (max-width: 767px) { .main { overflow-x: clip; max-width: 100vw; } }  /* not on html / body: that stops the page scrolling */
+/* Housekeeping: a cleaned room's chip, with Undo / Mark to clean beside it */
+.chip-clean { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); color: var(--green); font-weight: 600; }
+.clean-toggle { margin: 4px 8px 4px 0; }

@@ -2689,7 +2689,19 @@ class DeskPainPointP2Tests(TestCase):
         self.rooms["101"].refresh_from_db()
         self.assertTrue(self.rooms["101"].needs_cleaning)
         self.assertContains(self.client.get("/"), "101 — Cleaned")
-        self.client.post(f"/rooms/room/{self.rooms['101'].pk}/cleaned/")
+        url = f"/rooms/room/{self.rooms['101'].pk}/cleaned/"
+        # from the page's script: saved without reloading, the answer says how it is now
+        self.assertEqual(self.client.post(url, HTTP_X_REQUESTED_WITH="fetch").json(), {"ok": True, "room": "101", "clean": True})
+        self.rooms["101"].refresh_from_db()
+        self.assertFalse(self.rooms["101"].needs_cleaning)
+        # Undo / Mark to clean: back on the list
+        self.assertEqual(self.client.post(url, {"dirty": "1"}, HTTP_X_REQUESTED_WITH="fetch").json()["clean"], False)
+        self.rooms["101"].refresh_from_db()
+        self.assertTrue(self.rooms["101"].needs_cleaning)
+        rooms = self.client.get("/rooms/").content.decode()
+        self.assertIn("101 — Cleaned", rooms)  # the Rooms page shows each room's cleaning, either way
+        self.assertIn("Mark to clean", rooms)
+        self.client.post(url)  # without the script: the usual post, then back to the page
         self.rooms["101"].refresh_from_db()
         self.assertFalse(self.rooms["101"].needs_cleaning)
 
