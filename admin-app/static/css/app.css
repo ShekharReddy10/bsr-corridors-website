@@ -1165,3 +1165,10 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 }
 .hk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .hk-chips .chip{white-space:nowrap}
+.late-out{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:4px 0}
+.late-out-edit{flex-basis:100%}
+.late-out-edit[open]{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.late-out-edit:not([open]){flex-basis:auto}
+.late-tag{color:#7b4fd6}
+.hk-out{border-color:#b07cff;color:inherit;text-decoration:none}
+.hk-late{border-color:#ff8a5c;font-weight:600}

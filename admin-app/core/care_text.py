@@ -36,10 +36,16 @@ EN = {
     "left": "Guest left",
     "daily": "Staying till {date} · clean daily",
     "daily_open": "Monthly guest · clean daily",
+    "clean_daily": "Clean daily",
     "cleaned_at": "Cleaned at {time}",
     "said_no_at": "{reason} · {time}",
     "later_at": "Clean later · {time}",
     "arriving": "Guest coming today",
+    "out_today": "Check-out today",
+    "checkout_at": "Leaves at {time}",
+    "late_at": "Late check-out · leaves at {time}",
+    "checkouts_today": "{n} check-outs today",
+    "checkout_one": "1 check-out today",
     "nothing_here": "Nothing here.",
     # one room
     "what_happened": "What happened?",
@@ -146,10 +152,16 @@ HI = {
     "left": "मेहमान चले गए",
     "daily": "{date} तक रुकेंगे · रोज़ सफ़ाई",
     "daily_open": "महीने वाले मेहमान · रोज़ सफ़ाई",
+    "clean_daily": "रोज़ सफ़ाई",
     "cleaned_at": "{time} बजे साफ़ किया",
     "said_no_at": "{reason} · {time} बजे",
     "later_at": "बाद में साफ़ · {time} बजे",
     "arriving": "आज मेहमान आ रहे हैं",
+    "out_today": "आज चेक-आउट",
+    "checkout_at": "{time} बजे जाएँगे",
+    "late_at": "देर से चेक-आउट · {time} बजे जाएँगे",
+    "checkouts_today": "आज {n} चेक-आउट",
+    "checkout_one": "आज 1 चेक-आउट",
     "nothing_here": "यहाँ कुछ नहीं।",
     "what_happened": "क्या हुआ?",
     "k_cleaned": "साफ़ कर दिया",
@@ -241,6 +253,11 @@ def fmt(t: dict, key: str, **kw) -> str:
 def time_str(dt) -> str:
     """11:52 AM"""
     return dt.strftime("%I:%M %p").lstrip("0")
+
+
+def time_str_t(t) -> str:
+    """A time of day (no date): 1:00 PM"""
+    return t.strftime("%I:%M %p").lstrip("0")
 
 
 def date_str(t: dict, d) -> str:

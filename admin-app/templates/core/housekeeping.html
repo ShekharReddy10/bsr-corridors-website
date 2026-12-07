@@ -24,8 +24,10 @@
     <span><b class="hk-p">{{ count.p }}</b> problems</span>
   </div>
 </section>
-{% if pending %}<section class="card">
+{% if leaving or pending %}<section class="card">
   <h2>Still to clean now</h2>
+  {% if leaving %}<p class="small muted">Check-outs today (not left yet)</p>
+  <div class="hk-chips">{% for s in leaving %}<a class="chip hk-out{% if s.late %} hk-late{% endif %}" href="{% url 'stay_detail' s.stay.pk %}">🚪 {{ s.room.number }} · {% if s.late %}late {% endif %}{{ s.leaves|time:"g:i A" }}</a>{% endfor %}</div>{% endif %}
   {% if pending_out %}<p class="small muted">After check-out</p>
   <div class="hk-chips">{% for s in pending_out %}<span class="chip chip-dirty">🧹 {{ s.room.number }}{% if s.arriving %} · guest coming today{% endif %}</span>{% endfor %}</div>{% endif %}
   {% if pending_daily %}<p class="small muted">Daily cleaning — guest inside ({{ pending_daily|length }})</p>

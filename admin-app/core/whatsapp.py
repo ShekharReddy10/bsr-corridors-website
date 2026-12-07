@@ -113,6 +113,8 @@ def context(stay: Stay, amount=None, base_url: str = "") -> dict[str, str]:
                     "prev_balance": _money(ext["prev"]) if ext["prev"] > 0 else ""})
     if stay.pk and (sh := shift(stay)):
         ctx.update({"old_room": sh["from"], "shift_date": f"{sh['at']:%a %d-%m-%Y}"})
+    if stay.late_check_out:  # agreed late check-out: messages saying {check_out_time} give the guest's own time
+        ctx["check_out_time"] = stay.late_check_out.strftime("%I:%M %p").lstrip("0")
     # Hotel info may use stay placeholders too, e.g. a Wi-Fi name "BSR {floor}".
     return {**{k: render(v, ctx) for k, v in hotel_info().items()}, **ctx}
 

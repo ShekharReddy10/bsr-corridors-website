@@ -186,3 +186,51 @@ class CaretakerTests(TestCase):
         self.client.login(username="desk", password=PW)
         self.assertEqual(self.client.get("/care/rooms/").status_code, 200)
         self.assertEqual(self.client.get("/").status_code, 200)  # and keeps the whole app
+
+
+class LateCheckOutTests(TestCase):
+    """The owner sets a late check-out time; Today, WhatsApp and the caretaker's list all show it."""
+
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+        g = make_guest("Arjun", phone="+91 98765 11111", aadhaar="999988887777")
+        self.s = stay(g, self.rooms["103"], -2, 2)  # leaves today
+        services.check_in(self.s)
+        self.client.login(username="satish", password=PW)
+
+    def test_parse_time(self):
+        from datetime import time
+        self.assertEqual(services.parse_time("10:00 AM"), time(10, 0))
+        self.assertEqual(services.parse_time("11 am – 10 pm"), time(11, 0))
+        self.assertEqual(services.parse_time("1:30 PM"), time(13, 30))
+        self.assertEqual(services.parse_time("12:00 AM"), time(0, 0))
+        self.assertEqual(services.parse_time("14:15"), time(14, 15))
+        self.assertIsNone(services.parse_time("noon"))
+
+    def test_owner_sets_late_check_out(self):
+        from datetime import time
+        page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
+        self.assertIn("(usual)", page)
+        self.client.post(f"/stays/{self.s.pk}/late-checkout/", {"time": "13:00"})
+        self.s.refresh_from_db()
+        self.assertEqual(self.s.late_check_out, time(13, 0))
+        self.assertIn("late check-out 1:00 PM", self.client.get("/").content.decode())
+        from core import whatsapp
+        self.assertEqual(whatsapp.context(self.s)["check_out_time"], "1:00 PM")
+        self.client.post(f"/stays/{self.s.pk}/late-checkout/", {"time": ""})
+        self.s.refresh_from_db()
+        self.assertIsNone(self.s.late_check_out)
+        self.assertIn("leaves 10:00 AM", self.client.get("/").content.decode())
+
+    def test_caretaker_sees_check_outs_first_with_the_time(self):
+        services.check_out(stay(make_guest("Left", phone="+91 90000 00009", aadhaar="111122223333"),
+                                self.rooms["101"], -1, 1) and Stay.objects.get(room=self.rooms["101"]))
+        self.client.post(f"/stays/{self.s.pk}/late-checkout/", {"time": "12:30"})
+        self.client.login(username="raju", password=PW)
+        page = self.client.get("/care/rooms/").content.decode()
+        self.assertIn("Check-out today", page)
+        self.assertIn("Late check-out · leaves at 12:30 PM", page)
+        self.assertLess(page.index("Check-out today"), page.index("Guest left"))  # on top
+        self.assertIn("1 check-out today", self.client.get("/care/").content.decode())

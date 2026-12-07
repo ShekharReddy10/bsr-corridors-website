@@ -19,7 +19,7 @@ from tickets import services as tickets
 from tickets.models import Ticket
 
 from .. import whatsapp
-from ..care_text import COOKIE, EN, LANGS, date_str, fmt, text, time_str
+from ..care_text import COOKIE, EN, LANGS, date_str, fmt, text, time_str, time_str_t
 from ..models import AuditLog, Cleaning, Room, Stay
 from ..services import today
 from .whatsapp import MOBILE
@@ -76,11 +76,17 @@ def room_states(t: dict, day=None) -> list[dict]:
     for s in (Stay.objects.filter(status=Stay.Status.CHECKED_OUT, checked_out_at__date__gte=day - timedelta(days=2))
               .order_by("checked_out_at")):
         left[s.room_id] = s.checked_out_at
+    from ..services import leave_time, usual_check_out
+    usual = usual_check_out()
     out = []
     for r in rooms:
         stay, log = in_house.get(r.pk), logs.get(r.pk)
-        daily = stay is not None and stay.check_in < day
-        if r.needs_cleaning or daily:
+        leaving = stay is not None and stay.check_out == day  # past their date and not checked out: still inside
+        daily = stay is not None and stay.check_in < day and not leaving
+        leaves, late = leave_time(stay, usual) if leaving else (None, False)
+        if leaving:
+            k = "out"
+        elif r.needs_cleaning or daily:
             if log is not None and log.kind == K.DECLINED:
                 k = "no"
             elif log is not None and log.kind == K.CLEANED and not r.needs_cleaning:
@@ -91,7 +97,9 @@ def room_states(t: dict, day=None) -> list[dict]:
             k = "done"
         else:
             k = "ready"
-        if k == "done":
+        if k == "out":
+            note = (fmt(t, "late_at", time=time_str_t(leaves)) if late else fmt(t, "checkout_at", time=time_str_t(leaves)))
+        elif k == "done":
             note = fmt(t, "cleaned_at", time=time_str(timezone.localtime(log.at)))
         elif k == "no":
             note = fmt(t, "said_no_at", reason=t[REASONS.get(log.reason, "r_no")], time=time_str(timezone.localtime(log.at)))
@@ -101,13 +109,15 @@ def room_states(t: dict, day=None) -> list[dict]:
             note = fmt(t, "left_at", time=time_str(timezone.localtime(left[r.pk]))) if r.pk in left else t["left"]
         elif stay is not None:
             note = (fmt(t, "daily", date=f"{stay.check_out.day} {t['months'][stay.check_out.month - 1]}")
-                    if stay.check_out else t["daily_open"])
+                    if stay.check_out and stay.check_out > day else t["daily_open"] if not stay.check_out
+                    else t["clean_daily"])
         else:
             note = t["ready"]
         out.append({"room": r, "k": k, "note": note, "inside": stay is not None, "stay": stay, "log": log,
-                    "arriving": r.pk in arriving, "daily": daily and not r.needs_cleaning})
-    order = {"clean": 0, "no": 1, "done": 2, "ready": 3}
-    out.sort(key=lambda s: (order[s["k"]], not s["arriving"], s["daily"], s["room"].sort_order, s["room"].number))
+                    "arriving": r.pk in arriving, "daily": daily and not r.needs_cleaning, "leaves": leaves, "late": late})
+    order = {"out": 0, "clean": 1, "no": 2, "done": 3, "ready": 4}
+    out.sort(key=lambda s: (order[s["k"]], s["leaves"] or usual, not s["arriving"], s["daily"], s["room"].sort_order,
+                            s["room"].number))
     return out
 
 
@@ -119,8 +129,9 @@ def home(request):
     mine = list(Ticket.objects.filter(item=request.item, created_by=request.user).order_by("-created_at")[:5])
     return render(request, "care/home.html", {
         "t": t, "hello": fmt(t, "hello", name=request.user.first_name or request.user.username),
-        "date": date_str(t, today()), "to_clean": (n := sum(1 for s in states if s["k"] == "clean")),
+        "date": date_str(t, today()), "to_clean": (n := sum(1 for s in states if s["k"] in ("clean", "out"))),
         "clean_sub": fmt(t, "clean_sub", n=n),
+        "leaving": (m := sum(1 for s in states if s["k"] == "out")), "leaving_sub": t["checkout_one"] if m == 1 else fmt(t, "checkouts_today", n=m),
         "mine": [(x, _status(t, x)) for x in mine],
     })
 
@@ -141,11 +152,12 @@ def rooms(request):
     tab = request.GET.get("tab", "clean")
     if tab not in ("clean", "done", "all"):
         tab = "clean"
-    shown = [s for s in states if tab == "all" or (tab == "clean" and s["k"] == "clean")
+    shown = [s for s in states if tab == "all" or (tab == "clean" and s["k"] in ("clean", "out"))
              or (tab == "done" and s["k"] in ("done", "no"))]
     return render(request, "care/rooms.html", {
         "t": t, "tab": tab, "states": shown,
-        "counts": {k: sum(1 for s in states if s["k"] == k) for k in ("clean", "done", "no")},
+        "counts": {"clean": sum(1 for s in states if s["k"] in ("clean", "out")),
+                   **{k: sum(1 for s in states if s["k"] == k) for k in ("done", "no")}},
     })
 
 
@@ -383,6 +395,7 @@ def housekeeping(request):
         "who": who_id, "prev": f"{base}?d={d - timedelta(days=1):%Y-%m-%d}{keep}",
         "next": f"{base}?d={d + timedelta(days=1):%Y-%m-%d}{keep}" if d < today() else "",
         "count": {k: sum(1 for r in rows if r["k"] == k) for k in ("c", "n", "p", "l")},
+        "leaving": [s for s in states if s["k"] == "out"],
         "pending": (pending := [s for s in states if s["k"] == "clean"]),
         "pending_out": [s for s in pending if not s["daily"]], "pending_daily": [s for s in pending if s["daily"]],
         "mobile": mobile, "can_tell": "work" in request.caps,

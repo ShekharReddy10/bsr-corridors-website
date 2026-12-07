@@ -6,6 +6,17 @@
   <div>
     <h1>{{ g.name }} <span class="status status-{{ stay.status }}">{% if stay.no_show %}No-show{% else %}{{ stay.get_status_display }}{% endif %}</span></h1>
     <p class="muted">{{ stay.room }} · {{ stay.room.room_type.name }} · {{ stay.check_in|date:"D d-m-Y" }} → {% if stay.check_out %}{{ stay.check_out|date:"D d-m-Y" }} · {{ stay.nights }} night{{ stay.nights|pluralize }}{% else %}<b>open (monthly)</b> · {{ stay.nights }} night{{ stay.nights|pluralize }} so far{% endif %}</p>
+    {% if stay.check_out and stay.status == 'upcoming' or stay.check_out and stay.status == 'checked_in' %}<div class="late-out">
+      <span class="muted">Check-out {{ stay.check_out|date:"D d-m" }} at</span>
+      {% if stay.late_check_out %}<b class="late-tag">{{ stay.late_check_out|time:"g:i A" }} · late check-out</b>{% else %}<b>{{ usual_check_out|time:"g:i A" }}</b> <span class="muted">(usual)</span>{% endif %}
+      <details class="late-out-edit"><summary class="link-btn small">{% if stay.late_check_out %}Change{% else %}Late check-out{% endif %}</summary>
+        <form method="post" action="{% url 'stay_action' stay.pk 'late-checkout' %}" class="inline-form">{% csrf_token %}
+          <label>Leaves at <input type="time" name="time" value="{% if stay.late_check_out %}{{ stay.late_check_out|time:'H:i' }}{% else %}13:00{% endif %}" required></label>
+          <button class="btn btn-sm btn-primary">Save</button>
+        </form>
+        {% if stay.late_check_out %}<form method="post" action="{% url 'stay_action' stay.pk 'late-checkout' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="time" value=""><button class="link-btn small">Back to usual ({{ usual_check_out|time:"g:i A" }})</button></form>{% endif %}
+      </details>
+    </div>{% endif %}
     <p class="muted">Booked via <b>{{ stay.get_source_display }}</b>{% if stay.source_ref %} · Ref {{ stay.source_ref }}{% endif %}{% if stay.host %} · Host <b>{{ stay.host }}</b>{% endif %}</p>
     {% if stay.checked_in_at or stay.checked_out_at %}<p class="muted small">{% if stay.checked_in_at %}Checked in {{ stay.checked_in_at|date:"d M, h:i A" }}{% endif %}{% if stay.checked_out_at %}{% if stay.checked_in_at %} · {% endif %}checked out {{ stay.checked_out_at|date:"d M, h:i A" }}{% endif %}{% if stay.room_released_at %} · <b>left the same day — {{ stay.room }} was free again for another guest</b>{% endif %}</p>{% endif %}
     {% if stay.transferred_to %}<p>Transferred to <b>{{ stay.transferred_to }}</b>{% if stay.transfer_reason %} · {{ stay.transfer_reason }}{% endif %}</p>{% endif %}

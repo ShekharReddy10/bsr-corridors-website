@@ -47,6 +47,43 @@ def today() -> date:
     return timezone.localdate()
 
 
+def parse_time(text: str):
+    """The first time in a text: '10:00 AM' / '10 am' / '11:00 AM – 10:00 PM' / '14:30' → a time; None if there's none."""
+    import re
+    from datetime import time
+    m = re.search(r"(\d{1,2})(?:[:.](\d{2}))?\s*([AaPp])?\.?[Mm]?", text or "")
+    if not m:
+        return None
+    h, mins, half = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower()
+    if half == "p" and h < 12:
+        h += 12
+    elif half == "a" and h == 12:
+        h = 0
+    return time(h, mins) if h < 24 and mins < 60 else None
+
+
+def usual_check_out():
+    """The hotel's usual check-out time (WhatsApp page → Check-out time; else the property's; else 10 AM)."""
+    from datetime import time
+    from cluster import current
+    from . import whatsapp
+    item = current.get()
+    return (parse_time(whatsapp.hotel_info().get("check_out_time", ""))
+            or parse_time(getattr(item, "check_out_time", "") if item else "") or time(10, 0))
+
+
+def leave_time(stay, usual=None) -> tuple:
+    """(time the guest leaves on their check-out day, late?)"""
+    if stay.late_check_out:
+        return stay.late_check_out, True
+    return usual or usual_check_out(), False
+
+
+def clock(t) -> str:
+    """10:00 AM"""
+    return t.strftime("%I:%M %p").lstrip("0")
+
+
 def host_names() -> list[str]:
     """Names offered in the stay form's "Host" list (edited on the Settings page)."""
     return _names(HOSTS_KEY, DEFAULT_HOSTS)

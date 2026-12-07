@@ -291,6 +291,7 @@ def stay_detail(request, pk):
                           and p.room.number == (whatsapp.shift(stay) or {}).get("to")), stay),
     }
     context["checkout_confirm"] = _checkout_confirm(stay, context["next_room"])
+    context["usual_check_out"] = services.usual_check_out()
     if stay.status == Stay.Status.CHECKED_OUT:
         context["booked_check_out"] = booked = services.booked_check_out(stay)
         if booked and stay.check_out and booked > stay.check_out and not stay.no_show:
@@ -374,6 +375,18 @@ def stay_action(request, pk, action):
         elif action == "undo-check-out":
             services.undo_check_out(stay, parse_date(request.POST.get("check_out") or ""))
             messages.success(request, f"Check-out undone. {stay.guest.name} is checked in to {stay.room} again.")
+        elif action == "late-checkout":
+            from django.utils.dateparse import parse_time
+            was = stay.late_check_out
+            stay.late_check_out = parse_time(request.POST.get("time", "") or "") if request.POST.get("time") else None
+            if stay.late_check_out != was:
+                Stay.objects.filter(pk=stay.pk).update(late_check_out=stay.late_check_out)
+                if stay.late_check_out:
+                    text = f"Late check-out until {services.clock(stay.late_check_out)}"
+                else:
+                    text = f"Back to the usual check-out time ({services.clock(services.usual_check_out())})"
+                AuditLog.record("stay", f"{stay.room}: {text}", stay=stay)
+                messages.success(request, f"{text} for {stay.guest.name}. The caretaker sees it too.")
         elif action == "undo-check-in":
             services.undo_check_in(stay)
             messages.success(request, "Check-in undone. The stay is upcoming again.")

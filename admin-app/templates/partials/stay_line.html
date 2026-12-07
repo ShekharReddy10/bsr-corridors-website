@@ -1,7 +1,7 @@
 {% load bsr %}<div class="stay-line{% if warn %} is-warn{% endif %}">
   <a class="stay-line-main" href="{% url 'stay_detail' s.pk %}">
     <span class="room-badge">{{ s.room.number }}{% include "partials/ac.html" with r=s.room %}</span>
-    <span><b>{{ s.guest.name }}</b><small>{% if s.moves_from %}<b>Moves from {{ s.moves_from }}</b> · {% elif s.moves_to %}<b>Moves to {{ s.moves_to }} today</b> · {% endif %}{{ s.guest.phone|default:"No phone yet" }}{% if note and d1 %} · {{ note }} {{ d1|date:"d-m" }}{% if d2 %} → {{ d2|date:"d-m" }}{% endif %}{% elif note and not s.is_open_ended %} · {{ note }}{% endif %}{% if s.is_open_ended %} · Monthly{% endif %}{% if s.balance > 0 and s.status != 'upcoming' %} · <span class="warn">{{ s.balance|inr }} due</span>{% endif %}</small></span>
+    <span><b>{{ s.guest.name }}</b><small>{% if s.moves_from %}<b>Moves from {{ s.moves_from }}</b> · {% elif s.moves_to %}<b>Moves to {{ s.moves_to }} today</b> · {% endif %}{{ s.guest.phone|default:"No phone yet" }}{% if note and d1 %} · {{ note }} {{ d1|date:"d-m" }}{% if d2 %} → {{ d2|date:"d-m" }}{% endif %}{% elif note and not s.is_open_ended %} · {{ note }}{% endif %}{% if s.leaves_at and action == 'check-out' %} · {% if s.leaves_late %}<b class="late-tag">late check-out {{ s.leaves_at|time:"g:i A" }}</b>{% else %}leaves {{ s.leaves_at|time:"g:i A" }}{% endif %}{% endif %}{% if s.is_open_ended %} · Monthly{% endif %}{% if s.balance > 0 and s.status != 'upcoming' %} · <span class="warn">{{ s.balance|inr }} due</span>{% endif %}</small></span>
   </a>
   {% if wa_btn and s.guest.phone or action %}<div class="line-actions">{% endif %}
   {% if wa_btn and s.guest.phone %}

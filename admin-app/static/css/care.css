@@ -157,3 +157,10 @@ button,input,textarea{font:inherit;color:inherit}
 .c-hrow{align-items:center}
 .c-htime{flex:none;width:68px;text-align:center;font-weight:800;font-size:15px;color:rgba(255,255,255,.85)}
 @media (max-width:360px){.c-what{grid-template-columns:repeat(2,minmax(0,1fr))}.c-hello{font-size:26px}.c-tile-title{font-size:21px}}
+/* today's check-outs: on top, in their own colour, with the time the guest leaves */
+.c-pill-out{background:rgba(176,124,255,.22);color:#dcc8ff}
+.c-badge-out{background:#b07cff;color:#1c0a3a}
+.c-row-out{background:rgba(176,124,255,.14);border-color:rgba(176,124,255,.55)}
+.c-row-late{border-color:#ff8a5c;box-shadow:inset 0 0 0 1px #ff8a5c,0 10px 28px rgba(0,0,0,.25)}
+.c-out-time{color:#fff;font-weight:700;font-size:15px}
+.c-row-late .c-out-time{color:#ffb48f}
