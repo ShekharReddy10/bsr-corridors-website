@@ -196,6 +196,11 @@ class Stay(models.Model):
     checked_out_at = models.DateTimeField(null=True, blank=True)
     # The guest asked to leave later than the usual check-out time (WhatsApp page → Check-out time): until when.
     late_check_out = models.TimeField("Late check-out until", null=True, blank=True)
+    # The guest doesn't want their room cleaned (do not disturb) until further notice: set by an owner / manager; the
+    # caretaker's list leaves the room out of daily cleaning. Ends with the stay (the room is cleaned after check-out).
+    no_cleaning = models.BooleanField("No cleaning until further notice", default=False)
+    no_cleaning_since = models.DateTimeField(null=True, blank=True)
+    no_cleaning_by = models.CharField(max_length=60, blank=True)
     # Left on the day they arrived: their night is still theirs (charged, invoiced), but the room is free again from
     # this moment, so another guest can have it the same night.
     room_released_at = models.DateTimeField("Room free again from", null=True, blank=True)

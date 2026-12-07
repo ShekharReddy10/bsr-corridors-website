@@ -18,7 +18,7 @@
   <a class="c-row c-row-big g{% if s.k == 'out' %} c-row-out{% if s.late %} c-row-late{% endif %}{% endif %}" href="{% url 'care_room' s.room.pk %}">
     <span class="c-badge c-badge-{% if s.k == 'clean' and s.daily %}inside{% else %}{{ s.k }}{% endif %}">{{ s.room.number }}</span>
     <span class="c-grow">
-      <span class="c-pill c-pill-{% if s.k == 'clean' and s.daily %}inside{% else %}{{ s.k }}{% endif %}">{% if s.k == 'out' %}🚪 {{ t.out_today }}{% elif s.k == 'clean' %}{% if s.daily %}🛏 {{ t.inside }}{% else %}🧹 {{ t.to_clean }}{% endif %}{% elif s.k == 'done' %}✓ {{ t.cleaned }}{% elif s.k == 'no' %}✋ {{ t.declined }}{% else %}{% if s.inside %}🛏 {{ t.inside }}{% else %}✓ {{ t.ready }}{% endif %}{% endif %}</span>
+      <span class="c-pill c-pill-{% if s.k == 'clean' and s.daily %}inside{% else %}{{ s.k }}{% endif %}">{% if s.k == 'out' %}🚪 {{ t.out_today }}{% elif s.k == 'skip' %}🚫 {{ t.skip_pill }}{% elif s.k == 'clean' %}{% if s.daily %}🛏 {{ t.inside }}{% else %}🧹 {{ t.to_clean }}{% endif %}{% elif s.k == 'done' %}✓ {{ t.cleaned }}{% elif s.k == 'no' %}✋ {{ t.declined }}{% else %}{% if s.inside %}🛏 {{ t.inside }}{% else %}✓ {{ t.ready }}{% endif %}{% endif %}</span>
       <span class="c-note{% if s.k == 'out' %} c-out-time{% endif %}">{% if s.k == 'out' %}🕒 {% endif %}{{ s.note }}</span>
       {% if s.arriving and s.k == 'clean' %}<span class="c-note c-amber-text c-strong">⚡ {{ t.arriving }}</span>{% endif %}
     </span>

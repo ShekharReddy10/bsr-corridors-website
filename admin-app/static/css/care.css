@@ -164,3 +164,5 @@ button,input,textarea{font:inherit;color:inherit}
 .c-row-late{border-color:#ff8a5c;box-shadow:inset 0 0 0 1px #ff8a5c,0 10px 28px rgba(0,0,0,.25)}
 .c-out-time{color:#fff;font-weight:700;font-size:15px}
 .c-row-late .c-out-time{color:#ffb48f}
+.c-pill-skip{background:rgba(255,99,99,.18);color:#ffb3b3}
+.c-badge-skip{background:rgba(255,99,99,.25);color:#ffd0d0}

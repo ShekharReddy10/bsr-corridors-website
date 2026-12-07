@@ -86,6 +86,8 @@ def room_states(t: dict, day=None) -> list[dict]:
         leaves, late = leave_time(stay, usual) if leaving else (None, False)
         if leaving:
             k = "out"
+        elif daily and stay.no_cleaning and not r.needs_cleaning:
+            k = "skip"  # the guest asked: no cleaning until further notice
         elif r.needs_cleaning or daily:
             if log is not None and log.kind == K.DECLINED:
                 k = "no"
@@ -99,6 +101,8 @@ def room_states(t: dict, day=None) -> list[dict]:
             k = "ready"
         if k == "out":
             note = (fmt(t, "late_at", time=time_str_t(leaves)) if late else fmt(t, "checkout_at", time=time_str_t(leaves)))
+        elif k == "skip":
+            note = t["skip_note"]
         elif k == "done":
             note = fmt(t, "cleaned_at", time=time_str(timezone.localtime(log.at)))
         elif k == "no":
@@ -115,7 +119,7 @@ def room_states(t: dict, day=None) -> list[dict]:
             note = t["ready"]
         out.append({"room": r, "k": k, "note": note, "inside": stay is not None, "stay": stay, "log": log,
                     "arriving": r.pk in arriving, "daily": daily and not r.needs_cleaning, "leaves": leaves, "late": late})
-    order = {"out": 0, "clean": 1, "no": 2, "done": 3, "ready": 4}
+    order = {"out": 0, "clean": 1, "no": 2, "done": 3, "skip": 4, "ready": 5}
     out.sort(key=lambda s: (order[s["k"]], s["leaves"] or usual, not s["arriving"], s["daily"], s["room"].sort_order,
                             s["room"].number))
     return out
@@ -400,6 +404,7 @@ def housekeeping(request):
         "next": f"{base}?d={d + timedelta(days=1):%Y-%m-%d}{keep}" if d < today() else "",
         "count": {k: sum(1 for r in rows if r["k"] == k) for k in ("c", "n", "p", "l")},
         "leaving": [s for s in states if s["k"] == "out"],
+        "skipped": [s for s in states if s["k"] == "skip"],
         "pending": (pending := [s for s in states if s["k"] == "clean"]),
         "pending_out": [s for s in pending if not s["daily"]], "pending_daily": [s for s in pending if s["daily"]],
         "mobile": mobile, "can_tell": "work" in request.caps,

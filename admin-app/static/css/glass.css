@@ -523,3 +523,4 @@ html.ui-glass {
 .ui-glass .hk-sheet { background: #2a2a2c; color: #fff; border: 1px solid rgba(255,255,255,.14); }
 .ui-glass .hk-why span { border-color: rgba(255,255,255,.2); }
 .ui-glass .late-tag { color: #cbb2ff; }
+.ui-glass .no-clean-tag { color: #ffb48f; }

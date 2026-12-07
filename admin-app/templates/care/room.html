@@ -3,6 +3,7 @@
 {% block back %}{% url 'care_rooms' as back %}{% include "care/_back.html" with href=back %}{% endblock %}
 {% block head %}<div class="c-roomhead"><span class="c-badge c-badge-{{ state.k|default:'clean' }} c-badge-lg">{{ r.number }}</span><div><div class="c-strong c-big">{{ r.room_type.name }}</div><div class="c-note">{{ state.note }}</div></div></div>{% endblock %}
 {% block content %}
+{% if state.k == 'skip' %}<div class="c-msg c-msg-error">🚫 {{ t.skip_pill }} — {{ t.skip_note }}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="c-form" data-care-room>
   {% csrf_token %}
   <fieldset class="c-field">

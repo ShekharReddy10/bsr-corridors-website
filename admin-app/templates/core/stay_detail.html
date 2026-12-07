@@ -17,6 +17,14 @@
         {% if stay.late_check_out %}<form method="post" action="{% url 'stay_action' stay.pk 'late-checkout' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="time" value=""><button class="link-btn small">Back to usual ({{ usual_check_out|time:"g:i A" }})</button></form>{% endif %}
       </details>
     </div>{% endif %}
+    {% if stay.status == 'checked_in' %}<div class="late-out">
+      <span class="muted">Room cleaning:</span>
+      {% if stay.no_cleaning %}<b class="no-clean-tag">🚫 No cleaning until further notice</b> <span class="muted small">since {{ stay.no_cleaning_since|date:"d M, g:i A" }}{% if stay.no_cleaning_by %} · {{ stay.no_cleaning_by }}{% endif %}</span>
+        {% if 'manage' in caps %}<form method="post" action="{% url 'stay_action' stay.pk 'no-cleaning' %}" class="inline-form">{% csrf_token %}<input type="hidden" name="on" value="0"><button class="link-btn small">Clean daily again</button></form>{% endif %}
+      {% else %}<b>daily</b>
+        {% if 'manage' in caps %}<form method="post" action="{% url 'stay_action' stay.pk 'no-cleaning' %}" class="inline-form" data-confirm="Stop cleaning {{ stay.room }} until you turn it back on? The caretaker won’t go in (guest asked not to be disturbed). It ends at check-out.">{% csrf_token %}<input type="hidden" name="on" value="1"><button class="link-btn small">Guest doesn’t want cleaning — stop until further notice</button></form>{% endif %}
+      {% endif %}
+    </div>{% endif %}
     <p class="muted">Booked via <b>{{ stay.get_source_display }}</b>{% if stay.source_ref %} · Ref {{ stay.source_ref }}{% endif %}{% if stay.host %} · Host <b>{{ stay.host }}</b>{% endif %}</p>
     {% if stay.checked_in_at or stay.checked_out_at %}<p class="muted small">{% if stay.checked_in_at %}Checked in {{ stay.checked_in_at|date:"d M, h:i A" }}{% endif %}{% if stay.checked_out_at %}{% if stay.checked_in_at %} · {% endif %}checked out {{ stay.checked_out_at|date:"d M, h:i A" }}{% endif %}{% if stay.room_released_at %} · <b>left the same day — {{ stay.room }} was free again for another guest</b>{% endif %}</p>{% endif %}
     {% if stay.transferred_to %}<p>Transferred to <b>{{ stay.transferred_to }}</b>{% if stay.transfer_reason %} · {{ stay.transfer_reason }}{% endif %}</p>{% endif %}

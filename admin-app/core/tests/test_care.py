@@ -304,3 +304,45 @@ class OwnerNoticeTests(TestCase):
             self.client.login(username="raju", password=PW)
             self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
         self.assertFalse(PushDevice.objects.exists())
+
+
+class NoCleaningTests(TestCase):
+    """The guest doesn't want cleaning: an owner / manager stops it until further notice; the caretaker leaves it."""
+
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+        self.s = stay(make_guest("Arjun", phone="+91 98765 11111", aadhaar="999988887777"), self.rooms["102"], -1, 3)
+        services.check_in(self.s)
+
+    def test_owner_stops_and_restarts_cleaning(self):
+        self.client.login(username="satish", password=PW)
+        self.assertContains(self.client.get(f"/stays/{self.s.pk}/"), "stop until further notice")
+        self.client.post(f"/stays/{self.s.pk}/no-cleaning/", {"on": "1"})
+        self.s.refresh_from_db()
+        self.assertTrue(self.s.no_cleaning)
+        self.assertEqual(self.s.no_cleaning_by, "Satish")
+        self.client.login(username="raju", password=PW)
+        self.assertNotContains(self.client.get("/care/rooms/"), ">102<")  # not on the to-clean list
+        page = self.client.get("/care/rooms/?tab=all").content.decode()
+        self.assertIn("Do not clean", page)
+        self.assertIn("until further notice", page)
+        self.client.login(username="satish", password=PW)
+        self.client.post(f"/stays/{self.s.pk}/no-cleaning/", {"on": "0"})
+        self.client.login(username="raju", password=PW)
+        self.assertContains(self.client.get("/care/rooms/"), ">102<")
+
+    def test_desk_and_caretaker_cannot_change_it(self):
+        person("desk", Membership.Role.DESK)
+        self.client.login(username="desk", password=PW)
+        self.assertEqual(self.client.post(f"/stays/{self.s.pk}/no-cleaning/", {"on": "1"}).status_code, 403)
+        self.client.login(username="raju", password=PW)
+        self.client.post(f"/stays/{self.s.pk}/no-cleaning/", {"on": "1"})
+        self.s.refresh_from_db()
+        self.assertFalse(self.s.no_cleaning)
+
+    def test_check_out_day_still_shows(self):
+        Stay.objects.filter(pk=self.s.pk).update(no_cleaning=True, check_out=timezone.localdate())
+        self.client.login(username="raju", password=PW)
+        self.assertContains(self.client.get("/care/rooms/"), "Check-out today")

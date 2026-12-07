@@ -1172,3 +1172,5 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 .late-tag{color:#7b4fd6}
 .hk-out{border-color:#b07cff;color:inherit;text-decoration:none}
 .hk-late{border-color:#ff8a5c;font-weight:600}
+.no-clean-tag{color:#c2410c}
+.hk-skip{border-color:#c2410c;text-decoration:none;color:inherit}

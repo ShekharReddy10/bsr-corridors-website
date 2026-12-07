@@ -387,6 +387,16 @@ def stay_action(request, pk, action):
                     text = f"Back to the usual check-out time ({services.clock(services.usual_check_out())})"
                 AuditLog.record("stay", f"{stay.room}: {text}", stay=stay)
                 messages.success(request, f"{text} for {stay.guest.name}. The caretaker sees it too.")
+        elif action == "no-cleaning":
+            from django.utils import timezone as _tz
+            on = request.POST.get("on") == "1"
+            if on != stay.no_cleaning:
+                by = (request.user.get_full_name() or request.user.get_username())[:60]
+                Stay.objects.filter(pk=stay.pk).update(no_cleaning=on, no_cleaning_since=_tz.now() if on else None,
+                                                       no_cleaning_by=by if on else "")
+                text = ("No cleaning until further notice — the guest asked" if on else "Daily cleaning again")
+                AuditLog.record("stay", f"{stay.room}: {text}", stay=stay)
+                messages.success(request, f"{stay.room}: {text}. The caretaker’s list shows it now.")
         elif action == "undo-check-in":
             services.undo_check_in(stay)
             messages.success(request, "Check-in undone. The stay is upcoming again.")

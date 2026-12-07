@@ -64,7 +64,7 @@ RULES.update({"pg_messages": ({"view"}, {"manage"}), "pg_message_new": ({"manage
 PG_TENANCY_ACTIONS = {"refund": {"pay"}}
 PG_RENT_ACTIONS = {"pay": {"pay"}, "pay-delete": {"pay", "delete"}, "link-ok": {"pay"}, "link-no": {"pay"},
                    "message": {"work"}}
-STAY_ACTIONS = {"payment": {"pay"}, "pay-not-received": {"pay"}, "refund": {"pay"}, "no-show": {"pay"}, "charge-stayed": {"pay"}, "charge": {"pay"},
+STAY_ACTIONS = {"no-cleaning": {"manage"}, "payment": {"pay"}, "pay-not-received": {"pay"}, "refund": {"pay"}, "no-show": {"pay"}, "charge-stayed": {"pay"}, "charge": {"pay"},
                 "delete": {"work", "delete"}}
 
 
