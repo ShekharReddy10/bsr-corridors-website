@@ -1029,7 +1029,7 @@ document.addEventListener("click", (e) => {
     const a = document.createElement("a");
     a.className = "tk-toast";
     a.href = n.url;
-    a.innerHTML = '<span class="tk-ic">🔔</span><span><b></b><small>Tap to open the ticket</small></span>';
+    a.innerHTML = '<span class="tk-ic">🔔</span><span><b></b><small>Tap to open</small></span>';
     a.querySelector("b").textContent = n.text;
     toasts.append(a);
     setTimeout(() => { a.classList.add("gone"); setTimeout(() => a.remove(), 300); }, 9000);
@@ -1038,7 +1038,8 @@ document.addEventListener("click", (e) => {
     ? navigator.serviceWorker.register(document.body.dataset.sw).then(() => navigator.serviceWorker.ready) : Promise.reject();
   const systemAlert = (n) => {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    const opts = { body: "Tap to open the ticket", icon: document.body.dataset.icon, tag: `ticket-${n.id}`, data: { url: n.url } };
+    if (localStorage.getItem("bsrPush") === "1") return;  // pushed to this device already
+    const opts = { body: "Tap to open", icon: document.body.dataset.icon, tag: `ticket-${n.id}`, data: { url: n.url } };
     sw().then((reg) => reg.showNotification(n.text, opts)).catch(() => {
       try { const x = new Notification(n.text, opts); x.onclick = () => { window.focus(); location.href = n.url; }; } catch (_) { /* phones without it */ }
     });
@@ -1069,21 +1070,50 @@ document.addEventListener("click", (e) => {
   poll();
   schedule();
 
-  // Updates page: switch on phone / computer alerts for this device
+  // Alerts on this device (Web Push): once on, each update reaches this phone / computer even when the app is closed.
+  const csrf = () => { try { return JSON.parse(document.body.getAttribute("hx-headers"))["X-CSRFToken"]; } catch (_) { return ""; } };
+  const post = (url, body) => fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-CSRFToken": csrf() }, body: JSON.stringify(body) });
+  const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, (c) => c.charCodeAt(0)); };
+  const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const subscribe = () => sw().then((reg) => reg.pushManager.getSubscription().then((sub) => sub || fetch("/properties/tickets/push/key/", { credentials: "same-origin" })
+    .then((r) => r.json()).then((d) => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(d.key) }))))
+    .then((sub) => post("/properties/tickets/push/", sub.toJSON()).then(() => { localStorage.setItem("bsrPush", "1"); return sub; }));
+  // Already on for this device: keep the server's copy fresh (browsers sometimes renew it).
+  if (canPush && Notification.permission === "granted") subscribe().catch(() => {});
   const push = document.querySelector("[data-push]");
-  if (push && "Notification" in window) {
+  if (push) {
     const state = push.querySelector("[data-push-state]"), on = push.querySelector("[data-push-on]");
-    const show = () => {
-      const p = Notification.permission;
-      on.hidden = p !== "default";
-      state.textContent = p === "granted" ? "✓ Alerts are on for this device." : p === "denied"
-        ? "Alerts are blocked for this site — allow notifications in the browser’s site settings." : "";
-    };
+    const test = push.querySelector("[data-push-test]"), off = push.querySelector("[data-push-off]");
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     push.hidden = false;
+    const show = () => {
+      if (!canPush) {
+        state.textContent = "This browser can’t show alerts.";
+        push.querySelector("[data-push-ios]").hidden = !ios;
+        return;
+      }
+      const p = Notification.permission;
+      sw().then((reg) => reg.pushManager.getSubscription()).catch(() => null).then((sub) => {
+        const live = p === "granted" && !!sub;
+        on.hidden = live || p === "denied";
+        test.hidden = off.hidden = !live;
+        state.textContent = live ? "✓ Alerts are on for this device — even when the app is closed." : p === "denied"
+          ? "Alerts are blocked for this site — allow notifications in the browser’s site settings, then reload." : "";
+      });
+    };
     show();
-    on.addEventListener("click", () => Notification.requestPermission().then(() => {
-      show();
-      if (Notification.permission === "granted") sw().catch(() => {});
+    on.addEventListener("click", () => Notification.requestPermission().then((p) => {
+      if (p !== "granted") { show(); return; }
+      state.textContent = "Turning on…";
+      subscribe().then(show).catch(() => { state.textContent = "Couldn’t turn alerts on here — please try again."; });
+    }));
+    test.addEventListener("click", () => post("/properties/tickets/push/test/", {}).then(() => {
+      state.textContent = "Test alert sent — it should appear in a few seconds.";
+    }));
+    off.addEventListener("click", () => sw().then((reg) => reg.pushManager.getSubscription()).then((sub) => {
+      if (!sub) return show();
+      return post("/properties/tickets/push/", { off: true, endpoint: sub.endpoint }).then(() => sub.unsubscribe())
+        .then(() => { localStorage.removeItem("bsrPush"); show(); });
     }));
   }
 })();

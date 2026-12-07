@@ -200,6 +200,10 @@ def room(request, pk):
         words = {K.CLEANED: "cleaned", K.DECLINED: f"not cleaned — {Cleaning.Reason(reason).label.lower()}",
                  K.LATER: "to be cleaned later"}[kind]
         AuditLog.record("rooms", f"{r} {words} ({at:%I:%M %p})", stay=stay)
+        icon = {K.CLEANED: "✓", K.DECLINED: "✋", K.LATER: "⏳"}[kind]
+        tickets.tell_owners(request.item, request.user,
+                            f"{icon} {_name(request.user)}: Room {r.number} {words} · {time_str(at)}",
+                            f"{request.item.prefix}housekeeping/")
         messages.success(request, fmt(t, "saved", room=r.number))
         return redirect("care_rooms")
     now = timezone.localtime()

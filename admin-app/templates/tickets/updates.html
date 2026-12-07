@@ -1,12 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Ticket updates{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Updates</h1><p class="muted">What changed on tickets you raised or were given.</p></div>
+<div class="page-head"><div><h1>Updates</h1><p class="muted">What changed on tickets you’re on — and, at properties you own, every ticket and every room the caretakers update.</p></div>
   {% if unread %}<form method="post">{% csrf_token %}<button class="btn btn-outline btn-sm">Mark all as read</button></form>{% endif %}</div>
-<div class="card tk-push" data-push hidden><b>🔔 Alerts on this device</b><p class="muted small">Get a notification on this phone or computer when a ticket changes, even when the app is in the background.</p>
-  <button class="btn btn-primary btn-sm" type="button" data-push-on>Turn on alerts</button><small class="muted" data-push-state></small></div>
+<div class="card tk-push" data-push hidden><b>🔔 Alerts on this device</b>
+  <p class="muted small">A notification on this phone or computer for each update — even when the app is closed or in the background.</p>
+  <div class="tk-push-row"><button class="btn btn-primary btn-sm" type="button" data-push-on hidden>Turn on alerts</button>
+    <button class="btn btn-outline btn-sm" type="button" data-push-test hidden>Send a test alert</button>
+    <button class="link-btn small" type="button" data-push-off hidden>Turn off on this device</button></div>
+  <small class="muted" data-push-state></small>
+  <p class="muted small" data-push-ios hidden>iPhone / iPad: alerts work only from the app on the Home Screen — in Safari tap Share → <b>Add to Home Screen</b>, open BSR Admin from there and turn alerts on (iOS 16.4 or newer).</p>
+</div>
 <section class="card tk-updates">
-  {% for n in notices %}<a class="tk-update{% if not n.read %} unread{% endif %}" href="{% url 'ticket_notice' n.pk %}"><span class="tk-dot"></span><span><b>{{ n.text }}</b><small class="muted">{{ n.ticket.item.name }} · {{ n.ago }}</small></span></a>
-  {% empty %}<p class="muted">Nothing yet. When a ticket you raised or were given changes, it shows here.</p>{% endfor %}
+  {% for n in notices %}<a class="tk-update{% if not n.read %} unread{% endif %}" href="{% url 'ticket_notice' n.pk %}"><span class="tk-dot"></span><span><b>{{ n.text }}</b><small class="muted">{{ n.place.name }} · {{ n.ago }}</small></span></a>
+  {% empty %}<p class="muted">Nothing yet. Ticket changes and caretakers’ room updates show here.</p>{% endfor %}
 </section>
 {% endblock %}

@@ -10,6 +10,7 @@ from django.db import models
 from django.utils import timezone
 
 from cluster.models import Item
+from core.fields import EncryptedTextField
 
 
 class Ticket(models.Model):
@@ -122,11 +123,14 @@ class Note(models.Model):
 
 
 class Notice(models.Model):
-    """Something changed on a ticket someone raised or was given: shown under the bell, as a pop-up message while the
-    app is open, and as a phone / computer notification when they've switched those on."""
+    """Something happened that this person should hear about: a ticket they're on (or, for a property's owners, any
+    ticket there) changed, or a caretaker updated a room. Shown under the bell, as a message sliding in while the app is
+    open, and as a phone / computer notification (push) when they've switched alerts on for that device."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ticket_notices")
-    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="notices")
+    ticket = models.ForeignKey(Ticket, null=True, blank=True, on_delete=models.CASCADE, related_name="notices")
+    item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.CASCADE, related_name="+")
+    url = models.CharField(max_length=200, blank=True)  # where it opens, when it isn't about a ticket
     text = models.CharField(max_length=200)
     at = models.DateTimeField(default=timezone.now)
     read = models.BooleanField(default=False)
@@ -135,6 +139,41 @@ class Notice(models.Model):
         db_table = "ticket_notices"
         ordering = ["-at", "-pk"]
         indexes = [models.Index(fields=["user", "read"])]
+
+    @property
+    def place(self):
+        return self.ticket.item if self.ticket_id else self.item
+
+    def target(self) -> str:
+        return self.ticket.url() if self.ticket_id else (self.url or "/")
+
+
+class PushDevice(models.Model):
+    """A phone or computer (browser) where this person switched alerts on: notices reach it even when the app isn't
+    open (Web Push)."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="push_devices")
+    endpoint = models.TextField(unique=True)
+    p256dh = models.CharField(max_length=200)
+    auth = models.CharField(max_length=100)
+    origin = models.CharField(max_length=200, help_text="The site's address, for the push service")
+    agent = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_ok_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "push_devices"
+
+
+class PushKey(models.Model):
+    """This app's own push key (made once, by itself; kept encrypted). Browsers only accept pushes signed with it."""
+
+    private_pem = EncryptedTextField()
+    public = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "push_key"
 
 
 def add_months(when, months: int):

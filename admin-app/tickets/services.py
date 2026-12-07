@@ -54,11 +54,31 @@ def pending_for(user):
                   key=lambda t: (not t.overdue, t.urgency, t.due_at))
 
 
+def watchers(item: Item) -> list:
+    """Who hears about everything at a property: its owners (Owner role), the person it's managed by, and the main
+    admin."""
+    U = get_user_model()
+    return list(U.objects.filter(is_active=True).filter(
+        Q(memberships__item=item, memberships__role=Membership.Role.OWNER) | Q(pk=item.managed_by_id or 0)
+        | Q(is_superuser=True)).distinct())
+
+
 def notify(ticket: Ticket, actor, text: str, also=()) -> int:
-    """A notice to everyone on the ticket but the one who did it."""
-    people = {u for u in (ticket.created_by, ticket.assigned_to, *also) if u is not None}
+    """A notice to everyone on the ticket — and the property's owners — but the one who did it."""
+    people = {u for u in (ticket.created_by, ticket.assigned_to, *also, *watchers(ticket.item)) if u is not None}
     people.discard(actor)
-    Notice.objects.bulk_create([Notice(user=u, ticket=ticket, text=text[:200]) for u in people])
+    made = Notice.objects.bulk_create([Notice(user=u, ticket=ticket, text=text[:200]) for u in people])
+    from . import push
+    push.send(made)
+    return len(people)
+
+
+def tell_owners(item: Item, actor, text: str, url: str) -> int:
+    """Something at the property that isn't a ticket (a caretaker updated a room): a notice to its owners."""
+    people = [u for u in watchers(item) if u != actor]
+    made = Notice.objects.bulk_create([Notice(user=u, item=item, url=url[:200], text=text[:200]) for u in people])
+    from . import push
+    push.send(made)
     return len(people)
 
 

@@ -10,6 +10,9 @@ urlpatterns = [
     path("properties/tickets/popup/", views.popup, name="ticket_popup"),
     path("properties/tickets/updates/", views.updates, name="ticket_updates"),
     path("properties/tickets/updates/<int:pk>/", views.open_notice, name="ticket_notice"),
+    path("properties/tickets/push/key/", views.push_key, name="push_key"),
+    path("properties/tickets/push/", views.push_subscribe, name="push_subscribe"),
+    path("properties/tickets/push/test/", views.push_test, name="push_test"),
     # One property's tickets (/tickets/… for BSR Corridors, /p/<code>/tickets/… for the others)
     path("tickets/", views.ticket_list, name="ticket_list"),
     path("tickets/new/", views.ticket_form, name="ticket_new"),

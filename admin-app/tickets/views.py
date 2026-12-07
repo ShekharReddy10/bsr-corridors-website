@@ -11,6 +11,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.views.decorators.http import require_POST
 
 from cluster.models import Item
 
@@ -314,7 +315,7 @@ def popup(request):
 
 
 def updates(request):
-    mine = Notice.objects.filter(user=request.user).select_related("ticket__item")
+    mine = Notice.objects.filter(user=request.user).select_related("ticket__item", "item")
     if request.method == "POST":
         mine.filter(read=False).update(read=True)
         return redirect("ticket_updates")
@@ -328,8 +329,45 @@ def updates(request):
 
 
 def open_notice(request, pk):
-    n = get_object_or_404(Notice.objects.select_related("ticket__item"), pk=pk, user=request.user)
+    n = get_object_or_404(Notice.objects.select_related("ticket__item", "item"), pk=pk, user=request.user)
     if not n.read:
         n.read = True
         n.save(update_fields=["read"])
-    return redirect(n.ticket.url())
+    return redirect(n.target())
+
+
+# ── Alerts on this device (Web Push) ──
+
+def push_key(request):
+    from . import push
+    return JsonResponse({"key": push.key().public})
+
+
+@require_POST
+def push_subscribe(request):
+    import json
+    from . import push
+    try:
+        data = json.loads(request.body or b"{}")
+    except ValueError:
+        return JsonResponse({"ok": False}, status=400)
+    if data.get("off"):
+        from .models import PushDevice
+        PushDevice.objects.filter(user=request.user, endpoint=data.get("endpoint", "")).delete()
+        return JsonResponse({"ok": True})
+    d = push.save_device(request.user, data, request.build_absolute_uri("/"), request.headers.get("User-Agent", ""))
+    return JsonResponse({"ok": d is not None}, status=200 if d else 400)
+
+
+@require_POST
+def push_test(request):
+    """'Send a test alert' on the Updates page: a notice to yourself, pushed like any other."""
+    from . import push
+    n = Notice.objects.create(user=request.user, url=reverse_lazy_home(), text="Test alert — alerts work on this device ✓")
+    push.send([n])
+    return JsonResponse({"ok": True})
+
+
+def reverse_lazy_home() -> str:
+    from django.urls import reverse
+    return reverse("ticket_updates")

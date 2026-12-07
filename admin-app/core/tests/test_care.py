@@ -234,3 +234,73 @@ class LateCheckOutTests(TestCase):
         self.assertIn("Late check-out · leaves at 12:30 PM", page)
         self.assertLess(page.index("Check-out today"), page.index("Guest left"))  # on top
         self.assertIn("1 check-out today", self.client.get("/care/").content.decode())
+
+
+class OwnerNoticeTests(TestCase):
+    """Owners hear about everything at their property: every ticket change and every room a caretaker updates."""
+
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        self.manager = person("mahesh", Membership.Role.MANAGER, "Mahesh")
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+
+    def test_caretaker_room_update_reaches_the_owner(self):
+        self.client.login(username="raju", password=PW)
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "declined", "reason": "dnd"})
+        n = Notice.objects.get(user=self.owner)
+        self.assertIn("Raju: Room 101 not cleaned — do not disturb", n.text)
+        self.assertFalse(Notice.objects.filter(user=self.manager).exists())  # managers: only tickets they're on
+        self.client.login(username="satish", password=PW)
+        self.assertRedirects(self.client.get(f"/properties/tickets/updates/{n.pk}/"), "/housekeeping/",
+                             fetch_redirect_response=False)
+        self.assertContains(self.client.get("/properties/tickets/updates/"), "Room 101 not cleaned")
+
+    def test_owner_hears_tickets_given_to_someone_else(self):
+        from tickets import services as ts
+        t, _ = ts.create(Item.objects.get(is_default=True), self.manager, kind="plumbing", description="Leak",
+                         assigned_to=self.raju, due_at=timezone.now() + timedelta(days=1))
+        self.assertEqual(set(Notice.objects.values_list("user__username", flat=True)), {"raju", "satish"})
+        Notice.objects.all().delete()
+        ts.set_status(t, self.raju, Ticket.Status.RESOLVED)
+        self.assertEqual(set(Notice.objects.values_list("user__username", flat=True)), {"mahesh", "satish"})
+
+    def test_owner_does_not_hear_own_action(self):
+        from tickets import services as ts
+        ts.create(Item.objects.get(is_default=True), self.owner, kind="plumbing", description="Leak",
+                  assigned_to=self.owner, due_at=timezone.now() + timedelta(days=1))
+        self.assertFalse(Notice.objects.filter(user=self.owner).exists())
+
+    def test_push_device_saved_and_pushed(self):
+        from unittest import mock
+        from django.test import override_settings
+        from tickets.models import PushDevice
+        self.client.login(username="satish", password=PW)
+        key = self.client.get("/properties/tickets/push/key/").json()["key"]
+        self.assertGreater(len(key), 80)
+        sub = {"endpoint": "https://push.example/abc", "keys": {"p256dh": "p" * 87, "auth": "a" * 22}}
+        r = self.client.post("/properties/tickets/push/", sub, content_type="application/json")
+        self.assertEqual(r.json(), {"ok": True})
+        self.assertEqual(PushDevice.objects.get().user, self.owner)
+        with override_settings(PUSH_INLINE=True), mock.patch("pywebpush.webpush") as wp:
+            self.client.login(username="raju", password=PW)
+            self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
+        self.assertEqual(wp.call_count, 1)
+        self.assertIn("Room 101 cleaned", wp.call_args.kwargs["data"])
+        self.client.login(username="satish", password=PW)
+        self.client.post("/properties/tickets/push/", {"off": True, "endpoint": sub["endpoint"]},
+                         content_type="application/json")
+        self.assertFalse(PushDevice.objects.exists())
+
+    def test_gone_device_is_forgotten(self):
+        from unittest import mock
+        from django.test import override_settings
+        from pywebpush import WebPushException
+        from tickets.models import PushDevice
+        PushDevice.objects.create(user=self.owner, endpoint="https://push.example/x", p256dh="p", auth="a",
+                                  origin="https://example.com/")
+        gone = WebPushException("gone", response=mock.Mock(status_code=410))
+        with override_settings(PUSH_INLINE=True), mock.patch("pywebpush.webpush", side_effect=gone):
+            self.client.login(username="raju", password=PW)
+            self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
+        self.assertFalse(PushDevice.objects.exists())
