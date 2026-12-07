@@ -1,0 +1,30 @@
+{% extends "care/base.html" %}
+{% block title %}{{ t.clean_title }}{% endblock %}
+{% block back %}{% url 'care_home' as home %}{% include "care/_back.html" with href=home %}{% endblock %}
+{% block heading %}{{ t.clean_title }}{% endblock %}
+{% block content %}
+<div class="c-counts">
+  <a class="g" href="?tab=clean"><b class="c-amber-text">{{ counts.clean }}</b><span>{{ t.to_clean }}</span></a>
+  <a class="g" href="?tab=done"><b class="c-green-text">{{ counts.done }}</b><span>{{ t.cleaned }}</span></a>
+  <a class="g" href="?tab=done"><b class="c-blue-text">{{ counts.no }}</b><span>{{ t.declined }}</span></a>
+</div>
+<nav class="c-tabs g" aria-label="{{ t.clean_title }}">
+  <a href="?tab=clean" {% if tab == 'clean' %}aria-current="page"{% endif %}>{{ t.to_clean }}</a>
+  <a href="?tab=done" {% if tab == 'done' %}aria-current="page"{% endif %}>{{ t.cleaned }}</a>
+  <a href="?tab=all" {% if tab == 'all' %}aria-current="page"{% endif %}>{{ t.all }}</a>
+</nav>
+<div class="c-list">
+  {% for s in states %}
+  <a class="c-row c-row-big g" href="{% url 'care_room' s.room.pk %}">
+    <span class="c-badge c-badge-{% if s.k == 'clean' and s.daily %}inside{% else %}{{ s.k }}{% endif %}">{{ s.room.number }}</span>
+    <span class="c-grow">
+      <span class="c-pill c-pill-{% if s.k == 'clean' and s.daily %}inside{% else %}{{ s.k }}{% endif %}">{% if s.k == 'clean' %}{% if s.daily %}🛏 {{ t.inside }}{% else %}🧹 {{ t.to_clean }}{% endif %}{% elif s.k == 'done' %}✓ {{ t.cleaned }}{% elif s.k == 'no' %}✋ {{ t.declined }}{% else %}{% if s.inside %}🛏 {{ t.inside }}{% else %}✓ {{ t.ready }}{% endif %}{% endif %}</span>
+      <span class="c-note">{{ s.note }}</span>
+      {% if s.arriving and s.k == 'clean' %}<span class="c-note c-amber-text c-strong">⚡ {{ t.arriving }}</span>{% endif %}
+    </span>
+    <span class="c-chev" aria-hidden="true">›</span>
+  </a>
+  {% empty %}<div class="c-empty g">✓ {{ t.nothing_here }}</div>{% endfor %}
+</div>
+<a class="c-wide g" href="{% url 'care_history' %}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{{ t.hist }}</a>
+{% endblock %}

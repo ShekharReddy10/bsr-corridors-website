@@ -511,3 +511,14 @@ html.ui-glass {
   .ui-glass .topbar, .ui-glass .topbar .hdr-search { transition: none; }
 }
 .ui-glass .chip.chip-clean { color: var(--green); border-color: rgba(74, 222, 128, .35); }
+
+/* Housekeeping page */
+.ui-glass .hk-day, .ui-glass .hk-arrow { border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.05); }
+.ui-glass .hk-day[aria-current], .ui-glass .chip-on { background: #fff; color: #11191c; }
+.ui-glass .hk-row { border-top-color: rgba(255,255,255,.1); }
+.ui-glass .hk-c, .ui-glass .hk-tc, .ui-glass .hk-sent { color: #8ff0bd; }
+.ui-glass .hk-n, .ui-glass .hk-tn { color: #c6d0ff; }
+.ui-glass .hk-l, .ui-glass .hk-tl { color: #ffd98a; }
+.ui-glass .hk-p, .ui-glass .hk-tp { color: #ffb48f; }
+.ui-glass .hk-sheet { background: #2a2a2c; color: #fff; border: 1px solid rgba(255,255,255,.14); }
+.ui-glass .hk-why span { border-color: rgba(255,255,255,.2); }

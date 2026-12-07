@@ -24,7 +24,18 @@ HOTEL_ONLY = {"dashboard", "confirm_check", "calendar", "room_month", "stay_list
               "stay_pay_link", "wa_in_house", "id_photos_upload", "id_photos_use", "id_photo_unuse", "id_photo_person",
               "id_photo", "id_photo_delete", "whatsapp", "wa_template_new", "wa_template_edit",
               "wa_template_delete"}
-NO_CHECK = {"pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical"}
+NO_CHECK = {"care_lang", "pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical"}
+
+
+CARETAKER_OK = {"cluster_home", "set_look", "my_password"}  # property-less pages a caretaker may open
+
+
+def only_caretaker(user) -> bool:
+    """Someone who is only a caretaker (at one property or more): the rest of the app isn't for them."""
+    if user.is_superuser:
+        return False
+    roles = set(Membership.objects.filter(user=user).values_list("role", flat=True))
+    return roles == {Membership.Role.CARETAKER}
 
 
 def split(path: str) -> tuple[str | None, str]:
@@ -96,6 +107,12 @@ class ClusterMiddleware:
                 return redirect("pg_messages" if name == "whatsapp" or name.startswith("wa_") else "pg_home")
             if request.item.kind == Item.Kind.HOTEL and name.startswith("pg_"):
                 raise Http404
+        if request.user.is_authenticated and name not in NO_CHECK and name not in CARETAKER_OK:
+            if request.item is not None and access.is_caretaker(request.user, request.membership):
+                if name not in access.CARE_PAGES:
+                    return redirect("care_home")  # a caretaker sees only their pages
+            elif request.item is None and only_caretaker(request.user):
+                return redirect("cluster_home")
         if request.item is None or not request.user.is_authenticated or (match and match.url_name in NO_CHECK):
             return None
         if not request.caps:

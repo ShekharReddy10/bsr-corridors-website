@@ -1,0 +1,4 @@
+{% extends "care/base.html" %}
+{% block heading %}{{ HOTEL_NAME }}{% endblock %}
+{% block content %}<div class="c-empty g">{{ message }}</div>
+<form method="post" action="{% url 'logout' %}" class="c-out">{% csrf_token %}<button class="c-link">{{ t.sign_out }}</button></form>{% endblock %}

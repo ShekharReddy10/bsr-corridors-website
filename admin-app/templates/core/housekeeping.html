@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Housekeeping{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Housekeeping</h1>
+  <p class="muted">Rooms cleaned, guests who said no, and problems the caretakers reported — day by day.</p></div>
+  <a class="btn btn-ghost" href="{% url 'rooms' %}">Rooms</a>
+</div>
+<section class="card hk-head">
+  {% if people %}<div class="chip-row hk-people" aria-label="Who">
+    <a class="chip{% if not who %} chip-on{% endif %}" href="{{ url_base }}?d={{ day|date:'Y-m-d' }}" {% if not who %}aria-current="true"{% endif %}>All staff</a>
+    {% for pk, name in people %}<a class="chip{% if who == pk %} chip-on{% endif %}" href="{{ url_base }}?d={{ day|date:'Y-m-d' }}&amp;by={{ pk }}" {% if who == pk %}aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
+  </div>{% endif %}
+  <nav class="hk-days" aria-label="Day">
+    <a class="hk-arrow" href="{{ prev }}" aria-label="Day before">‹</a>
+    {% for x in strip %}<a class="hk-day" href="{{ x.url }}" {% if x.on %}aria-current="date"{% endif %}><small>{% if x.top == 'Today' %}Today{% else %}{{ x.d|date:'D' }}{% endif %}</small><b>{{ x.num }}</b></a>{% endfor %}
+    {% if next %}<a class="hk-arrow" href="{{ next }}" aria-label="Next day">›</a>{% endif %}
+  </nav>
+  <h2 class="hk-title">{{ title }} <span class="muted">{{ day|date:'j F Y' }}</span></h2>
+  <div class="hk-sum">
+    <span><b class="hk-c">{{ count.c }}</b> cleaned</span>
+    <span><b class="hk-n">{{ count.n }}</b> guest said no</span>
+    <span><b class="hk-l">{{ count.l }}</b> clean later</span>
+    <span><b class="hk-p">{{ count.p }}</b> problems</span>
+  </div>
+</section>
+{% if pending %}<section class="card">
+  <h2>Still to clean now</h2>
+  {% if pending_out %}<p class="small muted">After check-out</p>
+  <div class="hk-chips">{% for s in pending_out %}<span class="chip chip-dirty">🧹 {{ s.room.number }}{% if s.arriving %} · guest coming today{% endif %}</span>{% endfor %}</div>{% endif %}
+  {% if pending_daily %}<p class="small muted">Daily cleaning — guest inside ({{ pending_daily|length }})</p>
+  <div class="hk-chips">{% for s in pending_daily %}<span class="chip">🛏 {{ s.room.number }}</span>{% endfor %}</div>{% endif %}
+</section>{% endif %}
+<section class="card">
+  {% for r in rows %}
+  <div class="hk-row">
+    <span class="hk-badge hk-k{{ r.k }}">{{ r.room }}</span>
+    <div class="hk-main">
+      <div class="hk-line"><b class="hk-t{{ r.k }}">{{ r.icon }} {{ r.label }}</b><span class="muted">{{ r.at|time:"g:i A" }}</span></div>
+      <div class="muted small">{{ r.note }} · by {{ r.by }}{% if r.cleaning.photo_id %} · <a href="{% url 'housekeeping_photo' r.cleaning.pk %}" target="_blank" rel="noopener">photo</a>{% endif %}{% if r.ticket %} · <a href="{% url 'ticket_detail' r.ticket.pk %}">open ticket</a>{% endif %}</div>
+      {% if r.tell and can_tell %}<div class="hk-tell">
+        <button type="button" class="btn btn-wa" data-hk-tell data-id="{{ r.tell.id }}" data-kind="{{ r.tell.kind }}" data-reason="{{ r.tell.reason }}" data-guest="{{ r.tell.guest }}" data-room="{{ r.tell.room }}" data-time="{{ r.tell.time }}" data-phone="{{ r.tell.phone }}" data-till="{{ r.tell.till }}">{% if r.tell.kind == 'cleaned' %}Tell guest: room cleaned{% else %}Tell guest: not cleaned{% endif %}</button>
+        <span class="hk-sent" data-hk-sent="{{ r.tell.id }}" {% if not r.tell.told %}hidden{% endif %}>✓ Sent to guest</span>
+      </div>{% endif %}
+    </div>
+  </div>
+  {% empty %}<p class="muted">Nothing recorded on this day.</p>{% endfor %}
+</section>
+
+<dialog class="hk-sheet" data-hk-sheet aria-labelledby="hk-sheet-title">
+  <form method="dialog" class="hk-sheet-box">
+    <h2 id="hk-sheet-title">Message guest · Room <span data-hk-room></span></h2>
+    <p class="muted small" data-hk-guest></p>
+    <div data-hk-why>
+      <p class="small"><b>Reason</b> <span class="muted">(from the caretaker — change it if needed)</span></p>
+      <div class="hk-chips">{% for k, label in reason_choices %}<label class="hk-why"><input type="radio" name="hk-why" value="{{ k }}"><span>{{ label }}</span></label>{% endfor %}</div>
+    </div>
+    <p class="small"><b>Message</b></p>
+    <textarea class="hk-text" data-hk-text rows="6" aria-label="Message"></textarea>
+    <div class="hk-actions">
+      <button value="cancel" class="btn btn-ghost">Cancel</button>
+      <button type="button" class="btn btn-wa" data-hk-send>Send on WhatsApp</button>
+    </div>
+  </form>
+</dialog>
+{{ msg|json_script:"hk-msg" }}
+<div hidden data-hk data-mobile="{% if mobile %}1{% endif %}" data-told="{% url 'housekeeping_told' 0 %}"></div>
+{% endblock %}

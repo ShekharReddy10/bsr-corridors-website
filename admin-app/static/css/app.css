@@ -1124,3 +1124,44 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 /* Housekeeping: a cleaned room's chip, with Undo / Mark to clean beside it */
 .chip-clean { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); color: var(--green); font-weight: 600; }
 .clean-toggle { margin: 4px 8px 4px 0; }
+
+/* Housekeeping (owner's day-by-day page) */
+.hk-head{display:flex;flex-direction:column;gap:12px}
+.hk-people{gap:6px}
+.chip-on{background:var(--dark,#1f2a30);color:#fff;border-color:transparent}
+.hk-days{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:stretch}
+.hk-days::-webkit-scrollbar{display:none}
+.hk-day,.hk-arrow{flex:1 0 46px;min-height:54px;border-radius:14px;border:1px solid var(--line,#dfe3e6);display:flex;flex-direction:column;align-items:center;justify-content:center;color:inherit;text-decoration:none}
+.hk-arrow{flex:0 0 40px;font-size:22px}
+.hk-day small{font-size:11px;opacity:.75}
+.hk-day b{font-size:17px}
+.hk-day[aria-current]{background:var(--dark,#1f2a30);color:#fff;border-color:transparent}
+.hk-title{margin:0;font-size:18px}
+.hk-sum{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.hk-c,.hk-tc{color:#1f9d55}.hk-n,.hk-tn{color:#5562d6}.hk-l,.hk-tl{color:#b7860b}.hk-p,.hk-tp{color:#d4602f}
+.hk-row{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line,#e6e9eb)}
+.hk-row:first-child{border-top:0}
+.hk-badge{flex:none;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:700}
+.hk-kc{background:#2fbf7a;color:#062014}.hk-kn{background:#8f9dff;color:#0b1033}.hk-kl{background:#ffc846;color:#2a1d00}.hk-kp{background:#ff8a5c;color:#3a1300}
+.hk-main{flex:1;min-width:0}
+.hk-line{display:flex;justify-content:space-between;gap:8px}
+.hk-tell{margin-top:8px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.hk-sent{font-size:13px;color:#1f9d55;font-weight:600}
+.hk-sent[hidden]{display:none}
+.hk-sheet{border:0;border-radius:20px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+.hk-sheet::backdrop{background:rgba(0,0,0,.5)}
+.hk-sheet-box{padding:18px;display:flex;flex-direction:column;gap:6px}
+.hk-sheet-box h2{margin:0;font-size:18px}
+.hk-sheet-box p{margin:4px 0}
+.hk-why{position:relative;cursor:pointer}
+.hk-why input{position:absolute;opacity:0;pointer-events:none}
+.hk-why span{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line,#dfe3e6);font-size:14px;font-weight:600;white-space:nowrap}
+.hk-why input:checked+span{background:#1f9d55;border-color:#1f9d55;color:#fff}
+.hk-why input:focus-visible+span{outline:2px solid #1f9d55;outline-offset:2px}
+.hk-text{width:100%;border-radius:12px;padding:10px;font:inherit;font-size:14px;line-height:1.45;resize:vertical}
+.hk-actions{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}
+@media (max-width:767px){
+  .hk-sheet{margin:auto 0 0;width:100vw;max-width:100vw;border-radius:22px 22px 0 0}
+}
+.hk-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.hk-chips .chip{white-space:nowrap}

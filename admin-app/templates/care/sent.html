@@ -1,0 +1,24 @@
+{% extends "care/base.html" %}
+{% block title %}{{ t.sent }}{% endblock %}
+{% block back %}{% url 'care_home' as home %}{% include "care/_back.html" with href=home %}{% endblock %}
+{% block heading %}{{ ticket.number }}{% endblock %}
+{% block content %}
+<div class="c-done">
+  <span class="c-done-mark" aria-hidden="true">✓</span>
+  <h2 class="c-hello">{{ t.sent }}</h2>
+  <p class="c-dim c-big">{{ sub }}</p>
+</div>
+<div class="c-card g">
+  <div class="c-row-plain"><span class="c-badge c-badge-grey">{{ ticket.room_label|default:"—" }}</span><span class="c-grow"><span class="c-strong c-big">{{ what }}</span><span class="c-note">{{ ticket.number }}{% if photos %} · 📷 {{ photos }}{% endif %}{% if voice %} · 🎤 {{ t.n_voice }}{% endif %}</span></span></div>
+  <div class="c-row-plain"><span class="c-dim">{{ t.given_to }}</span><span class="c-strong">{{ owner }} · {{ t.owner }}</span></div>
+  <ol class="c-steps">
+    <li class="{% if step >= 1 %}on{% endif %}">{{ t.step_sent }}</li>
+    <li class="{% if step >= 2 %}on{% endif %}">{{ t.step_fixing }}</li>
+    <li class="{% if step >= 3 %}on{% endif %}">{{ t.step_fixed }}</li>
+  </ol>
+</div>
+<div class="c-two">
+  <a class="c-save c-save-ghost" href="{% url 'care_problem' %}">{{ t.another }}</a>
+  <a class="c-save" href="{% url 'care_home' %}">{{ t.home }}</a>
+</div>
+{% endblock %}

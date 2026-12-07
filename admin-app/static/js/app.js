@@ -1422,3 +1422,50 @@ document.addEventListener("submit", (e) => {
     })
     .catch(() => form.submit());  // couldn't save in the background: send it the usual way
 });
+
+// Housekeeping: tell a staying guest on WhatsApp that their room was cleaned — or why it wasn't. The owner checks the
+// message (and the reason) first; Send opens the chat in the same tap (so iPhones allow it) and marks it sent.
+(() => {
+  const sheet = document.querySelector("[data-hk-sheet]");
+  const cfg = document.querySelector("[data-hk]");
+  const msgEl = document.getElementById("hk-msg");
+  if (!sheet || !cfg || !msgEl) return;
+  const msg = JSON.parse(msgEl.textContent);
+  const text = sheet.querySelector("[data-hk-text]");
+  const whyBox = sheet.querySelector("[data-hk-why]");
+  let row = null;
+  const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
+  const compose = () => {
+    const d = row.dataset;
+    const why = (sheet.querySelector("input[name=hk-why]:checked") || {}).value || d.reason;
+    text.value = fill(d.kind === "cleaned" ? msg.cleaned : msg.not,
+      { guest: d.guest, room: d.room, time: d.time, reason: msg.reasons[why] || msg.reasons.later });
+  };
+  document.querySelectorAll("[data-hk-tell]").forEach((btn) => btn.addEventListener("click", () => {
+    row = btn;
+    sheet.querySelector("[data-hk-room]").textContent = btn.dataset.room;
+    sheet.querySelector("[data-hk-guest]").textContent = btn.dataset.guest + (btn.dataset.till ? " · staying till " + btn.dataset.till : "");
+    whyBox.hidden = btn.dataset.kind === "cleaned";
+    const pick = sheet.querySelector(`input[name=hk-why][value="${btn.dataset.reason}"]`) || sheet.querySelector("input[name=hk-why][value=later]");
+    if (pick) pick.checked = true;
+    compose();
+    sheet.showModal();
+  }));
+  sheet.querySelectorAll("input[name=hk-why]").forEach((r) => r.addEventListener("change", compose));
+  sheet.querySelector("[data-hk-send]").addEventListener("click", () => {
+    if (!row) return;
+    const q = "phone=" + row.dataset.phone + "&text=" + encodeURIComponent(text.value);
+    const mobile = cfg.dataset.mobile === "1";
+    const token = document.body.getAttribute("hx-headers");
+    let csrf = "";
+    try { csrf = JSON.parse(token)["X-CSRFToken"]; } catch (e) { /* no token: the mark just won't save */ }
+    fetch(cfg.dataset.told.replace("/0/", "/" + row.dataset.id + "/"), {
+      method: "POST", keepalive: true, credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf, "X-Requested-With": "fetch" },
+    }).then((r) => { if (r.ok) { const s = document.querySelector(`[data-hk-sent="${row.dataset.id}"]`); if (s) s.hidden = false; } })
+      .catch(() => {});
+    if (mobile) location.href = "whatsapp://send?" + q;
+    else window.open("https://web.whatsapp.com/send?" + q, "whatsapp");
+    sheet.close();
+  });
+})();

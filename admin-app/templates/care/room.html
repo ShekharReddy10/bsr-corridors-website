@@ -1,0 +1,32 @@
+{% extends "care/base.html" %}
+{% block title %}{{ r.number }}{% endblock %}
+{% block back %}{% url 'care_rooms' as back %}{% include "care/_back.html" with href=back %}{% endblock %}
+{% block head %}<div class="c-roomhead"><span class="c-badge c-badge-{{ state.k|default:'clean' }} c-badge-lg">{{ r.number }}</span><div><div class="c-strong c-big">{{ r.room_type.name }}</div><div class="c-note">{{ state.note }}</div></div></div>{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="c-form" data-care-room>
+  {% csrf_token %}
+  <fieldset class="c-field">
+    <legend class="c-h2">{{ t.what_happened }}</legend>
+    <label class="c-choice g c-choice-done"><input type="radio" name="kind" value="cleaned" required><span class="c-ci">✓</span><span class="c-grow"><span class="c-strong c-big">{{ t.k_cleaned }}</span><span class="c-note">{{ t.k_cleaned_sub }}</span></span></label>
+    <label class="c-choice g c-choice-no"><input type="radio" name="kind" value="declined"><span class="c-ci">✋</span><span class="c-grow"><span class="c-strong c-big">{{ t.k_declined }}</span><span class="c-note">{{ t.k_declined_sub }}</span></span></label>
+    <div class="c-reasons" data-reasons>
+      <div class="c-dim">{{ t.why }}</div>
+      <div class="c-chips">{% for k, label in reasons %}<label class="c-chip"><input type="radio" name="reason" value="{{ k }}" {% if forloop.first %}checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+    </div>
+    <label class="c-choice g c-choice-later"><input type="radio" name="kind" value="later"><span class="c-ci">⏳</span><span class="c-grow"><span class="c-strong c-big">{{ t.k_later }}</span><span class="c-note">{{ t.k_later_sub }}</span></span></label>
+  </fieldset>
+  <div class="c-line g">
+    <span class="c-ci c-ci-small">🕒</span>
+    <span class="c-grow"><span class="c-dim">{{ t.time }}</span>
+      <span class="c-strong c-big" data-time-text>{{ now_str }} ({{ t.now }})</span>
+      <input type="time" name="time" value="{{ now|time:'H:i' }}" class="c-time" data-time hidden></span>
+    <button type="button" class="c-btn-small" data-time-change>{{ t.change }}</button>
+  </div>
+  <label class="c-line g c-photo">
+    <span class="c-ci c-ci-small">📷</span>
+    <span class="c-grow"><span class="c-strong">{{ t.photo }}</span> <span class="c-dim">{{ t.photo_opt }}</span><span class="c-note" data-photo-name></span></span>
+    <input type="file" name="photo" accept="image/*" capture="environment" data-photo>
+  </label>
+  <button class="c-save">{{ t.save }}</button>
+</form>
+{% endblock %}

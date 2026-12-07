@@ -1,0 +1,39 @@
+{% extends "care/base.html" %}
+{% block title %}{{ t.prob_title }}{% endblock %}
+{% block back %}{% url 'care_home' as home %}{% include "care/_back.html" with href=home %}{% endblock %}
+{% block heading %}{{ t.prob_title }}{% endblock %}
+{% block content %}
+<form method="post" enctype="multipart/form-data" class="c-form" data-care-problem data-voice-no="{{ t.voice_no }}" data-need-room="{{ t.need_room }}" data-need-what="{{ t.need_what }}">
+  {% csrf_token %}
+  <fieldset class="c-field">
+    <legend class="c-h2"><span class="c-step">1</span> {{ t.which_room }}</legend>
+    <div class="c-rooms">
+      {% for r in rooms %}<label class="c-roomchip"><input type="radio" name="room" value="{{ r.pk }}" {% if room_pk == r.pk|stringformat:'s' %}checked{% endif %}><span>{{ r.number }}</span></label>{% endfor %}
+      <label class="c-roomchip c-roomchip-wide"><input type="radio" name="room" value="other"><span>{{ t.other_place }}</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="c-field">
+    <legend class="c-h2"><span class="c-step">2</span> {{ t.what_wrong }}</legend>
+    <div class="c-what">
+      {% for k, icon, label in problems %}<label class="c-whatbox g"><input type="radio" name="what" value="{{ k }}"><span class="c-whaticon" aria-hidden="true">{{ icon }}</span><span>{{ label }}</span></label>{% endfor %}
+    </div>
+  </fieldset>
+  <fieldset class="c-field">
+    <legend class="c-h2"><span class="c-step">3</span> {{ t.photos }}</legend>
+    <div class="c-shots" data-shots>
+      <label class="c-cam"><input type="file" name="photos" accept="image/*" capture="environment" multiple data-shots-input><span aria-hidden="true">📷</span><span>{{ t.photos_add }}</span></label>
+    </div>
+  </fieldset>
+  <div class="c-voice g" data-voice hidden>
+    <button type="button" class="c-mic" data-voice-btn aria-label="{{ t.voice_tap }}">🎤</button>
+    <span class="c-grow"><span class="c-strong">{{ t.voice }}</span>
+      <span class="c-note" data-voice-state data-idle="{{ t.voice_tap }}" data-rec="{{ t.voice_rec }}" data-done="{{ t.voice_done }}">{{ t.voice_tap }}</span>
+      <audio controls data-voice-play hidden></audio></span>
+    <button type="button" class="c-btn-small" data-voice-del hidden>{{ t.voice_del }}</button>
+  </div>
+  <label class="c-field"><span class="c-dim">{{ t.write }}</span><textarea name="note" rows="2" class="c-text"></textarea></label>
+  <label class="c-urgent g"><input type="checkbox" name="urgent" value="1"><span>⚠️ {{ t.urgent }}</span></label>
+  <p class="c-error" data-error role="alert" hidden></p>
+  <button class="c-save c-save-orange" data-send>{{ t.send }}</button>
+</form>
+{% endblock %}

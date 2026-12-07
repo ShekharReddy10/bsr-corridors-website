@@ -81,6 +81,12 @@ def _pg_snapshot(t) -> dict:
 
 def home(request):
     items = items_for(request.user)
+    from .middleware import only_caretaker
+    if only_caretaker(request.user):  # caretakers: straight to their cleaning pages (or pick the property)
+        items = [i for i in items if not i.archived]
+        if len(items) == 1:
+            return redirect(items[0].prefix + "care/")
+        return render(request, "care/pick.html", {"items": items, "t": _care_text(request)})
     if not request.user.is_superuser and len(items) == 1 and request.GET.get("all") is None:
         return redirect(items[0].prefix)  # only one: straight in (S1)
     cards = [{"item": i, "snap": snapshot(i) if not i.archived else None} for i in items]
@@ -90,6 +96,11 @@ def home(request):
         extra = {"db": db_usage(), "usage": [(i.name, per_item[i.code]) for i in items if i.code in per_item],
                  "backup_failures": backup_failures()}
     return render(request, "cluster/home.html", {"cards": cards, "cluster_name": settings.CLUSTER_NAME, **extra})
+
+
+def _care_text(request):
+    from core.care_text import text
+    return text(request)
 
 
 def backup_failures() -> list[tuple[str, str]]:

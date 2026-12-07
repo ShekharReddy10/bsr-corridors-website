@@ -201,7 +201,7 @@ def export_to_drive(start: date, end: date, full_ids: bool) -> BackupRun:
 # ── Photos (receipts, ID cards) ──
 
 PHOTO_FOLDERS = {"receipts": "Expense receipts", "ids": "Guest ID photos", "item": "Photos",
-                 "pg": "Resident documents", "tickets": "Ticket files"}  # PG / co-living: agreements and ID photos
+                 "pg": "Resident documents", "tickets": "Ticket files", "cleaning": "Cleaning photos"}  # PG / co-living: agreements and ID photos
 
 
 def upload_photo(data: bytes, name: str, kind: str) -> str:

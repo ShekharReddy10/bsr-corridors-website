@@ -127,6 +127,7 @@ class Membership(models.Model):
         DESK = "desk", "Front desk / Host"
         ACCOUNTANT = "accountant", "Accountant"
         VIEWER = "viewer", "View only"
+        CARETAKER = "caretaker", "Caretaker (cleaning & room problems only)"
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="memberships")

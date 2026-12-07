@@ -1,0 +1,24 @@
+{% extends "care/base.html" %}
+{% block title %}{{ t.hist_title }}{% endblock %}
+{% block back %}{% url 'care_home' as home %}{% include "care/_back.html" with href=home %}{% endblock %}
+{% block heading %}{{ t.hist_title }}{% endblock %}
+{% block content %}
+<nav class="c-days" aria-label="{{ t.hist }}">
+  {% for x in strip %}<a href="{{ x.url }}" class="c-day" {% if x.on %}aria-current="date"{% endif %}><small>{{ x.top }}</small><b>{{ x.num }}</b></a>{% endfor %}
+</nav>
+<div class="c-daynav">
+  <a class="c-round g" href="{{ prev }}" aria-label="‹"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+  <div class="c-grow c-center"><div class="c-strong c-bigger">{{ title }}</div><div class="c-note">{{ sub }}</div></div>
+  {% if next %}<a class="c-round g" href="{{ next }}" aria-label="›"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>{% else %}<span class="c-round c-round-off"></span>{% endif %}
+</div>
+<div class="c-counts">
+  <div class="g"><b class="c-green-text">✓ {{ count.c }}</b><span>{{ t.cleaned }}</span></div>
+  <div class="g"><b class="c-blue-text">✋ {{ count.n }}</b><span>{{ t.declined }}</span></div>
+  <div class="g"><b class="c-orange-text">🔧 {{ count.p }}</b><span>{{ t.problems }}</span></div>
+</div>
+<div class="c-list">
+  {% for r in rows %}
+  {% include "care/_hist_row.html" %}
+  {% empty %}<div class="c-empty g"><div class="c-bigger">🌙</div>{{ t.empty_day }}</div>{% endfor %}
+</div>
+{% endblock %}

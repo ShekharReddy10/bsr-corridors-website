@@ -644,3 +644,46 @@ class RoomBlock(models.Model):
 
     def __str__(self):
         return f"{self.room} blocked {self.start:%d-%m} → {self.end:%d-%m-%Y}"
+
+
+class Cleaning(models.Model):
+    """Housekeeping, one room at one time: cleaned, the guest said no (and why), or to be cleaned later. Written by the
+    caretaker (or anyone at the desk) — the day-by-day history for both the caretaker and the owner."""
+
+    class Kind(models.TextChoices):
+        CLEANED = "cleaned", "Cleaned"
+        DECLINED = "declined", "Guest said no"
+        LATER = "later", "Clean later"
+
+    class Reason(models.TextChoices):
+        NONE = "", "—"
+        DND = "dnd", "Do not disturb"
+        NO = "no", "Guest said no"
+        LATER = "later", "Asked to come later"
+        LOCKED = "locked", "Room locked"
+
+    room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="cleanings")
+    stay = models.ForeignKey(Stay, null=True, blank=True, on_delete=models.SET_NULL, related_name="cleanings",
+                             help_text="The guest staying in the room then (daily cleaning); empty after a check-out")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    reason = models.CharField(max_length=10, choices=Reason.choices, blank=True)
+    at = models.DateTimeField("Time", default=timezone.now)
+    day = models.DateField(db_index=True)
+    by_id = models.PositiveIntegerField(null=True, blank=True)  # the login (main database)
+    by = models.CharField("Done by", max_length=60, blank=True)
+    photo_id = models.CharField(max_length=100, blank=True)  # in the property's Google Drive
+    note = models.CharField(max_length=200, blank=True)
+    guest_told_at = models.DateTimeField(null=True, blank=True)
+    guest_told_by = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "room_cleanings"
+        ordering = ["-at", "-pk"]
+
+    def __str__(self):
+        return f"{self.room} {self.get_kind_display()} {self.at:%d-%m-%Y %H:%M}"
+
+    def save(self, *args, **kwargs):
+        self.day = timezone.localdate(self.at)
+        super().save(*args, **kwargs)

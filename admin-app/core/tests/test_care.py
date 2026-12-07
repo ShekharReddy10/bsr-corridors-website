@@ -1,0 +1,188 @@
+"""Caretaker pages: only theirs, room cleaning (cleaned / guest said no / later), problems → a ticket for the owner,
+day-by-day history; and the owner's Housekeeping page with the WhatsApp message to the guest."""
+
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.test import TestCase
+from django.utils import timezone
+
+from cluster.models import Item, Membership
+from core import services
+from core.models import Cleaning, Room, Stay
+from tickets.models import Notice, Ticket
+
+from .test_core import make_guest, make_rooms, stay
+
+PW = "test-pass-123456"
+
+
+def person(username, role, first=""):
+    u = get_user_model().objects.create_user(username, password=PW, first_name=first)
+    Membership.objects.create(user=u, item=Item.objects.get(is_default=True), role=role)
+    return u
+
+
+class CaretakerTests(TestCase):
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+        self.client.login(username="raju", password=PW)
+
+    def checked_out(self, number="101"):
+        s = stay(make_guest(), self.rooms[number], -2, 2)
+        services.check_in(s)
+        services.check_out(s)
+        return s
+
+    def staying(self, number="102", phone="+91 98765 11111"):
+        s = stay(make_guest("Arjun", phone=phone, aadhaar="999988887777"), self.rooms[number], -1, 3)
+        services.check_in(s)
+        return s
+
+    # ── only their pages ──
+
+    def test_caretaker_sees_only_the_caretaker_pages(self):
+        for path in ("/", "/stays/", "/rooms/", "/tickets/", "/housekeeping/", "/calendar/"):
+            r = self.client.get(path)
+            self.assertRedirects(r, "/care/", fetch_redirect_response=False, msg_prefix=path)
+        self.assertRedirects(self.client.get("/properties/"), "/care/", fetch_redirect_response=False)
+        self.assertEqual(self.client.get("/care/").status_code, 200)
+
+    def test_language_is_kept(self):
+        self.assertContains(self.client.get("/care/"), "Room cleaning")
+        r = self.client.get("/care/language/?to=hi&next=/care/")
+        self.assertRedirects(r, "/care/", fetch_redirect_response=False)
+        self.assertContains(self.client.get("/care/"), "कमरों की सफ़ाई")
+
+    # ── cleaning ──
+
+    def test_checked_out_room_is_on_the_list_and_cleaned(self):
+        self.checked_out("101")
+        page = self.client.get("/care/rooms/").content.decode()
+        self.assertIn("101", page)
+        self.assertIn("Guest left at", page)
+        r = self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned", "time": "00:01"})
+        self.assertRedirects(r, "/care/rooms/", fetch_redirect_response=False)
+        c = Cleaning.objects.get()
+        self.assertEqual((c.kind, c.by, c.by_id, c.day), ("cleaned", "Raju", self.raju.pk, timezone.localdate()))
+        self.assertEqual(timezone.localtime(c.at).strftime("%H:%M"), "00:01")
+        self.assertFalse(Room.objects.get(pk=self.rooms["101"].pk).needs_cleaning)
+
+    def test_time_never_in_the_future(self):
+        self.checked_out("101")
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned", "time": "23:59"})
+        self.assertLessEqual(Cleaning.objects.get().at, timezone.now())
+
+    def test_staying_guest_daily_cleaning_and_guest_said_no(self):
+        s = self.staying("102")
+        page = self.client.get("/care/rooms/").content.decode()
+        self.assertIn("clean daily", page)
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "declined", "reason": "dnd"})
+        c = Cleaning.objects.get()
+        self.assertEqual((c.kind, c.reason, c.stay_id), ("declined", "dnd", s.pk))
+        page = self.client.get("/care/rooms/?tab=done").content.decode()
+        self.assertIn("Do not disturb", page)
+
+    def test_declined_keeps_the_room_to_clean(self):
+        self.checked_out("101")
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "later"})
+        self.assertTrue(Room.objects.get(pk=self.rooms["101"].pk).needs_cleaning)
+
+    def test_nothing_chosen_is_not_saved(self):
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {})
+        self.assertFalse(Cleaning.objects.exists())
+
+    # ── problems → ticket for the owner ──
+
+    def test_problem_becomes_a_ticket_for_the_owner(self):
+        r = self.client.post("/care/problem/", {"room": self.rooms["103"].pk, "what": "water", "note": "Tap dripping",
+                                                "urgent": "1"}, HTTP_X_REQUESTED_WITH="fetch")
+        t = Ticket.objects.get()
+        self.assertEqual(r.json(), {"ok": True, "next": f"/care/problem/{t.pk}/"})
+        self.assertEqual((t.kind, t.assigned_to, t.created_by, t.room_label, t.urgency),
+                         ("plumbing", self.owner, self.raju, "103", Ticket.Urgency.URGENT))
+        self.assertIn("Water / tap — Room 103. Reported by Raju (caretaker).", t.description)
+        self.assertIn("Tap dripping", t.description)
+        self.assertEqual(Notice.objects.get().user, self.owner)
+        page = self.client.get(f"/care/problem/{t.pk}/").content.decode()
+        self.assertIn("Sent to the owner", page)
+        self.assertIn("Satish", page)
+        self.assertContains(self.client.get("/care/"), "Sent to the owner")  # My reports
+
+    def test_property_manager_gets_it_first(self):
+        item = Item.objects.get(is_default=True)
+        manager = person("mahesh", Membership.Role.MANAGER, "Mahesh")
+        item.managed_by = manager
+        item.save()
+        self.client.post("/care/problem/", {"room": "other", "what": "power"})
+        t = Ticket.objects.get()
+        self.assertEqual((t.assigned_to, t.room_label, t.kind), (manager, "", "electrical"))
+
+    def test_problem_needs_room_and_what(self):
+        r = self.client.post("/care/problem/", {"what": "water"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 400)
+        r = self.client.post("/care/problem/", {"room": self.rooms["101"].pk}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(Ticket.objects.exists())
+
+    def test_someone_elses_report_is_not_shown(self):
+        self.client.post("/care/problem/", {"room": "other", "what": "tv"})
+        t = Ticket.objects.get()
+        person("sunita", Membership.Role.CARETAKER, "Sunita")
+        self.client.login(username="sunita", password=PW)
+        self.assertEqual(self.client.get(f"/care/problem/{t.pk}/").status_code, 404)
+
+    # ── history ──
+
+    def test_history_day_by_day(self):
+        self.checked_out("101")
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
+        self.client.post("/care/problem/", {"room": self.rooms["103"].pk, "what": "ac"})
+        page = self.client.get("/care/history/").content.decode()
+        self.assertIn("After check-out", page)
+        self.assertIn("Problem sent", page)
+        y = timezone.localdate() - timedelta(days=1)
+        page = self.client.get(f"/care/history/?d={y:%Y-%m-%d}").content.decode()
+        self.assertIn("Nothing on this day", page)
+
+    # ── the owner's page ──
+
+    def test_owner_sees_the_day_and_can_tell_the_guest(self):
+        self.staying("102")
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "cleaned"})
+        c = Cleaning.objects.get()
+        self.client.login(username="satish", password=PW)
+        page = self.client.get("/housekeeping/").content.decode()
+        self.assertIn("Tell guest: room cleaned", page)
+        self.assertIn('data-phone="919876511111"', page)
+        self.assertIn("by Raju", page)
+        r = self.client.post(f"/housekeeping/{c.pk}/told/")
+        self.assertEqual(r.json(), {"ok": True})
+        c.refresh_from_db()
+        self.assertIsNotNone(c.guest_told_at)
+        self.assertEqual(c.guest_told_by, "Satish")
+
+    def test_no_message_after_check_out(self):
+        self.checked_out("101")
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
+        self.client.login(username="satish", password=PW)
+        page = self.client.get("/housekeeping/").content.decode()
+        self.assertIn("After check-out", page)
+        self.assertNotIn("Tell guest", page)
+
+    def test_view_only_cannot_mark_told(self):
+        self.staying("102")
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "cleaned"})
+        person("viewer", Membership.Role.VIEWER)
+        self.client.login(username="viewer", password=PW)
+        self.assertEqual(self.client.get("/housekeeping/").status_code, 200)
+        self.assertEqual(self.client.post(f"/housekeeping/{Cleaning.objects.get().pk}/told/").status_code, 403)
+        self.assertEqual(self.client.get("/care/").status_code, 403)  # viewers don't clean
+
+    def test_desk_can_mark_rooms_too(self):
+        person("desk", Membership.Role.DESK)
+        self.client.login(username="desk", password=PW)
+        self.assertEqual(self.client.get("/care/rooms/").status_code, 200)
+        self.assertEqual(self.client.get("/").status_code, 200)  # and keeps the whole app

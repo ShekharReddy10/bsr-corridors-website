@@ -1,0 +1,7 @@
+{% extends "care/base.html" %}
+{% block title %}{{ t.pick_property }}{% endblock %}
+{% block heading %}{{ t.pick_property }}{% endblock %}
+{% block content %}
+<div class="c-list">{% for i in items %}<a class="c-row c-row-big g" href="{{ i.prefix }}care/"><span class="c-badge c-badge-grey">{{ i.name|slice:":2"|upper }}</span><span class="c-grow c-strong c-big">{{ i.name }}</span><span class="c-chev" aria-hidden="true">›</span></a>{% endfor %}</div>
+<form method="post" action="{% url 'logout' %}" class="c-out">{% csrf_token %}<button class="c-link">{{ t.sign_out }}</button></form>
+{% endblock %}

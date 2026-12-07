@@ -13,11 +13,12 @@ R = Membership.Role
 # "money" is never part of a role: it comes only from the person's Money access switch, which the property's owner
 # gives (cluster/money.py) — for the main admin too.
 ROLE_CAPS = {
-    R.OWNER: {"view", "work", "pay", "manage", "settings", "expenses", "export", "ids", "delete"},
-    R.MANAGER: {"view", "work", "pay", "manage", "expenses", "export"},
-    R.DESK: {"view", "work", "pay"},
+    R.OWNER: {"view", "work", "pay", "manage", "settings", "expenses", "export", "ids", "delete", "clean"},
+    R.MANAGER: {"view", "work", "pay", "manage", "expenses", "export", "clean"},
+    R.DESK: {"view", "work", "pay", "clean"},
     R.ACCOUNTANT: {"view", "pay", "expenses", "export"},
     R.VIEWER: {"view"},
+    R.CARETAKER: {"clean"},  # only the caretaker pages (room cleaning, room problems, their history)
 }
 ALL = set().union(*ROLE_CAPS.values())
 
@@ -30,6 +31,15 @@ _deletes = {"payment_delete": "pay", "id_photo_delete": "work", "expense_delete"
             "expense_receipt_delete": "expenses", "recurring_delete": "expenses", "settlement_delete": "money",
             "wa_template_delete": "manage", "room_delete": "manage", "maintenance_delete": "work"}
 
+# Caretaker pages (/care/…): a caretaker sees nothing else of the property (the middleware sends them here).
+CARE_PAGES = {"care_home", "care_rooms", "care_room", "care_problem", "care_sent", "care_history", "care_lang"}
+
+
+
+def is_caretaker(user, membership: Membership | None) -> bool:
+    return bool(membership is not None and membership.role == R.CARETAKER and not user.is_superuser)
+
+
 # url name → (needed to open, needed to send a form)
 RULES: dict[str, tuple[set, set]] = {
     **{n: ({"money"}, {"money"}) for n in _money},
@@ -40,6 +50,10 @@ RULES: dict[str, tuple[set, set]] = {
     "testing": ({"manage"}, {"manage"}),
     "settings": ({"view"}, {"settings"}),
     "stay_reveal_id": ({"ids"}, {"ids"}),
+    **{n: ({"clean"}, {"clean"}) for n in CARE_PAGES},
+    "housekeeping": ({"view"}, {"view"}),  # the owner's day-by-day view
+    "housekeeping_told": ({"work"}, {"work"}),
+    "housekeeping_photo": ({"view"}, {"view"}),
 }
 _pg_manage = ["pg_setup", "pg_setup_new", "pg_setup_edit", "pg_bed_edit", "pg_bed_action", "pg_room"]
 RULES.update({n: ({"view"}, {"manage"}) for n in _pg_manage})

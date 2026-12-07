@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path, register_converter
 
-from .views import (auth, calendar, dashboard, dayclose, data, expenses, guests, invoices, money, pay, photos, revenue, rooms, stays,
+from .views import (auth, care, calendar, dashboard, dayclose, data, expenses, guests, invoices, money, pay, photos, revenue, rooms, stays,
                     users, whatsapp)
 
 
@@ -57,6 +57,16 @@ urlpatterns = [
     path("rooms/room/<int:pk>/log/", rooms.room_log, name="room_log"),
     path("rooms/room/<int:pk>/cleaned/", rooms.cleaned, name="room_cleaned"),
     path("rooms/blocks/", rooms.blocks, name="room_blocks"),
+    path("care/", care.home, name="care_home"),
+    path("care/rooms/", care.rooms, name="care_rooms"),
+    path("care/rooms/<int:pk>/", care.room, name="care_room"),
+    path("care/problem/", care.problem, name="care_problem"),
+    path("care/problem/<int:pk>/", care.sent, name="care_sent"),
+    path("care/history/", care.history, name="care_history"),
+    path("care/language/", care.set_lang, name="care_lang"),
+    path("housekeeping/", care.housekeeping, name="housekeeping"),
+    path("housekeeping/<int:pk>/told/", care.told, name="housekeeping_told"),
+    path("housekeeping/<int:pk>/photo/", care.photo, name="housekeeping_photo"),
     path("ical/<str:token>", rooms.ical_feed, name="room_ical"),
     path("rooms/log/<int:pk>/done/", rooms.log_done, name="maintenance_done"),
     path("rooms/log/<int:pk>/delete/", rooms.log_delete, name="maintenance_delete"),
