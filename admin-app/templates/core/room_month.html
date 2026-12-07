@@ -3,8 +3,8 @@
 {% block content %}
 <div class="page-head">
   <div><h1>{{ room }}{% include "partials/ac.html" with r=room %}</h1><p class="muted">{% if room.room_type.is_ac %}AC · {% else %}Non-AC · {% endif %}{{ room.room_type.name }}{% if room.floor %} · Floor {{ room.floor }}{% endif %}</p></div>
-  <select aria-label="Switch room" onchange="location='/calendar/room/'+this.value+'/?month={{ month|date:'Y-m' }}'">
-    {% for r in rooms %}<option value="{{ r.pk }}" {% if r.pk == room.pk %}selected{% endif %}>Room {{ r.number }}</option>{% endfor %}
+  <select aria-label="Switch room" onchange="location=this.value">{# full address: stays in this property #}
+    {% for r in rooms %}<option value="{% url 'room_month' r.pk %}?month={{ month|date:'Y-m' }}" {% if r.pk == room.pk %}selected{% endif %}>Room {{ r.number }}</option>{% endfor %}
   </select>
 </div>
 

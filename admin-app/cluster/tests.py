@@ -91,6 +91,12 @@ class ClusterTests(TransactionTestCase):
         self.assertContains(r, 'href="/p/pgone/stays/"')
         self.assertContains(r, "--gold: #0f8a83")  # teal
         self.assertContains(r, "BSR Ladies PG")
+        # Room month: the room dropdown goes to rooms of this property, not BSR Corridors
+        with current.using(self.pg):
+            room = Room.objects.get(number="201")
+        month = self.client.get(f"/p/pgone/calendar/room/{room.pk}/")
+        self.assertContains(month, f'value="/p/pgone/calendar/room/{room.pk}/?month=')
+        self.assertNotContains(month, "location='/calendar/room/")
         # BSR Corridors: same addresses and colours as before.
         r = self.client.get("/")
         self.assertContains(r, 'href="/stays/"')
