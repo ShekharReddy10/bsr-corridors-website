@@ -582,3 +582,34 @@ html.ui-glass { --bg: #000; background: #000; }
   .ui-glass .table-cards td.row-action { padding-top: 10px; }
 }
 @media (max-width: 767px) { .ui-glass .table-cards td.row-action { padding-top: 10px; } }
+
+/* ── Guest self check-in page (always glass) ── */
+.ui-glass .pay-page { background: transparent; }
+.ui-glass .pay-head h1 { font-size: 1.5rem; }
+.ui-glass .sc-progress { background: rgba(255, 255, 255, .12); }
+.ui-glass .sc-progress span { background: linear-gradient(90deg, #30d158, #4ade80); box-shadow: 0 0 12px rgba(48, 209, 88, .45); }
+.ui-glass .sc-msg { background: rgba(10, 132, 255, .16); border-color: rgba(10, 132, 255, .32); color: var(--ink); }
+.ui-glass .sc-msg-success { background: rgba(48, 209, 88, .15); border-color: rgba(48, 209, 88, .32); }
+.ui-glass .sc-msg-error { background: rgba(255, 69, 58, .16); border-color: rgba(255, 69, 58, .36); color: #ffb4ab; }
+.ui-glass .sc-sent { background: rgba(48, 209, 88, .12); border-color: rgba(48, 209, 88, .28); }
+.ui-glass .sc-num { background: rgba(255, 255, 255, .14); color: var(--ink); box-shadow: var(--hi); }
+.ui-glass .sc-guest.is-done .sc-num { background: #30d158; color: #fff; }
+.ui-glass .sc-pill.ok { background: rgba(48, 209, 88, .18); color: #4ade80; }
+.ui-glass .sc-pill.need { background: rgba(255, 159, 10, .18); color: #ffb340; }
+.ui-glass .sc-file img, .ui-glass .sc-doc { border-color: rgba(255, 255, 255, .16); }
+.ui-glass .sc-doc { background: rgba(255, 255, 255, .08); color: var(--ink); }
+.ui-glass .sc-del { background: rgba(44, 44, 48, .85); border-color: rgba(255, 255, 255, .22); color: #fff;
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.ui-glass .sc-verify { background: color-mix(in srgb, var(--gold) 14%, rgba(255, 255, 255, .04));
+  border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
+.ui-glass .sc-drop { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .2); }
+.ui-glass .sc-drop:hover, .ui-glass .sc-drop:focus-within { background: rgba(255, 255, 255, .1); border-color: var(--gold); }
+.ui-glass .sc-hint.warn { color: #ffb4ab; }
+/* The "Sent successfully" alert: iOS's dark alert */
+.ui-glass .sc-alert { color: #fff; background: rgba(40, 40, 44, .72); box-shadow: 0 24px 70px rgba(0, 0, 0, .55), inset 0 0 0 .5px rgba(255, 255, 255, .14); }
+.ui-glass .sc-alert p { color: rgba(235, 235, 245, .7); }
+.ui-glass .sc-alert::backdrop { background: rgba(0, 0, 0, .4); }
+.ui-glass .sc-alert-btns { border-top-color: rgba(84, 84, 88, .65); }
+.ui-glass .sc-alert-btns button { color: #0a84ff; }
+.ui-glass .sc-alert-btns button + button { border-left-color: rgba(84, 84, 88, .65); }
+.ui-glass .sc-alert-btns button:active { background: rgba(255, 255, 255, .08); }
