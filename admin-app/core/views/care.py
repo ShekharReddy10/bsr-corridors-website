@@ -84,7 +84,9 @@ def room_states(t: dict, day=None) -> list[dict]:
         leaving = stay is not None and stay.check_out == day  # past their date and not checked out: still inside
         daily = stay is not None and stay.check_in < day and not leaving
         leaves, late = leave_time(stay, usual) if leaving else (None, False)
-        if leaving:
+        if leaving and log is not None and log.kind == K.CLEANED and log.stay_id == stay.pk:
+            k = "done"  # the guest has gone and the room is cleaned already
+        elif leaving:
             k = "out"
         elif daily and stay.no_cleaning and not r.needs_cleaning:
             k = "skip"  # the guest asked: no cleaning until further notice

@@ -524,3 +524,25 @@ html.ui-glass {
 .ui-glass .hk-why span { border-color: rgba(255,255,255,.2); }
 .ui-glass .late-tag { color: #cbb2ff; }
 .ui-glass .no-clean-tag { color: #ffb48f; }
+
+/* ── Pure black, smooth scrolling ──
+   The ground is plain black (no glow, no grain). Nothing shows through the panels on black, so content that scrolls
+   has no live blur — redrawing the blur on every scroll frame made phones stutter and tear. Only what floats over the
+   page (header, tab bar, menus, pop-ups) keeps its frosting. */
+html.ui-glass { --bg: #000; background: #000; }
+.ui-glass body::before, .ui-glass body::after { content: none; display: none; }
+.ui-glass .card, .ui-glass .stat, .ui-glass .tk-tile, .ui-glass .month-day, .ui-glass .tape-scroll, .ui-glass .login-card,
+.ui-glass .sidebar, .ui-glass .tk-chips, .ui-glass .btn-outline, .ui-glass .hdr-bell,
+.ui-glass :where(input, select, textarea) {
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.ui-glass .card, .ui-glass .stat, .ui-glass .tk-tile, .ui-glass .tape-scroll, .ui-glass .login-card {
+  background-color: #121212;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 1px rgba(255, 255, 255, .07);
+}
+.ui-glass .sidebar { background-color: #0d0d0d; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); }
+.ui-glass .month-day { box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+@media (max-width: 767px) {
+  .ui-glass .topbar { background: rgba(18, 18, 18, .72); }
+  .ui-glass .tabbar { background: rgba(18, 18, 18, .78); }
+}

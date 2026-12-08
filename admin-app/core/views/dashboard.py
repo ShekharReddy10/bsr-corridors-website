@@ -65,7 +65,7 @@ def dashboard(request):
         s.moves_to = nxt.room.number if nxt else ""
     overdue_departures = [s for s in in_house if s.check_out and s.check_out < t]
     usual = services.usual_check_out()
-    for s in departures + overdue_departures:
+    for s in departures:  # today's only (an overdue one's time has passed)
         s.leaves_at, s.leaves_late = services.leave_time(s, usual)
     day_after = t + timedelta(days=2)
     upcoming = live.filter(status=Stay.Status.UPCOMING)

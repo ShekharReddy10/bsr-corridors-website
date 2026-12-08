@@ -346,3 +346,25 @@ class NoCleaningTests(TestCase):
         Stay.objects.filter(pk=self.s.pk).update(no_cleaning=True, check_out=timezone.localdate())
         self.client.login(username="raju", password=PW)
         self.assertContains(self.client.get("/care/rooms/"), "Check-out today")
+
+
+class CaretakerWordCountsTests(TestCase):
+    """Cleaned by the caretaker = clean. No manager needs to confirm it, even if the check-out is done later."""
+
+    def setUp(self):
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+        self.s = stay(make_guest(), self.rooms["101"], -2, 2)  # leaves today
+        services.check_in(self.s)
+
+    def test_cleaned_before_the_check_out_is_done_stays_clean(self):
+        self.client.login(username="raju", password=PW)
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
+        self.assertContains(self.client.get("/care/rooms/?tab=done"), "Cleaned at")
+        services.check_out(Stay.objects.get(pk=self.s.pk))  # the desk checks out afterwards
+        self.assertFalse(Room.objects.get(pk=self.rooms["101"].pk).needs_cleaning)
+        self.assertNotContains(self.client.get("/care/rooms/"), ">101<")
+
+    def test_not_cleaned_goes_on_the_list(self):
+        services.check_out(Stay.objects.get(pk=self.s.pk))
+        self.assertTrue(Room.objects.get(pk=self.rooms["101"].pk).needs_cleaning)

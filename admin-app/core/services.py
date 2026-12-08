@@ -707,7 +707,11 @@ def check_out(stay: Stay, move_on: bool = True) -> Stay:
         note += f" — left the same day; room free again from {timezone.localtime(stay.checked_out_at):%I:%M %p}"
     with atomic():
         save_stay(stay, action="check_out", summary=f"Checked out of {stay.room}{note}")
-        Room.objects.filter(pk=stay.room_id).update(needs_cleaning=True)  # housekeeping: room to clean
+        # Housekeeping: the room is to be cleaned — unless the caretaker already cleaned it after the guest left
+        # (marked Cleaned today, before the check-out was done in the app): their word counts, no second tap needed.
+        from .models import Cleaning
+        if not Cleaning.objects.filter(stay=stay, kind=Cleaning.Kind.CLEANED, day=t).exists():
+            Room.objects.filter(pk=stay.room_id).update(needs_cleaning=True)
         cont = next_part(stay) if move_on else None
         if cont and cont.check_in <= t:
             check_in(cont, move_on=False)
