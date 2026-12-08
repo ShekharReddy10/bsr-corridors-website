@@ -9,7 +9,7 @@
 <form method="post" class="card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="add">
   <h2>Note money given</h2>
   <div class="form-grid">
-    <div class="field"><label for="adv-person">Given to</label>
+    <div class="field"><label for="adv-person">Given to <span class="muted small">(housekeeping staff)</span></label>
       <select id="adv-person" name="person" data-adv-person>
         {% for pk, name in staff %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}
         <option value="other" {% if not staff %}selected{% endif %}>Someone else…</option>
@@ -23,18 +23,26 @@
 </form>
 
 <section class="card">
-  <div class="adv-total"><h2>To take off salaries</h2><b class="money-big">{{ grand|rupees }}</b></div>
+  <div class="adv-total"><h2>Given since the last settle</h2><b class="money-big">{{ grand|rupees }}</b></div>
   {% for p in open %}
   <div class="adv-person">
     <div class="adv-person-head"><h3>{{ p.name }}</h3>
-      <span><b>{{ p.total|rupees }}</b>
-      <form method="post" class="inline-form" data-confirm="Settle {{ p.total|rupees }} for {{ p.name }}? Do this when you've taken it off their salary — the balance goes back to ₹0 (the entries are kept below as history).">{% csrf_token %}<input type="hidden" name="action" value="settle"><input type="hidden" name="name" value="{{ p.name }}"><button class="btn btn-primary btn-sm">Settle</button></form></span></div>
-    <ul class="adv-rows">{% for a in p.entries %}
+      {% if p.entries %}<form method="post" class="inline-form" data-confirm="Settle {{ p.name }}? {% if p.salary %}Pay {{ p.left|rupees }} ({{ p.salary|rupees }} salary − {{ p.total|rupees }} given). {% else %}Take {{ p.total|rupees }} off the salary. {% endif %}The balance goes back to ₹0 (the entries are kept below as history).">{% csrf_token %}<input type="hidden" name="action" value="settle"><input type="hidden" name="name" value="{{ p.name }}"><button class="btn btn-primary btn-sm">Settle</button></form>{% endif %}</div>
+    <div class="adv-sum">
+      <div><small>Given so far</small><b>{{ p.total|rupees }}</b></div>
+      <div><small>Monthly salary</small>
+        <details class="adv-sal"><summary>{% if p.salary %}<b>{{ p.salary|rupees }}</b> <span class="link-btn small">Change</span>{% else %}<span class="link-btn small">Add salary</span>{% endif %}</summary>
+          <form method="post" class="adv-sal-form">{% csrf_token %}<input type="hidden" name="action" value="salary"><input type="hidden" name="name" value="{{ p.name }}">
+            <input name="salary" inputmode="decimal" value="{% if p.salary %}{{ p.salary|floatformat:0 }}{% endif %}" placeholder="12000" aria-label="Monthly salary of {{ p.name }}"><button class="btn btn-outline btn-sm">Save</button></form>
+        </details></div>
+      <div class="adv-left{% if p.left is not None and p.left < 0 %} adv-neg{% endif %}"><small>Left to pay at salary time</small>{% if p.left is None %}<span class="muted small">Add the salary to see this</span>{% else %}<b>{{ p.left|rupees }}</b>{% endif %}</div>
+    </div>
+    {% if p.entries %}<ul class="adv-rows">{% for a in p.entries %}
       <li><span class="muted">{{ a.day|date:'j M' }}</span><span>{{ a.reason|default:"—" }}</span><b class="num">{{ a.amount|rupees }}</b>
-        {% if can_delete %}<form method="post" data-confirm="Delete this entry ({{ a.amount|rupees }}, {{ a.day|date:'j M' }})?">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ a.pk }}"><button class="btn btn-ghost btn-sm">Delete</button></form>{% endif %}</li>
-    {% endfor %}</ul>
+        {% if can_delete %}<form method="post" data-confirm="Delete this entry ({{ a.amount|rupees }}, {{ a.day|date:'j M' }})?">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ a.pk }}"><button class="btn btn-ghost btn-sm">Delete</button></form>{% else %}<span></span>{% endif %}</li>
+    {% endfor %}</ul>{% else %}<p class="muted small">Nothing given since the last settle.</p>{% endif %}
   </div>
-  {% empty %}<p class="muted">Nothing given since the last settle.</p>{% endfor %}
+  {% empty %}<p class="muted">No housekeeping staff yet — add a caretaker login, or note money for someone else above.</p>{% endfor %}
 </section>
 
 {% if settled %}<section class="card">

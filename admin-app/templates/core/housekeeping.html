@@ -39,8 +39,8 @@
 </section>{% endif %}
 {% if advances is not None %}<section class="card hk-money">
   <div class="hk-money-head"><h2>Money given to staff</h2><a class="btn btn-outline btn-sm" href="{% url 'staff_advances' %}">{% if advances %}Add / settle{% else %}Note money given{% endif %}</a></div>
-  {% if advances %}<ul class="hk-money-list">{% for p in advances %}<li><span>{{ p.name }} <span class="muted small">· {{ p.entries|length }} entr{{ p.entries|length|pluralize:"y,ies" }}</span></span><b>{{ p.total|rupees }}</b></li>{% endfor %}</ul>
-  {% else %}<p class="muted small">Nothing to take off a salary right now.</p>{% endif %}
+  {% if advances %}<ul class="hk-money-list">{% for p in advances %}<li><span>{{ p.name }} <span class="muted small">· given {{ p.total|rupees }}</span></span><span class="small">{% if p.left is not None %}left to pay <b>{{ p.left|rupees }}</b>{% else %}<b>{{ p.total|rupees }}</b> <span class="muted">to take off salary</span>{% endif %}</span></li>{% endfor %}</ul>
+  {% else %}<p class="muted small">No housekeeping staff yet.</p>{% endif %}
 </section>{% endif %}
 <section class="card">
   {% for r in rows %}

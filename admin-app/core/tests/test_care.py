@@ -547,3 +547,21 @@ class StaffMoneyTests(TestCase):
         self.assertNotIn("Money given to staff", self.client.get("/housekeeping/").content.decode())
         self.client.login(username="raju", password=PW)
         self.assertNotEqual(self.client.get("/housekeeping/money/").status_code, 200)
+
+    def test_salary_shows_what_is_left_to_pay(self):
+        from core.models import StaffSalary
+        self.add("500")
+        self.add("1500")
+        self.client.post("/housekeeping/money/", {"action": "salary", "name": "Raju", "salary": "12,000"})
+        self.assertEqual(StaffSalary.objects.get().monthly, 12000)
+        page = self.client.get("/housekeeping/money/").content.decode()
+        self.assertIn("₹2,000", page)
+        self.assertIn("₹10,000", page)
+        self.assertIn("left to pay <b>₹10,000</b>", self.client.get("/housekeeping/").content.decode())
+        self.client.post("/housekeeping/money/", {"action": "settle", "name": "Raju"})
+        self.assertIn("left to pay <b>₹12,000</b>", self.client.get("/housekeeping/").content.decode())
+
+    def test_every_caretaker_is_listed_even_with_nothing_given(self):
+        page = self.client.get("/housekeeping/money/").content.decode()
+        self.assertIn("<h3>Raju</h3>", page)
+        self.assertIn('<option value="%d">Raju</option>' % self.raju.pk, page)

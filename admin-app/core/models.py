@@ -748,3 +748,19 @@ class StaffAdvance(models.Model):
 
     def __str__(self):
         return f"{self.person} ₹{self.amount} {self.day:%d-%m-%Y}"
+
+
+class StaffSalary(models.Model):
+    """A staff member's monthly salary, to show what's left to pay after the money given to them (StaffAdvance)."""
+
+    key = models.CharField(max_length=60, unique=True)  # the name, lower case
+    person = models.CharField(max_length=60)
+    person_id = models.PositiveIntegerField(null=True, blank=True)
+    monthly = models.DecimalField("Monthly salary", max_digits=10, decimal_places=2)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "staff_salaries"
+
+    def __str__(self):
+        return f"{self.person} ₹{self.monthly}/month"

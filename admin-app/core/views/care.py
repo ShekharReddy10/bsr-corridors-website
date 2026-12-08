@@ -20,7 +20,7 @@ from tickets.models import Ticket
 
 from .. import whatsapp
 from ..care_text import COOKIE, EN, LANGS, date_str, fmt, text, time_str, time_str_t
-from ..models import AuditLog, Cleaning, Room, Stay, StaffAdvance
+from ..models import AuditLog, Cleaning, Room, Stay, StaffAdvance, StaffSalary
 from ..services import today
 from .whatsapp import MOBILE
 
@@ -465,7 +465,7 @@ def housekeeping(request):
         "reason_choices": [(k, Cleaning.Reason(k).label) for k in GUEST_REASONS],
         "url_base": base,
         "linen_due": [s for s in states if _linen_due(s)],
-        "advances": advance_totals() if "expenses" in request.caps else None,
+        "advances": advance_totals(_advance_people(request)) if "expenses" in request.caps else None,
     })
 
 
@@ -494,14 +494,23 @@ def _advance_people(request) -> list[tuple[int, str]]:
         item=request.item, role=Membership.Role.CARETAKER).select_related("user")), key=lambda p: p[1].lower())
 
 
-def advance_totals() -> list[dict]:
-    """Each person with money still open (not settled): their entries and the total."""
+def advance_totals(staff=()) -> list[dict]:
+    """Each person — every caretaker, and anyone else with money not settled yet: all they were given since the last
+    settle, combined, and what's left of their salary to pay (when the salary is noted)."""
     people: dict[str, dict] = {}
+
+    def one(name):
+        return people.setdefault(name.lower(), {"name": name, "entries": [], "total": 0, "salary": None, "left": None})
+    for _, name in staff:
+        one(name)
     for a in StaffAdvance.objects.filter(settled_at__isnull=True).order_by("day", "pk"):
-        p = people.setdefault(a.person.lower(), {"name": a.person, "entries": [], "total": 0})
+        p = one(a.person)
         p["entries"].append(a)
         p["total"] += a.amount
-    return sorted(people.values(), key=lambda p: p["name"].lower())
+    for sal in StaffSalary.objects.filter(key__in=list(people)):
+        p = people[sal.key]
+        p["salary"], p["left"] = sal.monthly, sal.monthly - p["total"]
+    return sorted(people.values(), key=lambda p: (not p["entries"], p["name"].lower()))
 
 
 def advances(request):
@@ -535,8 +544,26 @@ def advances(request):
             total = sum(a.amount for a in open_)
             n = open_.update(settled_at=timezone.now(), settled_by=who)
             if n:
-                AuditLog.record("expense", f"Settled money given to {name}: ₹{total} ({n} entries), taken off the salary")
-                messages.success(request, f"Settled ₹{total:,.0f} for {name} — their balance is ₹0 now.")
+                sal = StaffSalary.objects.filter(key=name.lower()).first()
+                pay = f" — salary ₹{sal.monthly:,.0f}, paid ₹{sal.monthly - total:,.0f}" if sal else ""
+                AuditLog.record("expense", f"Settled money given to {name}: ₹{total} ({n} entries), taken off the salary{pay}")
+                messages.success(request, f"Settled ₹{total:,.0f} for {name}{pay} — their balance is ₹0 now.")
+        elif action == "salary":
+            name = request.POST.get("name", "").strip()[:60]
+            try:
+                monthly = Decimal(request.POST.get("salary", "").replace(",", "").strip() or "0")
+            except InvalidOperation:
+                monthly = Decimal(-1)
+            if name and monthly > 0:
+                pid = next((pk for pk, n in staff if n.lower() == name.lower()), None)
+                StaffSalary.objects.update_or_create(key=name.lower(), defaults={
+                    "person": name, "person_id": pid, "monthly": monthly.quantize(Decimal("0.01"))})
+                AuditLog.record("expense", f"Monthly salary of {name} noted: ₹{monthly}")
+                messages.success(request, f"Salary of {name} saved.")
+            elif name and monthly == 0:
+                StaffSalary.objects.filter(key=name.lower()).delete()
+            else:
+                messages.error(request, "Enter the monthly salary.")
         elif action == "delete" and "delete" in request.caps:
             a = StaffAdvance.objects.filter(pk=request.POST.get("pk", ""), settled_at__isnull=True).first()
             if a is not None:
@@ -551,7 +578,7 @@ def advances(request):
         g["entries"].append(a)
         g["total"] += a.amount
     return render(request, "core/staff_advances.html", {
-        "open": (open_ := advance_totals()), "grand": sum(p["total"] for p in open_),
+        "open": (open_ := advance_totals(staff)), "grand": sum(p["total"] for p in open_),
         "settled": list(settled.values())[:20], "staff": staff, "today": today(),
         "can_delete": "delete" in request.caps,
     })
