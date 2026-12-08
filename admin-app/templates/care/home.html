@@ -9,7 +9,7 @@
 <a class="c-tile g" href="{% url 'care_rooms' %}">
   <span class="c-icon c-icon-green"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6"/><path d="M17 7l-9.5 9.5"/><path d="M4 20l3.5-1 1-3.5-2.5-2.5-3.5 1-1 3.5z"/><path d="M15 14l2 2M18 11l2 2M12 17l2 2"/></svg></span>
   <span class="c-grow"><span class="c-tile-title">{{ t.clean_title }}</span>
-    {% if to_clean %}<span class="c-pill c-amber">🧹 {{ clean_sub }}</span>{% if leaving %} <span class="c-pill c-pill-out">🚪 {{ leaving_sub }}</span>{% endif %}{% else %}<span class="c-pill c-green">{{ t.clean_none }}</span>{% endif %}</span>
+    {% if to_clean %}<span class="c-pill c-amber">🧹 {{ clean_sub }}</span>{% if leaving %} <span class="c-pill c-pill-out">🚪 {{ leaving_sub }}</span>{% endif %}{% else %}<span class="c-pill c-green">{{ t.clean_none }}</span>{% endif %}{% if linen %} <span class="c-pill c-pill-linen">🛏 {{ linen_sub }}</span>{% endif %}</span>
 </a>
 <a class="c-tile g" href="{% url 'care_problem' %}">
   <span class="c-icon c-icon-orange"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span>

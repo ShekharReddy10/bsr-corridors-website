@@ -69,6 +69,7 @@ urlpatterns = [
     path("housekeeping/", care.housekeeping, name="housekeeping"),
     path("housekeeping/<int:pk>/told/", care.told, name="housekeeping_told"),
     path("housekeeping/<int:pk>/photo/", care.photo, name="housekeeping_photo"),
+    path("housekeeping/money/", care.advances, name="staff_advances"),
     path("ical/<str:token>", rooms.ical_feed, name="room_ical"),
     path("rooms/log/<int:pk>/done/", rooms.log_done, name="maintenance_done"),
     path("rooms/log/<int:pk>/delete/", rooms.log_delete, name="maintenance_delete"),

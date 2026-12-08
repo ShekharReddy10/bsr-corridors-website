@@ -165,3 +165,16 @@ button,input,textarea{font:inherit;color:inherit}
 .c-row-late .c-out-time{color:#ffb48f}
 .c-pill-skip{background:rgba(255,99,99,.18);color:#ffb3b3}
 .c-badge-skip{background:rgba(255,99,99,.25);color:#ffd0d0}
+
+/* Bedsheets, covers & duvet: every 3 nights — today's rooms stand out */
+.c-pill-linen{background:rgba(255,120,180,.22);color:#ffc4df}
+.c-linen{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:999px;font-weight:700;font-size:.92rem}
+.c-linen-due{background:rgba(255,120,180,.24);color:#ffd0e6;border:1px solid rgba(255,140,190,.55);animation:c-linen-glow 2.4s ease-in-out infinite}
+.c-linen-banner{display:flex;padding:12px 16px;border-radius:18px;font-size:1.05rem;margin:0}
+@keyframes c-linen-glow{50%{box-shadow:0 0 0 4px rgba(255,140,190,.18)}}
+@media (prefers-reduced-motion:reduce){.c-linen-due{animation:none}}
+.c-linen-pick{cursor:pointer}
+.c-linen-pick-due{border:1.5px solid rgba(255,140,190,.6)}
+.c-check{width:28px;height:28px;flex:none;accent-color:#ff8cbe}
+.c-form:has(input[name=kind][value=declined]:checked) [data-linen],
+.c-form:has(input[name=kind][value=later]:checked) [data-linen]{display:none}

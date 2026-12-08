@@ -20,11 +20,13 @@ from tickets.models import Ticket
 
 from .. import whatsapp
 from ..care_text import COOKIE, EN, LANGS, date_str, fmt, text, time_str, time_str_t
-from ..models import AuditLog, Cleaning, Room, Stay
+from ..models import AuditLog, Cleaning, Room, Stay, StaffAdvance
 from ..services import today
 from .whatsapp import MOBILE
 
 K = Cleaning.Kind
+KEEP_DAYS = 7  # cleaning records are kept this many days (today included); older ones are deleted each night
+LINEN_NIGHTS = 3  # bedsheets, covers and duvet: changed every 3 nights from the check-in or the last change
 
 # What's wrong → the ticket's type (and the words the owner reads).
 PROBLEMS = {
@@ -61,6 +63,23 @@ def _hotel_only(request, t):
 
 
 # ── Rooms and their cleaning today ──
+
+def linen_next(stay):
+    """The day the guest's bedsheets, covers and duvet are to be changed next: 3 nights after the check-in, or after
+    the last change (whenever it was — a change after 2 nights counts from then)."""
+    return (stay.linen_at or stay.check_in) + timedelta(days=LINEN_NIGHTS)
+
+
+def prune_cleanings(days: int = KEEP_DAYS) -> int:
+    """Delete cleaning records older than the last `days` days (and their photos in Drive). Run each night."""
+    old = Cleaning.objects.filter(day__lte=today() - timedelta(days=days))
+    photos = [p for p in old.exclude(photo_id="").values_list("photo_id", flat=True)]
+    n = old.delete()[0]
+    if photos:
+        from .. import gdrive
+        for p in photos:
+            gdrive.delete_file(p)
+    return n
 
 def room_states(t: dict, day=None) -> list[dict]:
     """Every active room with what it needs today: clean (after a check-out, or the daily cleaning while a guest stays),
@@ -119,12 +138,26 @@ def room_states(t: dict, day=None) -> list[dict]:
                     else t["clean_daily"])
         else:
             note = t["ready"]
-        out.append({"room": r, "k": k, "note": note, "inside": stay is not None, "stay": stay, "log": log,
+        linen = None
+        if stay is not None and not leaving and k != "skip":
+            nxt = linen_next(stay)
+            linen = {"due": nxt <= day, "next": nxt, "late": (day - nxt).days,
+                     "done": log is not None and log.kind == K.CLEANED and log.linen and log.stay_id == stay.pk}
+            if linen["done"]:
+                linen["due"] = False
+            linen["text"] = (t["linen_done"] if linen["done"] else fmt(t, "linen_late", n=linen["late"]) if linen["due"]
+                             and linen["late"] > 0 else t["linen_due"] if linen["due"]
+                             else fmt(t, "linen_next", date=f"{nxt.day} {t['months'][nxt.month - 1]}"))
+        out.append({"room": r, "k": k, "note": note, "inside": stay is not None, "stay": stay, "log": log, "linen": linen,
                     "arriving": r.pk in arriving, "daily": daily and not r.needs_cleaning, "leaves": leaves, "late": late})
     order = {"out": 0, "clean": 1, "no": 2, "done": 3, "skip": 4, "ready": 5}
     out.sort(key=lambda s: (order[s["k"]], s["leaves"] or usual, not s["arriving"], s["daily"], s["room"].sort_order,
                             s["room"].number))
     return out
+
+
+def _linen_due(state) -> bool:
+    return bool(state["linen"] and state["linen"]["due"])
 
 
 def home(request):
@@ -138,6 +171,7 @@ def home(request):
         "date": date_str(t, today()), "to_clean": (n := sum(1 for s in states if s["k"] in ("clean", "out"))),
         "clean_sub": fmt(t, "clean_sub", n=n),
         "leaving": (m := sum(1 for s in states if s["k"] == "out")), "leaving_sub": t["checkout_one"] if m == 1 else fmt(t, "checkouts_today", n=m),
+        "linen": (q := sum(1 for s in states if _linen_due(s))), "linen_sub": f"{q} · {t['linen_count']}",
         "mine": [(x, _status(t, x)) for x in mine],
     })
 
@@ -158,7 +192,7 @@ def rooms(request):
     tab = request.GET.get("tab", "clean")
     if tab not in ("clean", "done", "all"):
         tab = "clean"
-    shown = [s for s in states if tab == "all" or (tab == "clean" and s["k"] in ("clean", "out"))
+    shown = [s for s in states if tab == "all" or (tab == "clean" and (s["k"] in ("clean", "out") or _linen_due(s)))
              or (tab == "done" and s["k"] in ("done", "no"))]
     return render(request, "care/rooms.html", {
         "t": t, "tab": tab, "states": shown,
@@ -198,13 +232,18 @@ def room(request, pk):
         if request.FILES.get("photo"):
             from .photos import store
             photo_id = store(request, request.FILES["photo"], "cleaning", f"Room {r.number} cleaned {at:%Y-%m-%d %H%M}")[0]
+        linen = kind == K.CLEANED and stay is not None and bool(request.POST.get("linen"))
         Cleaning.objects.create(room=r, stay=stay, kind=kind, reason=reason, at=at, by_id=request.user.pk,
-                                by=_name(request.user)[:60], photo_id=photo_id,
+                                by=_name(request.user)[:60], photo_id=photo_id, linen=linen,
                                 note=request.POST.get("note", "").strip()[:200])
         if kind == K.CLEANED:
             Room.objects.filter(pk=r.pk).update(needs_cleaning=False)
+        if linen:
+            Stay.objects.filter(pk=stay.pk).update(linen_at=timezone.localdate(at))
         words = {K.CLEANED: "cleaned", K.DECLINED: f"not cleaned — {Cleaning.Reason(reason).label.lower()}",
                  K.LATER: "to be cleaned later"}[kind]
+        if linen:
+            words += " · bedsheets, covers & duvet changed"
         AuditLog.record("rooms", f"{r} {words} ({at:%I:%M %p})", stay=stay)
         icon = {K.CLEANED: "✓", K.DECLINED: "✋", K.LATER: "⏳"}[kind]
         tickets.tell_owners(request.item, request.user,
@@ -283,13 +322,17 @@ def sent(request, pk):
 def _day(request):
     from django.utils.dateparse import parse_date
     d = parse_date(request.GET.get("d", "") or "") or today()
-    return min(d, today())
+    return max(min(d, today()), _oldest())
+
+
+def _oldest():
+    """The first day still kept (cleaning records older than KEEP_DAYS days are deleted)."""
+    return today() - timedelta(days=KEEP_DAYS - 1)
 
 
 def _strip(t, d, make_url) -> list[dict]:
-    """Seven days to tap: the week up to today, or up to the day picked when it's older."""
-    end = today() if (today() - d).days < 7 else d + timedelta(days=3)
-    days = [end - timedelta(days=i) for i in range(6, -1, -1)]
+    """The days kept, to tap: the last seven, up to today."""
+    days = [today() - timedelta(days=i) for i in range(KEEP_DAYS - 1, -1, -1)]
     return [{"d": x, "num": x.day, "on": x == d, "url": make_url(x),
              "top": t["today"] if x == today() else t["days"][x.weekday()]} for x in days]
 
@@ -326,7 +369,7 @@ def history(request):
         "t": t, "rows": rows, "day": d, "strip": _strip(t, d, lambda x: f"{base}?d={x:%Y-%m-%d}"),
         "title": t["today"] if d == today() else t["yesterday"] if d == today() - timedelta(days=1) else t["days"][d.weekday()],
         "sub": date_str(t, d),
-        "prev": f"{base}?d={d - timedelta(days=1):%Y-%m-%d}",
+        "prev": f"{base}?d={d - timedelta(days=1):%Y-%m-%d}" if d > _oldest() else "",
         "next": f"{base}?d={d + timedelta(days=1):%Y-%m-%d}" if d < today() else "",
         "count": {k: sum(1 for r in rows if r["k"] == k) for k in ("c", "n", "p", "l")},
     })
@@ -340,6 +383,8 @@ def _cleaning_row(t, c) -> dict:
         note = t[REASONS.get(c.reason, "r_no")]
     else:
         note = t["daily_clean"] if c.stay_id else t["after_out"]
+    if c.linen:
+        note += " · 🛏 " + t["linen_done"]
     if c.photo_id:
         note += " · 📷"
     return {"at": timezone.localtime(c.at), "k": k, "room": c.room.number, "icon": icon, "label": label, "note": note,
@@ -402,7 +447,7 @@ def housekeeping(request):
     return render(request, "core/housekeeping.html", {
         "rows": rows, "day": d, "strip": _strip(t, d, lambda x: f"{base}?d={x:%Y-%m-%d}{keep}"),
         "title": "Today" if d == today() else f"{d:%A}", "people": sorted(people.items(), key=lambda p: p[1]),
-        "who": who_id, "prev": f"{base}?d={d - timedelta(days=1):%Y-%m-%d}{keep}",
+        "who": who_id, "prev": f"{base}?d={d - timedelta(days=1):%Y-%m-%d}{keep}" if d > _oldest() else "",
         "next": f"{base}?d={d + timedelta(days=1):%Y-%m-%d}{keep}" if d < today() else "",
         "count": {k: sum(1 for r in rows if r["k"] == k) for k in ("c", "n", "p", "l")},
         "leaving": [s for s in states if s["k"] == "out"],
@@ -419,6 +464,8 @@ def housekeeping(request):
         }),  # filled in on the page (json_script)
         "reason_choices": [(k, Cleaning.Reason(k).label) for k in GUEST_REASONS],
         "url_base": base,
+        "linen_due": [s for s in states if _linen_due(s)],
+        "advances": advance_totals() if "expenses" in request.caps else None,
     })
 
 
@@ -438,3 +485,73 @@ def photo(request, pk):
     if not c.photo_id:
         raise Http404
     return files.response(gdrive.fetch(c.photo_id), f"Room {c.room.number} {c.day:%Y-%m-%d}.jpg")
+
+
+# ── Money given to staff (taken off their salary): noted through the month, settled at salary time ──
+
+def _advance_people(request) -> list[tuple[int, str]]:
+    return sorted(((m.user_id, _name(m.user)) for m in Membership.objects.filter(
+        item=request.item, role=Membership.Role.CARETAKER).select_related("user")), key=lambda p: p[1].lower())
+
+
+def advance_totals() -> list[dict]:
+    """Each person with money still open (not settled): their entries and the total."""
+    people: dict[str, dict] = {}
+    for a in StaffAdvance.objects.filter(settled_at__isnull=True).order_by("day", "pk"):
+        p = people.setdefault(a.person.lower(), {"name": a.person, "entries": [], "total": 0})
+        p["entries"].append(a)
+        p["total"] += a.amount
+    return sorted(people.values(), key=lambda p: p["name"].lower())
+
+
+def advances(request):
+    from decimal import Decimal, InvalidOperation
+
+    from django.utils.dateparse import parse_date
+    staff = _advance_people(request)
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        who = _name(request.user)[:60]
+        if action == "add":
+            pid = request.POST.get("person", "")
+            person = next((n for pk, n in staff if str(pk) == pid), None) or request.POST.get("other", "").strip()[:60]
+            try:
+                amount = Decimal(request.POST.get("amount", "").replace(",", "").strip())
+            except InvalidOperation:
+                amount = Decimal(0)
+            day = parse_date(request.POST.get("day", "") or "") or today()
+            if not person or amount <= 0:
+                messages.error(request, "Pick who you gave it to and enter the amount.")
+                return redirect("staff_advances")
+            a = StaffAdvance.objects.create(person=person, person_id=int(pid) if pid.isdigit() else None,
+                                            amount=amount.quantize(Decimal("0.01")), day=min(day, today()),
+                                            reason=request.POST.get("reason", "").strip()[:200], by=who)
+            AuditLog.record("expense", f"Money given to {a.person}: ₹{a.amount} on {a.day:%d-%m-%Y}"
+                                       f"{' — ' + a.reason if a.reason else ''}")
+            messages.success(request, f"Noted: ₹{a.amount:,.0f} given to {a.person}.")
+        elif action == "settle":
+            name = request.POST.get("name", "")
+            open_ = StaffAdvance.objects.filter(settled_at__isnull=True, person__iexact=name)
+            total = sum(a.amount for a in open_)
+            n = open_.update(settled_at=timezone.now(), settled_by=who)
+            if n:
+                AuditLog.record("expense", f"Settled money given to {name}: ₹{total} ({n} entries), taken off the salary")
+                messages.success(request, f"Settled ₹{total:,.0f} for {name} — their balance is ₹0 now.")
+        elif action == "delete" and "delete" in request.caps:
+            a = StaffAdvance.objects.filter(pk=request.POST.get("pk", ""), settled_at__isnull=True).first()
+            if a is not None:
+                a.delete()
+                AuditLog.record("expense", f"Deleted money given to {a.person}: ₹{a.amount} on {a.day:%d-%m-%Y}")
+                messages.success(request, "Entry deleted.")
+        return redirect("staff_advances")
+    settled: dict[tuple, dict] = {}
+    for a in StaffAdvance.objects.filter(settled_at__isnull=False).order_by("-settled_at", "day")[:200]:
+        g = settled.setdefault((a.person.lower(), a.settled_at), {"name": a.person, "at": a.settled_at,
+                                                                  "by": a.settled_by, "entries": [], "total": 0})
+        g["entries"].append(a)
+        g["total"] += a.amount
+    return render(request, "core/staff_advances.html", {
+        "open": (open_ := advance_totals()), "grand": sum(p["total"] for p in open_),
+        "settled": list(settled.values())[:20], "staff": staff, "today": today(),
+        "can_delete": "delete" in request.caps,
+    })

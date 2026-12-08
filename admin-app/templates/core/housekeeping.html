@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Housekeeping{% endblock %}
-{% block content %}
+{% load bsr %}{% block content %}
 <div class="page-head">
   <div><h1>Housekeeping</h1>
   <p class="muted">Rooms cleaned, guests who said no, and problems the caretakers reported — day by day.</p></div>
@@ -12,7 +12,7 @@
     {% for pk, name in people %}<a class="chip{% if who == pk %} chip-on{% endif %}" href="{{ url_base }}?d={{ day|date:'Y-m-d' }}&amp;by={{ pk }}" {% if who == pk %}aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}
   </div>{% endif %}
   <nav class="hk-days" aria-label="Day">
-    <a class="hk-arrow" href="{{ prev }}" aria-label="Day before">‹</a>
+    {% if prev %}<a class="hk-arrow" href="{{ prev }}" aria-label="Day before">‹</a>{% endif %}
     {% for x in strip %}<a class="hk-day" href="{{ x.url }}" {% if x.on %}aria-current="date"{% endif %}><small>{% if x.top == 'Today' %}Today{% else %}{{ x.d|date:'D' }}{% endif %}</small><b>{{ x.num }}</b></a>{% endfor %}
     {% if next %}<a class="hk-arrow" href="{{ next }}" aria-label="Next day">›</a>{% endif %}
   </nav>
@@ -24,8 +24,10 @@
     <span><b class="hk-p">{{ count.p }}</b> problems</span>
   </div>
 </section>
-{% if leaving or pending or skipped %}<section class="card">
+{% if leaving or pending or skipped or linen_due %}<section class="card">
   <h2>Still to clean now</h2>
+  {% if linen_due %}<p class="small muted">Bedsheets, covers &amp; duvet — change today (every 3 nights)</p>
+  <div class="hk-chips">{% for s in linen_due %}<a class="chip hk-linen" href="{% url 'stay_detail' s.stay.pk %}" title="{{ s.stay.guest.name }} · last changed {% if s.stay.linen_at %}{{ s.stay.linen_at|date:'j M' }}{% else %}never (check-in {{ s.stay.check_in|date:'j M' }}){% endif %}">🛏 {{ s.room.number }}{% if s.linen.late > 0 %} · {{ s.linen.late }} day{{ s.linen.late|pluralize }} late{% endif %}</a>{% endfor %}</div>{% endif %}
   {% if leaving %}<p class="small muted">Check-outs today (not left yet)</p>
   <div class="hk-chips">{% for s in leaving %}<a class="chip hk-out{% if s.late %} hk-late{% endif %}" href="{% url 'stay_detail' s.stay.pk %}">🚪 {{ s.room.number }} · {% if s.late %}late {% endif %}{{ s.leaves|time:"g:i A" }}</a>{% endfor %}</div>{% endif %}
   {% if pending_out %}<p class="small muted">After check-out</p>
@@ -34,6 +36,11 @@
   <div class="hk-chips">{% for s in pending_daily %}<a class="chip" href="{% url 'stay_detail' s.stay.pk %}" title="Open the stay — e.g. to stop cleaning if the guest asks">🛏 {{ s.room.number }}</a>{% endfor %}</div>{% endif %}
   {% if skipped %}<p class="small muted">No cleaning — guest asked (until further notice)</p>
   <div class="hk-chips">{% for s in skipped %}<a class="chip hk-skip" href="{% url 'stay_detail' s.stay.pk %}">🚫 {{ s.room.number }}</a>{% endfor %}</div>{% endif %}
+</section>{% endif %}
+{% if advances is not None %}<section class="card hk-money">
+  <div class="hk-money-head"><h2>Money given to staff</h2><a class="btn btn-outline btn-sm" href="{% url 'staff_advances' %}">{% if advances %}Add / settle{% else %}Note money given{% endif %}</a></div>
+  {% if advances %}<ul class="hk-money-list">{% for p in advances %}<li><span>{{ p.name }} <span class="muted small">· {{ p.entries|length }} entr{{ p.entries|length|pluralize:"y,ies" }}</span></span><b>{{ p.total|rupees }}</b></li>{% endfor %}</ul>
+  {% else %}<p class="muted small">Nothing to take off a salary right now.</p>{% endif %}
 </section>{% endif %}
 <section class="card">
   {% for r in rows %}

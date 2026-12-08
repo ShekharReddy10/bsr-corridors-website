@@ -76,6 +76,11 @@ def backup_hook(request):
         try:
             with current.using(item):
                 services.add_recurring_expenses()
+                try:  # cleaning records: only the last 7 days are kept
+                    from .care import prune_cleanings
+                    prune_cleanings()
+                except Exception:
+                    pass
                 if item.kind == "hotel":
                     try:  # booking sites' calendars → blocked nights (never stops the backup)
                         from .. import ical

@@ -202,6 +202,9 @@ class Stay(models.Model):
     no_cleaning = models.BooleanField("No cleaning until further notice", default=False)
     no_cleaning_since = models.DateTimeField(null=True, blank=True)
     no_cleaning_by = models.CharField(max_length=60, blank=True)
+    # Bedsheets, covers and duvet: changed on this day (the caretaker ticks it when cleaning). Every 3 nights from the
+    # check-in, then 3 nights from the last change — see linen_due().
+    linen_at = models.DateField("Linen last changed", null=True, blank=True)
     # Self check-in: the guest sent their ID proofs from the link (when; who the hotel told)
     self_checkin_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Left on the day they arrived: their night is still theirs (charged, invoiced), but the room is free again from
@@ -708,6 +711,7 @@ class Cleaning(models.Model):
     by = models.CharField("Done by", max_length=60, blank=True)
     photo_id = models.CharField(max_length=100, blank=True)  # in the property's Google Drive
     note = models.CharField(max_length=200, blank=True)
+    linen = models.BooleanField("Changed bedsheets, covers & duvet", default=False)
     guest_told_at = models.DateTimeField(null=True, blank=True)
     guest_told_by = models.CharField(max_length=60, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -722,3 +726,25 @@ class Cleaning(models.Model):
     def save(self, *args, **kwargs):
         self.day = timezone.localdate(self.at)
         super().save(*args, **kwargs)
+
+
+class StaffAdvance(models.Model):
+    """Money given to a staff member (a caretaker) for their own needs, taken off their salary. Open until the owner
+    settles at salary time; settled entries stay as history."""
+
+    person = models.CharField("Given to", max_length=60)
+    person_id = models.PositiveIntegerField(null=True, blank=True)  # the login (main database), when a caretaker
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    day = models.DateField("Date", default=timezone.localdate)
+    reason = models.CharField(max_length=200, blank=True)
+    by = models.CharField("Noted by", max_length=60, blank=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+    settled_by = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "staff_advances"
+        ordering = ["-day", "-pk"]
+
+    def __str__(self):
+        return f"{self.person} ₹{self.amount} {self.day:%d-%m-%Y}"

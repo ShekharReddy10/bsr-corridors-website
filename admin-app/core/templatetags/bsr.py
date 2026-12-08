@@ -16,6 +16,12 @@ def inr(value):
     if _hidden() and value not in (None, ""):
         from cluster.money import HIDDEN
         return HIDDEN
+    return rupees(value)
+
+
+@register.filter
+def rupees(value):
+    """Like inr, never hidden: small sums that aren't the property's revenue (money given to staff)."""
     try:
         n = int(Decimal(value).quantize(Decimal("1")))
     except (InvalidOperation, TypeError, ValueError):

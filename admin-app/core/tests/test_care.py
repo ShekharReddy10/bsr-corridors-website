@@ -423,3 +423,127 @@ class NameAndBackTests(TestCase):
         self.assertIn('href="/calendar/"', self.client.get("/properties/tickets/updates/").content.decode())
         self.client.get("/stays/", HTTP_ACCEPT="*/*")  # a fetch: not remembered
         self.assertIn('href="/calendar/"', self.client.get("/properties/tickets/").content.decode())
+
+
+class LinenTests(TestCase):
+    """Bedsheets, covers & duvet: every 3 nights from the check-in, then from the last change."""
+
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+        self.client.login(username="raju", password=PW)
+
+    def staying(self, since, number="102", nights=6):
+        s = stay(make_guest("Arjun", phone=f"+91 98765 1111{since}"), self.rooms[number], -since, nights)
+        services.check_in(s)
+        return s
+
+    def test_due_three_nights_after_check_in(self):
+        self.staying(2)
+        self.assertNotIn("Change bedsheets", self.client.get("/care/rooms/?tab=all").content.decode())
+        Stay.objects.all().delete()
+        self.staying(3)
+        page = self.client.get("/care/rooms/").content.decode()
+        self.assertIn("Change bedsheets, covers &amp; duvet today", page)
+        self.assertIn("Bedsheets to change", self.client.get("/care/").content.decode())
+
+    def test_change_counts_from_the_last_change(self):
+        s = self.staying(5)
+        self.assertIn("Bedsheets due 2 days ago", self.client.get("/care/rooms/").content.decode())
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "cleaned", "linen": "1"})
+        s.refresh_from_db()
+        self.assertEqual(s.linen_at, timezone.localdate())
+        self.assertTrue(Cleaning.objects.get().linen)
+        page = self.client.get("/care/rooms/?tab=all").content.decode()
+        self.assertNotIn("Change bedsheets", page)
+        self.assertIn("Bedsheets, covers &amp; duvet changed", page)
+        # changed early, after 2 nights: the next one is 3 nights from then
+        Stay.objects.filter(pk=s.pk).update(linen_at=timezone.localdate() - timedelta(days=2))
+        Cleaning.objects.all().delete()
+        nxt = timezone.localdate() + timedelta(days=1)
+        self.assertIn(f"Next bedsheet change: {nxt.day}", self.client.get(f"/care/rooms/{self.rooms['102'].pk}/").content.decode())
+
+    def test_not_ticked_or_not_cleaned_keeps_it_due(self):
+        s = self.staying(3)
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "cleaned"})
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "declined", "linen": "1"})
+        s.refresh_from_db()
+        self.assertIsNone(s.linen_at)
+        self.assertIn("Change bedsheets", self.client.get("/care/rooms/").content.decode())
+
+    def test_owner_sees_rooms_to_change(self):
+        self.staying(4)
+        self.client.login(username="satish", password=PW)
+        page = self.client.get("/housekeeping/").content.decode()
+        self.assertIn("Bedsheets, covers &amp; duvet — change today", page)
+        self.assertIn("1 day late", page)
+
+
+class CleaningKeptSevenDaysTests(TestCase):
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        _, _, self.rooms = make_rooms()
+
+    def test_older_records_are_deleted(self):
+        from core.views.care import prune_cleanings
+        now = timezone.now()
+        for days in (0, 6, 7, 30):
+            Cleaning.objects.create(room=self.rooms["101"], kind="cleaned", at=now - timedelta(days=days))
+        self.assertEqual(prune_cleanings(), 2)
+        self.assertEqual(sorted((timezone.localdate() - c.day).days for c in Cleaning.objects.all()), [0, 6])
+
+    def test_day_picker_stops_at_seven_days(self):
+        self.client.login(username="satish", password=PW)
+        old = timezone.localdate() - timedelta(days=20)
+        r = self.client.get(f"/housekeeping/?d={old:%Y-%m-%d}")
+        self.assertEqual(r.context["day"], timezone.localdate() - timedelta(days=6))
+        self.assertEqual(r.context["prev"], "")
+
+
+class StaffMoneyTests(TestCase):
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        self.client.login(username="satish", password=PW)
+
+    def add(self, amount, reason="", **kw):
+        return self.client.post("/housekeeping/money/", {"action": "add", "person": str(self.raju.pk), "amount": amount,
+                                                         "reason": reason, **kw})
+
+    def test_note_total_and_settle(self):
+        from core.models import StaffAdvance
+        self.assertRedirects(self.add("500", "medicine"), "/housekeeping/money/", fetch_redirect_response=False)
+        y = timezone.localdate() - timedelta(days=1)
+        self.add("1,200", "bus fare home", day=f"{y:%Y-%m-%d}")
+        a = StaffAdvance.objects.get(reason="bus fare home")
+        self.assertEqual((a.person, a.person_id, a.day, a.by), ("Raju", self.raju.pk, y, "Satish"))
+        page = self.client.get("/housekeeping/money/").content.decode()
+        self.assertIn("₹1,700", page)
+        self.assertIn("₹1,700", self.client.get("/housekeeping/").content.decode())
+        self.client.post("/housekeeping/money/", {"action": "settle", "name": "Raju"})
+        self.assertFalse(StaffAdvance.objects.filter(settled_at__isnull=True).exists())
+        page = self.client.get("/housekeeping/money/").content.decode()
+        self.assertIn("Nothing given since the last settle", page)
+        self.assertIn("settled", page)
+        self.add("300", "food")  # a new period starts from ₹0
+        self.assertIn("₹300", self.client.get("/housekeeping/").content.decode())
+
+    def test_bad_amount_is_not_saved(self):
+        from core.models import StaffAdvance
+        self.add("abc")
+        self.add("-5")
+        self.assertFalse(StaffAdvance.objects.exists())
+
+    def test_someone_else_by_name(self):
+        from core.models import StaffAdvance
+        self.client.post("/housekeeping/money/", {"action": "add", "person": "other", "other": "Lakshmi", "amount": "200"})
+        self.assertEqual(StaffAdvance.objects.get().person, "Lakshmi")
+
+    def test_desk_and_caretaker_cannot_see_it(self):
+        person("desk", Membership.Role.DESK)
+        self.client.login(username="desk", password=PW)
+        self.assertNotEqual(self.client.get("/housekeeping/money/").status_code, 200)
+        self.assertNotIn("Money given to staff", self.client.get("/housekeeping/").content.decode())
+        self.client.login(username="raju", password=PW)
+        self.assertNotEqual(self.client.get("/housekeeping/money/").status_code, 200)

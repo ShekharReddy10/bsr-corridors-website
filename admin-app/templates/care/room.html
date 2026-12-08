@@ -3,6 +3,7 @@
 {% block back %}{% url 'care_rooms' as back %}{% include "care/_back.html" with href=back %}{% endblock %}
 {% block head %}<div class="c-roomhead"><span class="c-badge c-badge-{{ state.k|default:'clean' }} c-badge-lg">{{ r.number }}</span><div><div class="c-strong c-big">{{ r.room_type.name }}</div><div class="c-note">{{ state.note }}</div></div></div>{% endblock %}
 {% block content %}
+{% if state.linen.due %}<div class="c-linen c-linen-due c-linen-banner">🛏 {{ state.linen.text }}</div>{% endif %}
 {% if state.k == 'skip' %}<div class="c-msg c-msg-error">🚫 {{ t.skip_pill }} — {{ t.skip_note }}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="c-form" data-care-room>
   {% csrf_token %}
@@ -16,6 +17,10 @@
     </div>
     <label class="c-choice g c-choice-later"><input type="radio" name="kind" value="later"><span class="c-ci">⏳</span><span class="c-grow"><span class="c-strong c-big">{{ t.k_later }}</span><span class="c-note">{{ t.k_later_sub }}</span></span></label>
   </fieldset>
+  {% if state.linen %}<label class="c-line g c-linen-pick{% if state.linen.due %} c-linen-pick-due{% endif %}" data-linen>
+    <input type="checkbox" name="linen" value="1" class="c-check">
+    <span class="c-grow"><span class="c-strong">🛏 {{ t.linen_box }}</span><span class="c-note">{% if state.linen.done %}✓ {{ state.linen.text }}{% elif state.linen.due %}{{ t.linen_sub }}{% else %}{{ state.linen.text }}{% endif %}</span></span>
+  </label>{% endif %}
   <div class="c-line g">
     <span class="c-ci c-ci-small">🕒</span>
     <span class="c-grow"><span class="c-dim">{{ t.time }}</span>

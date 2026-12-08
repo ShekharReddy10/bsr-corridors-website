@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% load bsr %}
+{% block title %}Money given to staff{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Money given to staff</h1>
+  <p class="muted">Note money you give a caretaker for their own needs. At salary time, take the total off the salary and tap Settle — their balance goes back to ₹0.</p></div>
+  <a class="btn btn-ghost" href="{% url 'housekeeping' %}">Housekeeping</a>
+</div>
+<form method="post" class="card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="add">
+  <h2>Note money given</h2>
+  <div class="form-grid">
+    <div class="field"><label for="adv-person">Given to</label>
+      <select id="adv-person" name="person" data-adv-person>
+        {% for pk, name in staff %}<option value="{{ pk }}">{{ name }}</option>{% endfor %}
+        <option value="other" {% if not staff %}selected{% endif %}>Someone else…</option>
+      </select></div>
+    <div class="field" data-adv-other {% if staff %}hidden{% endif %}><label for="adv-other">Name</label><input id="adv-other" name="other" maxlength="60" autocomplete="off"></div>
+    <div class="field"><label for="adv-amount">Amount (₹)</label><input id="adv-amount" name="amount" inputmode="decimal" required placeholder="500"></div>
+    <div class="field"><label for="adv-day">Date</label><input id="adv-day" type="date" name="day" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}"></div>
+    <div class="field"><label for="adv-reason">Reason</label><input id="adv-reason" name="reason" maxlength="200" placeholder="e.g. medicine, bus fare home, festival"></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">Save</button></div>
+</form>
+
+<section class="card">
+  <div class="adv-total"><h2>To take off salaries</h2><b class="money-big">{{ grand|rupees }}</b></div>
+  {% for p in open %}
+  <div class="adv-person">
+    <div class="adv-person-head"><h3>{{ p.name }}</h3>
+      <span><b>{{ p.total|rupees }}</b>
+      <form method="post" class="inline-form" data-confirm="Settle {{ p.total|rupees }} for {{ p.name }}? Do this when you've taken it off their salary — the balance goes back to ₹0 (the entries are kept below as history).">{% csrf_token %}<input type="hidden" name="action" value="settle"><input type="hidden" name="name" value="{{ p.name }}"><button class="btn btn-primary btn-sm">Settle</button></form></span></div>
+    <ul class="adv-rows">{% for a in p.entries %}
+      <li><span class="muted">{{ a.day|date:'j M' }}</span><span>{{ a.reason|default:"—" }}</span><b class="num">{{ a.amount|rupees }}</b>
+        {% if can_delete %}<form method="post" data-confirm="Delete this entry ({{ a.amount|rupees }}, {{ a.day|date:'j M' }})?">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ a.pk }}"><button class="btn btn-ghost btn-sm">Delete</button></form>{% endif %}</li>
+    {% endfor %}</ul>
+  </div>
+  {% empty %}<p class="muted">Nothing given since the last settle.</p>{% endfor %}
+</section>
+
+{% if settled %}<section class="card">
+  <h2>Settled</h2>
+  {% for g in settled %}
+  <details class="adv-done adv-person">
+    <summary><b>{{ g.name }}</b> · {{ g.total|rupees }} <span class="muted small">· settled {{ g.at|date:'j M Y' }}{% if g.by %} by {{ g.by }}{% endif %}</span></summary>
+    <ul class="adv-rows">{% for a in g.entries %}<li><span class="muted">{{ a.day|date:'j M' }}</span><span>{{ a.reason|default:"—" }}</span><b class="num">{{ a.amount|rupees }}</b></li>{% endfor %}</ul>
+  </details>
+  {% endfor %}
+</section>{% endif %}
+<script>
+(function () {
+  var sel = document.querySelector("[data-adv-person]"), other = document.querySelector("[data-adv-other]");
+  if (!sel || !other) return;
+  sel.addEventListener("change", function () { other.hidden = sel.value !== "other"; if (!other.hidden) other.querySelector("input").focus(); });
+})();
+</script>
+{% endblock %}
