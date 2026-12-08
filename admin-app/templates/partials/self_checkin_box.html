@@ -11,7 +11,7 @@ date of birth and age (21+), ID type. The files themselves are the ID files belo
     {% for s in sc_slots %}
     <li><div class="sc-row"><b>{% if s.named %}{{ s.person }}{% else %}Guest {{ s.n }}{% endif %}</b>
       <span class="muted small">{{ s.files|length }} file{{ s.files|length|pluralize }}{% if s.done %} <span class="sc-ok">✓</span>{% endif %}</span></div>
-      <div class="small">{% if s.dob %}<span class="{% if not s.ok_age %}warn{% endif %}">DOB {{ s.dob|date:"d-m-Y" }} · age {{ s.age }}{% if not s.ok_age %} ⚠ under {{ sc_min_age|default:21 }}{% endif %}</span> · {{ s.id_type_label }}{% else %}<span class="muted">no date of birth yet</span>{% endif %}</div></li>
+      <div class="small">{% if s.dob %}<span class="{% if not s.ok_age %}warn{% endif %}">DOB {{ s.dob|date:"d-m-Y" }} · age {{ s.age }}{% if not s.ok_age %} ⚠ under {{ sc_min_age|default:21 }}{% endif %}</span> · {{ s.id_type_label }}{% elif s.on_record_only %}<span class="warn">ID on record verified · no date of birth saved — check the age on the ID</span>{% else %}<span class="muted">no date of birth yet</span>{% endif %}</div></li>
     {% endfor %}
   </ul>
   {% endif %}

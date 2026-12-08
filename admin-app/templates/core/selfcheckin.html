@@ -61,8 +61,6 @@
       <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ s.person }}">
       <p>🪪 We have <b>{{ s.person }}</b>’s ID from your earlier stay ({{ s.earlier.0.created_at|date:"d M Y" }}). <b>Please verify</b> it’s yours and still valid — tap to see it full size:</p>
       <div class="sc-files">{% for p in s.earlier %}<div class="sc-file">{% include "partials/sc_thumb.html" %}</div>{% endfor %}</div>
-      {% if not s.dob %}<label class="field">Date of birth (as on the ID)<input type="date" name="dob" max="{{ today|date:'Y-m-d' }}" required></label>{% endif %}
-      {% if s.n == 1 and not stay.guest.address %}<label class="field">Address (as on the ID)<textarea name="address" rows="2" required></textarea></label>{% endif %}
       <button class="btn btn-primary sc-btn">✓ Yes, it’s still valid — use it</button>
     </form>
     {% endif %}

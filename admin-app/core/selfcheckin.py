@@ -77,8 +77,15 @@ class Slot:
         return self.age is not None and self.age >= MIN_AGE
 
     @property
+    def on_record_only(self) -> bool:
+        """Verified the ID on record from an earlier stay (nothing new sent): the hotel already has it."""
+        return bool(self.files) and all(getattr(p, "_earlier", False) for p in self.files)
+
+    @property
     def done(self) -> bool:
-        return bool(self.files) and self.ok_age and self.named
+        """ID sent and 21+ — or, verifying the ID on record without a date of birth saved, the desk checks the age
+        on the ID itself (never asked again for what the photo already shows)."""
+        return bool(self.files) and self.named and (self.ok_age or (self.dob is None and self.on_record_only))
 
 
 def slots(stay: Stay) -> list[Slot]:
@@ -102,6 +109,8 @@ def slots(stay: Stay) -> list[Slot]:
     for s in out:
         mine = by_person.get(s.person, [])
         s.files = [p for p in mine if p.pk in used]
+        for p in s.files:
+            p._earlier = p.stay_id != stay.pk
         s.earlier = [p for p in mine if p.pk not in used] if s.named else []
         s.age = age_on(s.dob, stay.check_in)
     return out

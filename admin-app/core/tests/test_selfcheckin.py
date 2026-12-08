@@ -122,6 +122,7 @@ class SelfCheckinTests(TestCase):
         slots = sc.slots(later)
         self.assertTrue(all(s.done for s in slots), [(s.person, s.files, s.age) for s in slots])
         self.assertEqual(IdPhoto.objects.count(), 2)  # nothing uploaded again
+
         # Deleting the earlier ID from the new stay only unticks it (the old stay keeps its record)
         p = slots[0].files[0]
         self.guest.post(url, {"action": "delete", "photo": p.pk})
@@ -174,6 +175,23 @@ class SelfCheckinTests(TestCase):
         self.assertEqual(drivequeue.drain(), 1)
         self.assertEqual(IdPhoto.objects.get().file_id, "drive-9")
 
+
+    def test_verifying_id_on_record_never_asks_birth_date_or_address_again(self):
+        self.save(1, [photo("red")])
+        Stay.objects.filter(pk=self.s.pk).update(status=Stay.Status.CHECKED_OUT)
+        type(self.g).objects.filter(pk=self.g.pk).update(dob=None, address="")  # saved before birth dates were kept
+        later = stay(self.g, self.rooms["102"], 10, 2, num_guests=1)
+        url = f"/checkin/{sc.token(later)}/"
+        page = self.guest.get(url).content.decode()
+        verify = page.split('class="sc-verify"')[1].split("</form>")[0]
+        self.assertNotIn('name="dob"', verify)
+        self.assertNotIn('name="address"', verify)
+        r = self.guest.post(url, {"action": "use", "n": 1, "person": "Bindu"}, follow=True)
+        self.assertContains(r, "is used for this stay")
+        later = Stay.objects.select_related("guest").get(pk=later.pk)
+        self.assertTrue(sc.slots(later)[0].done)
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(f"/stays/{later.pk}/"), "check the age on the ID")
 
 class BackgroundThreadTests(TransactionTestCase):
     """The real thing: the request commits, a background thread puts the file in Drive."""

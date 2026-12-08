@@ -77,8 +77,9 @@ def _slot(request, stay):
     return next((s for s in all_slots if s.n == n), None), all_slots
 
 
-def _details(request, stay, slot, all_slots) -> bool:
-    """Name (guest 2…), ID type, date of birth (21+), address (main guest). Saved; False (and told why) if wrong."""
+def _details(request, stay, slot, all_slots, verifying: bool = False) -> bool:
+    """Name (guest 2…), ID type, date of birth (21+), address (main guest). Saved; False (and told why) if wrong.
+    Verifying the ID on record: date of birth and address aren't asked — they're on the ID the hotel already has."""
     name = " ".join(request.POST.get("name", "").split())[:120] if slot.n > 1 else slot.person
     if slot.n > 1 and not name:
         messages.error(request, f"Guest {slot.n}: please type their name (as on the ID).")
@@ -86,12 +87,15 @@ def _details(request, stay, slot, all_slots) -> bool:
     if slot.n > 1 and any(s.person.lower() == name.lower() for s in all_slots if s.n != slot.n):
         messages.error(request, f"{name} is already on this booking — please type guest {slot.n}’s own name.")
         return False
-    dob, problem = _dob(request, slot)
+    if verifying and not request.POST.get("dob"):
+        dob, problem = slot.dob, ""
+    else:
+        dob, problem = _dob(request, slot)
     if problem:
         messages.error(request, f"{name}: {problem}")
         return False
     age = sc.age_on(dob, stay.check_in)
-    if age < sc.MIN_AGE:
+    if age is not None and age < sc.MIN_AGE:
         messages.error(request, f"{name}: all guests must be {sc.MIN_AGE} or older (hotel policy) — "
                                 f"please call the hotel.")
         return False
@@ -101,7 +105,7 @@ def _details(request, stay, slot, all_slots) -> bool:
     if slot.n == 1:
         g = stay.guest
         address = request.POST.get("address", "").strip()
-        if not (address or g.address.strip()):
+        if not (address or g.address.strip() or verifying):
             messages.error(request, f"{name}: please type your address (as on the ID).")
             return False
         g.dob, g.id_type = dob, id_type
@@ -180,7 +184,7 @@ def _use(request, stay):
         slot.dob = slot.dob or (StayGuest.objects.filter(stay__guest=stay.guest, name__iexact=person, dob__isnull=False)
                                 .order_by("-pk").values_list("dob", flat=True).first())
     with atomic():
-        if not _details(request, stay, slot, all_slots):
+        if not _details(request, stay, slot, all_slots, verifying=True):
             return
         for p in earlier:
             _link(stay, p)
