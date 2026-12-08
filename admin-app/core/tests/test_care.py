@@ -397,3 +397,29 @@ class StaySearchNewBookingTests(TestCase):
             self.assertEqual(page.count(f"/stays/new/?guest={self.g.pk}"), 2)  # in each of her stay cards
         form = self.client.get(f"/stays/new/?guest={self.g.pk}").content.decode()
         self.assertIn(f'value="{self.g.pk}"', form)  # same guest, not a new one
+
+
+class NameAndBackTests(TestCase):
+    """Today greets by first name (never the login name); the group's ticket pages lead back to the property page."""
+
+    def setUp(self):
+        self.owner = person("satishk", Membership.Role.OWNER, "")
+        make_rooms()
+        self.client.login(username="satishk", password=PW)
+
+    def test_greeting_uses_first_name_never_username(self):
+        page = self.client.get("/").content.decode()
+        self.assertNotIn("satishk", page.split('class="g-only hello"')[1].split("</h1>")[0])
+        self.client.post("/settings/password/", {"action": "name", "first_name": "  Satish  "})
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.first_name, "Satish")
+        self.assertIn(", Satish</h1>", self.client.get("/").content.decode())
+
+    def test_ticket_pages_lead_back_to_the_property_page(self):
+        self.client.get("/rooms/", HTTP_ACCEPT="text/html")
+        page = self.client.get("/properties/tickets/").content.decode()
+        self.assertIn('class="back-to" href="/rooms/"', page)
+        self.client.get("/calendar/", HTTP_ACCEPT="text/html,*/*")
+        self.assertIn('href="/calendar/"', self.client.get("/properties/tickets/updates/").content.decode())
+        self.client.get("/stays/", HTTP_ACCEPT="*/*")  # a fetch: not remembered
+        self.assertIn('href="/calendar/"', self.client.get("/properties/tickets/").content.decode())

@@ -128,4 +128,16 @@ class ClusterMiddleware:
             return redirect(current.local("/money/unlock/") + f"?next={quote(request.get_full_path())}")  # explains who to ask
         if not need <= request.caps:
             return render(request, "cluster/no_access.html", {"item": request.item, "page": True}, status=403)
+        remember_page(request)
         return None
+
+
+def remember_page(request):
+    """The last property page opened (a real page, not a fetch / htmx update): the group's ticket pages offer
+    "‹ Back to <property>" to it — instead of only the Properties page."""
+    if request.method != "GET" or request.headers.get("HX-Request") or "text/html" not in request.headers.get("Accept", ""):
+        return
+    here = {"path": request.get_full_path()[:500], "name": request.item.name}
+    if request.session.get("back_to") != here:
+        request.session["back_to"] = here
+

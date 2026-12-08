@@ -67,7 +67,7 @@
     </nav>
     {% endif %}
     {% include "partials/look_link.html" %}
-    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">Change my password</a><button class="btn btn-ghost">Sign out</button></form>
+    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">My name &amp; password</a><button class="btn btn-ghost">Sign out</button></form>
   </aside>
 {% else %}
   <aside class="sidebar" aria-label="Main navigation">
@@ -86,7 +86,7 @@
       {% endif %}
     </nav>
     {% include "partials/look_link.html" %}
-    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">Change my password</a><button class="btn btn-ghost">Sign out</button></form>
+    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">My name &amp; password</a><button class="btn btn-ghost">Sign out</button></form>
   </aside>
 {% endif %}
 
@@ -123,6 +123,7 @@
         {% for m in messages %}<div class="msg msg-{{ m.tags }}">{{ m|hide_money }}</div>{% endfor %}
       </div>
     {% endif %}
+    {% if back_to and url == "all_tickets" or back_to and url == "ticket_updates" %}<a class="back-to" href="{{ back_to.path }}">‹ Back to {{ back_to.name }}</a>{% endif %}
     <div class="page-enter">{% block content %}{% endblock %}</div>
   </main>
 
@@ -145,7 +146,7 @@
         {% if user.is_superuser %}<a href="{% url 'settings' %}">Settings &amp; log</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
         {% include "partials/look_link.html" %}
-        <a href="{% url 'my_password' %}" class="sheet-full">Change my password</a>
+        <a href="{% url 'my_password' %}" class="sheet-full">My name &amp; password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
@@ -173,7 +174,7 @@
         <a href="{% url 'testing' %}">Testing</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
         {% include "partials/look_link.html" %}
-        <a href="{% url 'my_password' %}" class="sheet-full">Change my password</a>
+        <a href="{% url 'my_password' %}" class="sheet-full">My name &amp; password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
@@ -191,9 +192,9 @@
         <a href="{% url 'all_tickets' %}">Tickets</a>
         <a href="{% url 'cluster_archive' %}">Archive</a>
         <a href="{% url 'cluster_activity' %}">Activity log</a>
-        <a href="{% url 'my_password' %}">Change my password</a>
+        <a href="{% url 'my_password' %}">My name &amp; password</a>
         {% include "partials/look_link.html" %}
-        <a href="{% url 'my_password' %}" class="sheet-full">Change my password</a>
+        <a href="{% url 'my_password' %}" class="sheet-full">My name &amp; password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>

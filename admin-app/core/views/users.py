@@ -129,6 +129,16 @@ def _save_access(user, data, by: str = "") -> None:
 
 
 def my_password(request):
+    if request.method == "POST" and request.POST.get("action") == "name":  # the name shown on Today, tickets…
+        first = " ".join(request.POST.get("first_name", "").split())[:150]
+        if not first:
+            messages.error(request, "Type your first name.")
+        else:
+            request.user.first_name = first
+            request.user.save(update_fields=["first_name"])
+            Activity.record("access", f"Changed own name to {first}")
+            messages.success(request, f"Your name is now {first}.")
+        return redirect("my_password")
     if request.method == "POST":
         current = request.POST.get("current", "")
         problem = _password_problem(request.POST.get("password", ""), request.POST.get("confirm", ""))

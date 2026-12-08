@@ -1,6 +1,6 @@
 {% extends "care/base.html" %}
 {% block title %}{{ t.role }}{% endblock %}
-{% block head %}<div class="c-brand"><span class="c-logo">{{ HOTEL_NAME|slice:":3"|upper }}</span><div><div class="c-strong">{{ HOTEL_NAME }}</div><div class="c-dim">{{ t.role }} · {{ user.first_name|default:user.username }}</div></div></div>{% endblock %}
+{% block head %}<div class="c-brand"><span class="c-logo">{{ HOTEL_NAME|slice:":3"|upper }}</span><div><div class="c-strong">{{ HOTEL_NAME }}</div><div class="c-dim">{{ t.role }}{% if user.first_name %} · {{ user.first_name }}{% endif %}</div></div></div>{% endblock %}
 {% block content %}
 <div>
   <h2 class="c-hello">{{ hello }}</h2>

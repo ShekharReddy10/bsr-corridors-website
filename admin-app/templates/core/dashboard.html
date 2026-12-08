@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head">
   <div><h1 class="c-only">Today</h1>{% now "G" as hr %}
-    <h1 class="g-only hello">{% if hr|add:0 < 12 %}Good morning{% elif hr|add:0 < 17 %}Good afternoon{% else %}Good evening{% endif %}, {{ user.first_name|default:user.username }}</h1>
+    <h1 class="g-only hello">{% if hr|add:0 < 12 %}Good morning{% elif hr|add:0 < 17 %}Good afternoon{% else %}Good evening{% endif %}{% if user.first_name %}, {{ user.first_name }}{% endif %}</h1>
     <p class="muted">{{ today|date:"l, d F Y" }}</p></div>
 </div>
 

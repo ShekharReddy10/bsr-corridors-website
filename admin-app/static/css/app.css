@@ -1355,3 +1355,9 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
 /* Side menu footer: "Change my password" under the name (Settings is the main admin's only) */
 .side-pass { display: block; text-align: center; font-size: .82rem; color: inherit; opacity: .7; text-decoration: none; margin: 2px 0 4px; }
 .side-pass:hover { opacity: 1; text-decoration: underline; }
+
+/* Group pages (tickets, updates): back to the property page you came from */
+.back-to { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px;
+  font-weight: 600; font-size: .9rem; color: var(--ink); text-decoration: none; border: 1px solid var(--line);
+  transition: background-color .15s ease, transform .15s ease; }
+.back-to:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); transform: translateX(-2px); }
