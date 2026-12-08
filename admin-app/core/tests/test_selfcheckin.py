@@ -144,20 +144,19 @@ class SelfCheckinTests(TestCase):
         self.assertIn("Looks like driving licence", page)
         self.assertIn('src="/static/js/idcheck.js"', self.guest.get(self.url).content.decode())
 
-    def test_send_welcome_has_welcome_caretaker_and_id_link(self):
+    def test_three_separate_whatsapp_buttons(self):
         from core.models import MessageTemplate
         MessageTemplate.objects.all().delete()
         MessageTemplate.objects.create(name="Welcome", body="Welcome {guest} to {hotel}!", on_check_in=True)
-        MessageTemplate.objects.create(name="Caretaker contact", body="Caretaker: Amirul, +91 90000 00000")
+        care = MessageTemplate.objects.create(name="Caretaker contact", body="Caretaker: Amirul, +91 90000 00000")
         self.client.force_login(self.owner)
-        self.assertContains(self.client.get(f"/stays/{self.s.pk}/"), "Send welcome")
-        r = self.client.get(f"/stays/{self.s.pk}/whatsapp/?t=welcome-id")
-        from urllib.parse import unquote_plus
-        text = unquote_plus(r["Location"])
-        self.assertIn("Welcome Bindu", text)
-        self.assertIn("Caretaker: Amirul", text)
-        self.assertIn("Please verify or upload the ID proof", text)
-        self.assertLess(text.index("Welcome Bindu"), text.index("Caretaker"))
+        page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
+        box = page.split('class="sc-box-actions"')[1].split("</div>")[0]
+        self.assertIn(f"/stays/{self.s.pk}/whatsapp/?t=checkin", box)  # Welcome
+        self.assertIn(f"/stays/{self.s.pk}/whatsapp/?t={care.pk}", box)  # Caretaker
+        self.assertIn(">ID link<", box)
+        self.assertNotIn("welcome-id", page)
+        self.assertNotIn("in one WhatsApp message", page)
 
     def test_reupload_replaces_and_delete_removes_from_drive(self):
         self.save(1, [photo("red")])

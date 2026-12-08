@@ -18,12 +18,12 @@ date of birth and age (21+), ID type. The files themselves are the ID files belo
   {% endif %}
   {% if sc_open %}
   <div class="sc-box-actions">
-    {% if stay.guest.phone %}<a class="btn btn-primary btn-sm btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t=welcome-id" target="whatsapp" title="Welcome message, caretaker details and the link to verify or upload ID proofs — one WhatsApp message">Send welcome</a>{% endif %}
-    {% if sc_wa %}<a class="btn btn-outline btn-sm" href="{{ sc_wa }}" target="whatsapp" rel="noopener">Send ID link</a>{% endif %}
+    {% if stay.guest.phone %}{% if wa_welcome %}<a class="btn btn-primary btn-sm btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t=checkin" target="whatsapp" title="The welcome (check-in) message">Welcome</a>{% endif %}
+    {% if wa_caretaker %}<a class="btn btn-primary btn-sm btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t={{ wa_caretaker.pk }}" target="whatsapp" title="The caretaker’s details">Caretaker</a>{% endif %}{% endif %}
+    {% if sc_wa %}<a class="btn btn-primary btn-sm btn-wa" href="{{ sc_wa }}" target="whatsapp" rel="noopener" title="The link to verify or upload every guest’s ID">ID link</a>{% endif %}
     <button type="button" class="btn btn-outline btn-sm" data-copy="{{ sc_link }}">Copy link</button>
     <a class="btn btn-ghost btn-sm" href="{{ sc_link }}" target="_blank" rel="noopener">Open guest page</a>
   </div>
-  <p class="muted small"><b>Send welcome</b>: welcome + caretaker details + ID link, in one WhatsApp message. What the guests send appears in the ID files below, and you get a notice.</p>
   {% endif %}
 </div>
 {% endif %}
