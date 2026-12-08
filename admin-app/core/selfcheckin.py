@@ -1,5 +1,6 @@
 """Self check-in: a link the hotel sends the guest (WhatsApp), where every guest on the booking sends their ID proof
-before arriving — a photo of a government ID with photo, date of birth and address, and their date of birth (21+).
+before arriving — the ID type and a photo or document of a government ID (with photo, date of birth and address).
+Nothing else is typed: the desk reads name, age (21+) and address on the ID.
 
 The link is signed (like the invoice and payment links): only the stay it was made for, nothing else. Guests who
 stayed before are offered the ID already on file ("Is this still right?") instead of uploading again. Every file
@@ -83,9 +84,9 @@ class Slot:
 
     @property
     def done(self) -> bool:
-        """ID sent and 21+ — or, verifying the ID on record without a date of birth saved, the desk checks the age
-        on the ID itself (never asked again for what the photo already shows)."""
-        return bool(self.files) and self.named and (self.ok_age or (self.dob is None and self.on_record_only))
+        """ID sent (or the one on record verified). The guest isn't asked for a name or date of birth — they're on the
+        ID, and the desk checks the age there; a birth date already on record must be 21+."""
+        return bool(self.files) and (self.age is None or self.ok_age)
 
 
 def slots(stay: Stay) -> list[Slot]:

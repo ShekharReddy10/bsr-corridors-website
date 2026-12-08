@@ -1,13 +1,10 @@
-"""Self check-in page (public, no login — the signed link sent to the guest): every guest's ID proof and date of birth.
+"""Self check-in page (public, no login — the signed link sent to the guest): every guest's ID proof (ID type and a photo or document).
 See core/selfcheckin.py."""
-
-from datetime import date
 
 from django.contrib import messages
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 
 from cluster.current import local
 
@@ -32,16 +29,6 @@ def _drop(stay: Stay, p: IdPhoto) -> None:
         drivequeue.delete(p)
     else:
         StayIdPhoto.objects.filter(stay=stay, photo=p).delete()
-
-
-def _dob(request, slot) -> tuple[date | None, str]:
-    raw = request.POST.get("dob", "")
-    dob = parse_date(raw) if raw else slot.dob
-    if dob is None:
-        return None, "Please enter the date of birth (as on the ID)."
-    if dob > timezone.localdate() or dob.year < 1900:
-        return None, "That date of birth doesn’t look right."
-    return dob, ""
 
 
 def page(request, token):
@@ -77,45 +64,34 @@ def _slot(request, stay):
     return next((s for s in all_slots if s.n == n), None), all_slots
 
 
-def _details(request, stay, slot, all_slots, verifying: bool = False) -> bool:
-    """Name (guest 2…), ID type, date of birth (21+), address (main guest). Saved; False (and told why) if wrong.
-    Verifying the ID on record: date of birth and address aren't asked — they're on the ID the hotel already has."""
-    name = " ".join(request.POST.get("name", "").split())[:120] if slot.n > 1 else slot.person
-    if slot.n > 1 and not name:
-        messages.error(request, f"Guest {slot.n}: please type their name (as on the ID).")
-        return False
-    if slot.n > 1 and any(s.person.lower() == name.lower() for s in all_slots if s.n != slot.n):
-        messages.error(request, f"{name} is already on this booking — please type guest {slot.n}’s own name.")
-        return False
-    if verifying and not request.POST.get("dob"):
-        dob, problem = slot.dob, ""
-    else:
-        dob, problem = _dob(request, slot)
-    if problem:
-        messages.error(request, f"{name}: {problem}")
-        return False
-    age = sc.age_on(dob, stay.check_in)
-    if age is not None and age < sc.MIN_AGE:
-        messages.error(request, f"{name}: all guests must be {sc.MIN_AGE} or older (hotel policy) — "
-                                f"please call the hotel.")
+def _details(request, stay, slot, all_slots) -> bool:
+    """Only the ID type is asked — name, date of birth and address are on the ID itself (the desk reads them there).
+    A name comes only with "Yes — Sita" (guest 2 is a companion on record). False (and told why) if wrong."""
+    name = slot.person
+    typed = " ".join(request.POST.get("name", "").split())[:120] if slot.n > 1 else ""
+    if typed:
+        if any(s.person.lower() == typed.lower() for s in all_slots if s.n != slot.n):
+            messages.error(request, f"{typed} is already on this booking.")
+            return False
+        name = typed
+    if slot.age is not None and slot.age < sc.MIN_AGE:  # a birth date on record says under 21
+        messages.error(request, f"{name}: all guests must be {sc.MIN_AGE} or older (hotel policy) — please call the hotel.")
         return False
     id_type = request.POST.get("id_type", slot.id_type)
     if id_type not in {v for v, _ in sc.ID_TYPES}:
         id_type = slot.id_type if slot.id_type in {v for v, _ in sc.ID_TYPES} else sc.ID_TYPES[0][0]
     if slot.n == 1:
         g = stay.guest
-        address = request.POST.get("address", "").strip()
-        if not (address or g.address.strip() or verifying):
-            messages.error(request, f"{name}: please type your address (as on the ID).")
-            return False
-        g.dob, g.id_type = dob, id_type
-        if address:
-            g.address = address[:500]
-        g.save(update_fields=["dob", "id_type", "address", "updated_at"])
+        g.id_type = id_type
+        g.save(update_fields=["id_type", "updated_at"])
     else:
         o = slot.other or StayGuest(stay=stay, position=slot.n)
         old = slot.person
-        o.name, o.dob, o.id_type = name, dob, id_type
+        if typed:
+            o.name = typed
+        o.id_type = id_type
+        if slot.dob and not o.dob:
+            o.dob = slot.dob
         o.save()
         if old != name:  # this stay's files sent under "Guest 2" (or the old name) follow the name
             IdPhoto.objects.filter(guest=stay.guest, stay=stay, person=old).update(person=name)
@@ -137,7 +113,7 @@ def _save(request, stay):
         messages.error(request, str(exc))
         return
     if not uploads and not slot.files:
-        messages.error(request, f"{slot.person if slot.named else f'Guest {slot.n}'}: please add a photo of the ID.")
+        messages.error(request, f"{slot.person}: please add a photo or document of the ID.")
         return
     with atomic():
         if not _details(request, stay, slot, all_slots):
@@ -162,7 +138,7 @@ def _save(request, stay):
                             stay=stay)
             messages.success(request, f"Saved — {slot.person}’s ID.")
     else:
-        messages.success(request, f"Saved — {slot.person}’s details.")
+        messages.success(request, f"Saved — {slot.person}’s ID type.")
 
 
 def _use(request, stay):
@@ -184,7 +160,7 @@ def _use(request, stay):
         slot.dob = slot.dob or (StayGuest.objects.filter(stay__guest=stay.guest, name__iexact=person, dob__isnull=False)
                                 .order_by("-pk").values_list("dob", flat=True).first())
     with atomic():
-        if not _details(request, stay, slot, all_slots, verifying=True):
+        if not _details(request, stay, slot, all_slots):
             return
         for p in earlier:
             _link(stay, p)

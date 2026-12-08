@@ -104,11 +104,30 @@ def in_house(request):
     })
 
 
+def welcome_with_id_link(stay, base_url: str) -> str:
+    """One message before arrival: the welcome message (the one sent on check-in), the caretaker's details (the
+    message named "Caretaker …"), then the link to verify the ID on record or upload every guest's ID proof.
+    Empty once the stay is complete (no link)."""
+    ctx = whatsapp.context(stay, base_url=base_url)
+    link = ctx.get("checkin_link", "")
+    if not link:
+        return ""
+    templates = list(MessageTemplate.objects.all())
+    welcome = next((t for t in templates if t.on_check_in), None)
+    caretaker = next((t for t in templates if "caretaker" in t.name.lower() and t is not welcome), None)
+    parts = [whatsapp.render(t.body, ctx) for t in (welcome, caretaker) if t]
+    if not parts:
+        parts = [f"Hello {stay.guest.name.split()[0] if stay.guest.name else ''}, welcome to {ctx['hotel']}!".replace("Hello ,", "Hello,")]
+    if not any(link in p for p in parts):
+        parts.append(f"🪪 Please verify or upload the ID proof of every guest here (it saves time at the desk): {link}")
+    return "\n\n".join(p for p in parts if p)
+
+
 def send(request, pk):
     """Fill in a message for this stay's guest and open it in WhatsApp (logged in the stay's history).
 
     ?t=<id> a saved message · ?t=checkin / ?t=checkout the check-in (welcome) / check-out (departure)
-    message · ?text=… a custom message · nothing: just open the chat.
+    message · ?t=welcome-id welcome + caretaker + ID link · ?text=… a custom message · nothing: just open the chat.
     """
     stay = get_object_or_404(Stay.objects.select_related("guest", "room"), pk=pk)
     if not stay.guest.phone:
@@ -119,7 +138,12 @@ def send(request, pk):
         amount = Decimal(request.GET.get("amount") or "x")
     except InvalidOperation:
         amount = None
-    if t:
+    if t == "welcome-id":
+        name, text = "welcome + caretaker + ID link", welcome_with_id_link(stay, request.build_absolute_uri(local("/")))
+        if not text:
+            messages.error(request, "This stay is complete — no ID link to send.")
+            return redirect("stay_detail", pk=pk)
+    elif t:
         templates = MessageTemplate.objects.all()
         if t in AUTO:
             template = templates.filter(**{AUTO[t]: True}).first()

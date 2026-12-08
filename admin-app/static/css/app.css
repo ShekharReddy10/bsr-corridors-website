@@ -1404,6 +1404,10 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
   cursor: pointer; font-weight: 600; background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .sc-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .sc-drop:focus-within { border-color: var(--gold); }
+.sc-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sc-pickers .sc-drop { position: relative; cursor: pointer; font-weight: 700; }
+.sc-hint { margin: 0; }
+.sc-hint.warn { color: var(--red, #b3261e); }
 .sc-btn { width: 100%; min-height: 46px; justify-content: center; }
 .sc-btn[disabled] { opacity: .5; }
 .sc-consent { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; font-size: .9rem; }

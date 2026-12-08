@@ -79,18 +79,18 @@
 
     {% if s.on_record and not s.files %}<p class="muted small sc-or">{% if s.named %}Not yours, or the ID has changed?{% else %}Someone new?{% endif %}</p>{% endif %}
     <details class="sc-form-wrap"{% if not s.done and not s.on_record %} open{% endif %}>
-      <summary class="btn btn-outline btn-sm">{% if s.files %}Change details or upload a new ID{% elif s.on_record %}Upload a new ID{% else %}Upload ID{% endif %}</summary>
+      <summary class="btn btn-outline btn-sm">{% if s.files %}Upload a new ID{% elif s.on_record %}Upload a new ID{% else %}Upload ID{% endif %}</summary>
       <form method="post" enctype="multipart/form-data" class="sc-form" data-sc-form>{% csrf_token %}
         <input type="hidden" name="action" value="save"><input type="hidden" name="n" value="{{ s.n }}">
-        {% if s.n > 1 %}<label class="field">Full name (as on the ID)<input name="name" value="{% if s.named %}{{ s.person }}{% endif %}" maxlength="120" autocomplete="off" required></label>{% endif %}
         <label class="field">ID type
           <select name="id_type">{% for v, l in id_types %}<option value="{{ v }}"{% if v == s.id_type %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-        <label class="field">Date of birth (as on the ID)<input type="date" name="dob" value="{{ s.dob|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required></label>
-        {% if s.n == 1 %}<label class="field">Address (as on the ID)<textarea name="address" rows="2" required>{{ stay.guest.address }}</textarea></label>{% endif %}
-        <label class="sc-drop">
-          <input type="file" name="files" accept="image/*,application/pdf" multiple data-sc-files {% if not s.files %}required{% endif %}>
-          <span data-sc-label>📷 Take or choose photos of the ID<br><small class="muted">Front and back · up to {{ max_files }} files · photo or PDF</small></span>
-        </label>
+        <div class="sc-pickers">
+          <label class="sc-drop"><input type="file" name="files" accept="image/*" multiple data-sc-files>
+            <span data-sc-label>📷 Photo<br><small class="muted">Gallery or camera</small></span></label>
+          <label class="sc-drop"><input type="file" name="files" accept="application/pdf,.pdf" multiple data-sc-files>
+            <span data-sc-label>📄 Document<br><small class="muted">PDF file</small></span></label>
+        </div>
+        <p class="muted small sc-hint" data-sc-need{% if s.files %} data-has-files{% endif %}>Front and back · up to {{ max_files }} files</p>
         {% if s.files %}<p class="muted small">Choosing new photos replaces the ones above.</p>{% endif %}
         <button class="btn btn-primary sc-btn">Save</button>
       </form>
@@ -117,7 +117,17 @@
     const n = input.files.length;
     if (n) label.textContent = n === 1 ? "✓ " + input.files[0].name : "✓ " + n + " files chosen";
   }));
-  document.querySelectorAll("form").forEach((f) => f.addEventListener("submit", () => {
+  // Photo or document: at least one file (unless this guest already sent theirs)
+  document.querySelectorAll("[data-sc-form]").forEach((f) => f.addEventListener("submit", (e) => {
+    const need = f.querySelector("[data-sc-need]");
+    const picked = [...f.querySelectorAll("[data-sc-files]")].some((i) => i.files.length);
+    if (!picked && need && !need.hasAttribute("data-has-files")) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      need.textContent = "Please choose a photo or document of the ID."; need.classList.add("warn");
+    }
+  }));
+  document.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
+    if (e.defaultPrevented) return;
     const b = f.querySelector("button:not(.sc-del)");
     if (b) setTimeout(() => { b.disabled = true; b.textContent = f.hasAttribute("data-sc-form") ? "Uploading…" : "Please wait…"; }, 0);
   }));

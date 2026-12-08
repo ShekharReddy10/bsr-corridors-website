@@ -51,9 +51,7 @@ class SelfCheckinTests(TestCase):
         self.addCleanup(mock.patch.stopall)
 
     def save(self, n, files=(), **data):
-        body = {"action": "save", "n": n, "id_type": "aadhaar", "dob": years_ago(30).isoformat(), **data}
-        if n == 1:
-            body.setdefault("address", "Gachibowli, Hyderabad")
+        body = {"action": "save", "n": n, "id_type": "aadhaar", **data}
         if files:
             body["files"] = list(files)
         return self.guest.post(self.url, body, follow=True)
@@ -62,15 +60,18 @@ class SelfCheckinTests(TestCase):
         self.assertContains(self.guest.get(self.url), "Self check-in")
         self.assertEqual(self.guest.get("/checkin/123:bad/").status_code, 404)
 
-    def test_every_guest_needed_21_plus_then_send_notifies_owner(self):
+    def test_every_guest_needed_only_id_type_and_file_then_send_notifies_owner(self):
+        page = self.guest.get(self.url).content.decode()
+        for asked in ('name="dob"', 'name="address"', 'name="name"'):
+            self.assertNotIn(asked, page)  # on the ID itself — the desk reads them there
+        self.assertIn('accept="image/*"', page)  # 📷 Photo: gallery / camera
+        self.assertIn('accept="application/pdf,.pdf"', page)  # 📄 Document
         self.save(1, [photo("red"), photo("blue")])
-        r = self.save(2, [photo("green")], name="Sita", dob=years_ago(19).isoformat())
-        self.assertContains(r, "21 or older")
-        self.assertFalse(IdPhoto.objects.filter(person="Sita").exists())
         r = self.guest.post(self.url, {"action": "send", "consent": "1"}, follow=True)
         self.assertContains(r, "Still needed: Guest 2")
-        self.save(2, [photo("green")], name="Sita")
-        self.assertEqual(StayGuest.objects.get(stay=self.s, position=2).name, "Sita")
+        self.save(2, [photo("green")], id_type="passport")
+        self.assertEqual(StayGuest.objects.get(stay=self.s, position=2).id_type, "passport")
+        self.assertEqual(self.s.id_photos.filter(person="Guest 2").count(), 1)
         self.assertEqual(self.s.id_photos.count(), 3)
         self.guest.post(self.url, {"action": "send", "consent": "1"})
         self.s.refresh_from_db()
@@ -78,13 +79,32 @@ class SelfCheckinTests(TestCase):
         n = Notice.objects.get(user=self.owner)
         self.assertIn("ID proofs for 2 guests", n.text)
         self.assertEqual(n.url, f"/stays/{self.s.pk}/#id-photos")
-        self.g.refresh_from_db()
-        self.assertEqual(self.g.address, "Gachibowli, Hyderabad")
-        # The owner sees what each guest sent on the stay page
+        # The owner sees what each guest sent on the stay page — and checks name, age and address on the ID
         self.client.force_login(self.owner)
         page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
         self.assertIn("Self check-in", page)
-        self.assertIn("age 30", page)
+        self.assertIn("check the name, age (21+) and address on the ID", page)
+
+    def test_birth_date_on_record_under_21_refused(self):
+        StayGuest.objects.create(stay=self.s, position=2, name="Sita", dob=years_ago(19))
+        r = self.save(2, [photo("green")])
+        self.assertContains(r, "21 or older")
+        self.assertFalse(IdPhoto.objects.filter(person="Sita").exists())
+
+    def test_send_welcome_has_welcome_caretaker_and_id_link(self):
+        from core.models import MessageTemplate
+        MessageTemplate.objects.all().delete()
+        MessageTemplate.objects.create(name="Welcome", body="Welcome {guest} to {hotel}!", on_check_in=True)
+        MessageTemplate.objects.create(name="Caretaker contact", body="Caretaker: Amirul, +91 90000 00000")
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(f"/stays/{self.s.pk}/"), "Send welcome")
+        r = self.client.get(f"/stays/{self.s.pk}/whatsapp/?t=welcome-id")
+        from urllib.parse import unquote_plus
+        text = unquote_plus(r["Location"])
+        self.assertIn("Welcome Bindu", text)
+        self.assertIn("Caretaker: Amirul", text)
+        self.assertIn("Please verify or upload the ID proof", text)
+        self.assertLess(text.index("Welcome Bindu"), text.index("Caretaker"))
 
     def test_reupload_replaces_and_delete_removes_from_drive(self):
         self.save(1, [photo("red")])
@@ -191,7 +211,7 @@ class SelfCheckinTests(TestCase):
         later = Stay.objects.select_related("guest").get(pk=later.pk)
         self.assertTrue(sc.slots(later)[0].done)
         self.client.force_login(self.owner)
-        self.assertContains(self.client.get(f"/stays/{later.pk}/"), "check the age on the ID")
+        self.assertContains(self.client.get(f"/stays/{later.pk}/"), "ID on record verified")
 
 class BackgroundThreadTests(TransactionTestCase):
     """The real thing: the request commits, a background thread puts the file in Drive."""
