@@ -149,7 +149,17 @@ class SelfCheckinTests(TestCase):
         page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
         box = page.split('class="sc-box-actions"')[1].split("</div>")[0]
         self.assertIn(">Send self check-in<", box)
-        self.assertIn(f'href="/stays/{self.s.pk}/whatsapp/?text=', box)  # the app's WhatsApp route, like the others
+        from core.models import MessageTemplate
+        saved = MessageTemplate.objects.get(name="Self check-in")  # added by a migration, editable like the others
+        self.assertIn(f'href="/stays/{self.s.pk}/whatsapp/?t={saved.pk}"', box)  # the app's WhatsApp route
+        self.assertIn(f"/stays/{self.s.pk}/whatsapp/?t={saved.pk}", page.split('class="sc-box-actions"')[1].split("</div>", 1)[1])  # and in the WhatsApp section
+        from urllib.parse import unquote_plus
+        text = unquote_plus(self.client.get(f"/stays/{self.s.pk}/whatsapp/?t={saved.pk}")["Location"])
+        self.assertIn("Dear Bindu", text)
+        self.assertIn("/s/", text)  # the short self check-in link
+        Stay.objects.filter(pk=self.s.pk).update(status=Stay.Status.CHECKED_OUT)
+        r = self.client.get(f"/stays/{self.s.pk}/whatsapp/?t={saved.pk}", follow=True)
+        self.assertContains(r, "no self check-in link to send")
         self.assertNotIn("web.whatsapp.com", box)
         self.assertIn(">Open check-in page<", box)
         for gone in ("?t=checkin", ">Caretaker<", "Copy link", "Open guest page"):

@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from cluster.current import local
 
 from ..db import atomic
-from .. import invoice, whatsapp
+from .. import invoice, selfcheckin, whatsapp
 from ..forms import MessageTemplateForm
 from ..models import AuditLog, MessageTemplate, Stay
 
@@ -134,6 +134,9 @@ def send(request, pk):
         if any(f in template.body for f in whatsapp.EXT_FIELDS) and not whatsapp.extension(stay):
             messages.info(request, "This stay hasn’t been extended yet — the “Stay extended” message opens after "
                                    "you extend it.")
+            return redirect("stay_detail", pk=pk)
+        if "{checkin_link}" in template.body and not selfcheckin.is_open(stay):
+            messages.info(request, "This stay is complete — there’s no self check-in link to send.")
             return redirect("stay_detail", pk=pk)
         if any(f in template.body for f in whatsapp.SHIFT_FIELDS) and not whatsapp.shift(stay):
             messages.info(request, "This guest hasn’t shifted room — the “Room shifted” message opens after "

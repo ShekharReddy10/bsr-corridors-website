@@ -251,9 +251,12 @@ def _self_checkin(request, stay) -> dict:
     text = (f"Hello {first}, welcome to {whatsapp.hotel_name()}! To save time at the desk, please send the ID proof "
             f"(Aadhaar, passport, driving licence or voter ID) of every guest here before you arrive: {link}")
     from urllib.parse import urlencode
-    # Through the app's own WhatsApp route, like every other WhatsApp button (same tab, WhatsApp Web on a computer)
+    # Through the app's own WhatsApp route, like every other WhatsApp button (same tab, WhatsApp Web on a computer):
+    # the saved "Self check-in" message (the one with {checkin_link}, editable under Edit messages), else a plain one
+    saved = next((t for t in MessageTemplate.objects.all() if "{checkin_link}" in t.body), None)
+    query = urlencode({"t": saved.pk} if saved else {"text": text})
     return {"sc_open": True, "sc_link": link, "sc_slots": sc.slots(stay, sent_only=True), "sc_min_age": sc.MIN_AGE,
-            "sc_wa": f"{local(f'/stays/{stay.pk}/whatsapp/')}?{urlencode({'text': text})}" if stay.guest.phone_digits else ""}
+            "sc_wa": f"{local(f'/stays/{stay.pk}/whatsapp/')}?{query}" if stay.guest.phone_digits else ""}
 
 
 def stay_detail(request, pk):
