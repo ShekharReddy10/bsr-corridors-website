@@ -148,7 +148,9 @@ class SelfCheckinTests(TestCase):
         self.client.force_login(self.owner)
         page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
         box = page.split('class="sc-box-actions"')[1].split("</div>")[0]
-        self.assertIn(">ID link<", box)
+        self.assertIn(">Send self check-in<", box)
+        self.assertIn(f'href="/stays/{self.s.pk}/whatsapp/?text=', box)  # the app's WhatsApp route, like the others
+        self.assertNotIn("web.whatsapp.com", box)
         self.assertIn(">Open check-in page<", box)
         for gone in ("?t=checkin", ">Caretaker<", "Copy link", "Open guest page"):
             self.assertNotIn(gone, box)

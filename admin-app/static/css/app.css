@@ -1425,7 +1425,12 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
 .sc-row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .sc-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sc-ok { color: var(--green, #2e7d32); font-weight: 700; }
-.sc-box-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.sc-box-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: 8px 0 4px; }
+.sc-box-actions .btn { white-space: nowrap; }
+@media (max-width: 767px) {  /* phones: one under the other */
+  .sc-box-actions { flex-direction: column; align-items: stretch; }
+  .sc-box-actions .btn { justify-content: center; }
+}
 .ui-glass .sc-box { border-color: rgba(255, 255, 255, .14); }
 
 /* Any popup, sheet or drawer that opens over the page: the page behind it is blurred (both looks).

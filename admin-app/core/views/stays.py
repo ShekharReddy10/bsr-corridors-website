@@ -250,10 +250,10 @@ def _self_checkin(request, stay) -> dict:
     first = stay.guest.name.split()[0] if stay.guest.name else ""
     text = (f"Hello {first}, welcome to {whatsapp.hotel_name()}! To save time at the desk, please send the ID proof "
             f"(Aadhaar, passport, driving licence or voter ID) of every guest here before you arrive: {link}")
-    from .whatsapp import MOBILE
-    mobile = bool(MOBILE.search(request.headers.get("User-Agent", "")))
+    from urllib.parse import urlencode
+    # Through the app's own WhatsApp route, like every other WhatsApp button (same tab, WhatsApp Web on a computer)
     return {"sc_open": True, "sc_link": link, "sc_slots": sc.slots(stay, sent_only=True), "sc_min_age": sc.MIN_AGE,
-            "sc_wa": whatsapp.link(stay.guest.phone, text, mobile) if stay.guest.phone_digits else ""}
+            "sc_wa": f"{local(f'/stays/{stay.pk}/whatsapp/')}?{urlencode({'text': text})}" if stay.guest.phone_digits else ""}
 
 
 def stay_detail(request, pk):
