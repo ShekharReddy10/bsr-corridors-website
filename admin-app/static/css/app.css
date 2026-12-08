@@ -1427,3 +1427,11 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
 .sc-ok { color: var(--green, #2e7d32); font-weight: 700; }
 .sc-box-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .ui-glass .sc-box { border-color: rgba(255, 255, 255, .14); }
+
+/* Any popup, sheet or drawer that opens over the page: the page behind it is blurred (both looks).
+   Dialogs (photo viewer, clashes, housekeeping, …), full-screen overlays (check-out steps, "Waiting for you", busy),
+   and — via .page-scrim, added by app.js — the More sheet and the property switcher. */
+dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
+  -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%);
+}
+.page-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(10, 12, 14, .28); animation: fade-in .2s ease-out; }

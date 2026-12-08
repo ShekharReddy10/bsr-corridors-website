@@ -528,6 +528,22 @@
     document.querySelectorAll("details.tab-more[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
   });
 
+  // More sheet / property switcher open: the page behind is blurred (a layer under the header and tab bar);
+  // tapping it closes the sheet
+  const SHEETS = "details.tab-more[open], details.switcher[open]";
+  let scrim = null;
+  document.addEventListener("toggle", (e) => {
+    if (!e.target.matches || !e.target.matches("details.tab-more, details.switcher")) return;
+    if (e.target.matches(".switcher") && !e.target.querySelector(".switcher-sheet")) return;  // nothing to choose
+    const open = [...document.querySelectorAll(SHEETS)].some((d) => !d.matches(".switcher") || d.querySelector(".switcher-sheet"));
+    if (open && !scrim) {
+      scrim = document.createElement("div");
+      scrim.className = "page-scrim";
+      scrim.addEventListener("click", () => document.querySelectorAll(SHEETS).forEach((d) => { d.open = false; }));
+      document.body.append(scrim);
+    } else if (!open && scrim) { scrim.remove(); scrim = null; }
+  }, true);
+
   const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 
   // ── Extend page: quick +N night buttons and running total ──
