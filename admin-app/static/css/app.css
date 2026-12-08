@@ -1210,3 +1210,19 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
   .topbar .hdr-actions { flex: 1 1 100%; }
   .topbar .hdr-search { flex: 1 1 auto; }
 }
+
+/* Computers & tablets: the header runs the full width ABOVE the side menu and stays put while the page scrolls */
+@media (min-width: 768px) {
+  :root { --hdr-h: 68px; }
+  .main > .topbar {
+    position: fixed; z-index: 30; top: 0; left: var(--edge, 0px); right: var(--edge, 0px); height: var(--hdr-h);
+    margin: 0; max-width: none; padding: 0 28px 0 20px; align-items: center; background: #fff; border-bottom: 1px solid var(--line);
+  }
+  .sidebar { top: var(--hdr-h); }
+  .main { padding-top: calc(var(--hdr-h) + 24px); }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  :root { --hdr-h: 116px; }
+  .topbar { align-content: center; }
+}
+@media (min-width: 768px) { html { scroll-padding-top: calc(var(--hdr-h) + 24px); } }

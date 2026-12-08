@@ -553,3 +553,14 @@ html.ui-glass { --bg: #000; background: #000; }
   .ui-glass .sidebar { left: calc(12px + var(--edge)); }
   .ui-glass .main { margin-left: calc(var(--sidebar-w) + 24px + var(--edge)); margin-right: var(--edge); }
 }
+
+/* Computers & tablets: a floating black header bar across the top, above the side menu; it stays while the page scrolls */
+@media (min-width: 768px) {
+  .ui-glass .topbar {
+    top: 12px; left: calc(12px + var(--edge, 0px)); right: calc(12px + var(--edge, 0px)); padding: 0 18px 0 14px;
+    background: #0d0d0d; border: 1px solid rgba(255, 255, 255, .14); border-radius: 24px;
+    box-shadow: 0 0 0 12px #000;  /* black around it, so the page never shows above or beside the header as it scrolls */
+  }
+  .ui-glass .sidebar { top: calc(var(--hdr-h) + 24px); }
+  .ui-glass .main { padding-top: calc(var(--hdr-h) + 36px); }
+}
