@@ -1,0 +1,2 @@
+{% if p.kind == 'image' %}<a href="{% url 'self_checkin_file' token p.pk %}" target="_blank" rel="noopener" title="{% if p.stay_id != stay.pk %}On record from {{ p.created_at|date:'d M Y' }} · {% endif %}tap to open"><img src="{% url 'self_checkin_file' token p.pk %}" alt="{{ p.person }}’s ID" loading="lazy"></a>
+{% else %}<a class="sc-doc" href="{% url 'self_checkin_file' token p.pk %}" target="_blank" rel="noopener">{{ p.kind|upper }}</a>{% endif %}

@@ -1392,7 +1392,8 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
 .sc-verify { background: color-mix(in srgb, var(--gold) 10%, transparent); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
   border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .sc-verify p { margin: 0 0 10px; }
-.sc-pick { display: inline-block; margin: 0 6px 6px 0; }
+.sc-pick { display: inline-block; margin: 0 14px 10px 0; vertical-align: top; }
+.sc-verify .sc-files { margin: 0 0 10px; }
 .sc-form-wrap > summary { list-style: none; display: inline-flex; margin-bottom: 4px; }
 .sc-form-wrap > summary::-webkit-details-marker { display: none; }
 .sc-form-wrap[open] > summary { display: none; }

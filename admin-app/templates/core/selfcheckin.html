@@ -48,10 +48,7 @@
     <div class="sc-files">
       {% for p in s.files %}
       <div class="sc-file">
-        {% if p.stay_id == stay.pk %}
-          {% if p.kind == 'image' %}<a href="{% url 'self_checkin_file' token p.pk %}" target="_blank" rel="noopener"><img src="{% url 'self_checkin_file' token p.pk %}" alt="ID file {{ forloop.counter }}" loading="lazy"></a>
-          {% else %}<a class="sc-doc" href="{% url 'self_checkin_file' token p.pk %}" target="_blank" rel="noopener">{{ p.kind|upper }}</a>{% endif %}
-        {% else %}<span class="sc-doc" title="On record from your earlier stay">🪪 On record<br><small>{{ p.created_at|date:"d-m-Y" }}</small></span>{% endif %}
+        {% include "partials/sc_thumb.html" %}
         {% if open %}<form method="post" onsubmit="return confirm('Delete this file?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="photo" value="{{ p.pk }}"><button class="sc-del" aria-label="Delete this file">🗑</button></form>{% endif %}
       </div>
       {% endfor %}
@@ -62,7 +59,8 @@
     {% if s.earlier and not s.files %}
     <form method="post" class="sc-verify">{% csrf_token %}
       <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ s.person }}">
-      <p>🪪 We have <b>{{ s.person }}</b>’s ID from your earlier stay ({{ s.earlier.0.created_at|date:"d M Y" }}). <b>Please verify</b> it’s yours and still valid:</p>
+      <p>🪪 We have <b>{{ s.person }}</b>’s ID from your earlier stay ({{ s.earlier.0.created_at|date:"d M Y" }}). <b>Please verify</b> it’s yours and still valid — tap to see it full size:</p>
+      <div class="sc-files">{% for p in s.earlier %}<div class="sc-file">{% include "partials/sc_thumb.html" %}</div>{% endfor %}</div>
       {% if not s.dob %}<label class="field">Date of birth (as on the ID)<input type="date" name="dob" max="{{ today|date:'Y-m-d' }}" required></label>{% endif %}
       {% if s.n == 1 and not stay.guest.address %}<label class="field">Address (as on the ID)<textarea name="address" rows="2" required></textarea></label>{% endif %}
       <button class="btn btn-primary sc-btn">✓ Yes, it’s still valid — use it</button>
@@ -74,7 +72,8 @@
       {% for person, photos in unclaimed.items %}
       <form method="post" class="sc-pick">{% csrf_token %}
         <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ person }}">
-        <button class="btn btn-outline btn-sm">Yes — {{ person }} <small>(ID on record)</small></button>
+        <div class="sc-files">{% for p in photos %}<div class="sc-file">{% include "partials/sc_thumb.html" %}</div>{% endfor %}</div>
+        <button class="btn btn-outline btn-sm">Yes — {{ person }}</button>
       </form>
       {% endfor %}
     </div>

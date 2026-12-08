@@ -111,7 +111,11 @@ class SelfCheckinTests(TestCase):
         # On record: "please verify" first; the upload fields stay folded under "Not yours…? Upload a new ID"
         self.assertEqual((page.count("Not yours, or the ID has changed?"), page.count("Someone new?")), (1, 1))
         self.assertNotIn('class="sc-form-wrap" open', page)
-        self.assertEqual(self.guest.get(f"{url}file/{IdPhoto.objects.first().pk}/").status_code, 404)  # earlier: private
+        earlier = IdPhoto.objects.first()
+        self.assertIn(f"{url}file/{earlier.pk}/", page)  # shown, so the guest can check it's theirs
+        self.assertEqual(self.guest.get(f"{url}file/{earlier.pk}/").status_code, 200)
+        other = stay(make_guest("Someone", phone="+91 90000 11111"), self.rooms["103"], 10, 2)
+        self.assertEqual(self.guest.get(f"/checkin/{sc.token(other)}/file/{earlier.pk}/").status_code, 404)
         self.guest.post(url, {"action": "use", "n": 1, "person": "Bindu"})
         self.guest.post(url, {"action": "use", "n": 2, "person": "Sita"})
         later = Stay.objects.select_related("guest").get(pk=later.pk)

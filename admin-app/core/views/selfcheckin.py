@@ -227,7 +227,10 @@ def _send(request, stay):
 
 
 def file(request, token, pk):
-    """The guest sees the files they sent for this stay (not earlier stays' — those stay private to the hotel)."""
+    """The guest sees the booking guest's ID files: this stay's, and — while the stay is open, to verify them — the
+    ones on record from earlier stays. Never anyone else's."""
     stay = _stay(token)
-    p = get_object_or_404(IdPhoto, pk=pk, stay=stay, links__stay=stay)
+    p = get_object_or_404(IdPhoto, pk=pk, guest=stay.guest)
+    if not (sc.is_open(stay) or p.links.filter(stay=stay).exists()):
+        raise Http404
     return files.response(drivequeue.content(p), p.name)
