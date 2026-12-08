@@ -93,7 +93,7 @@
     <header class="topbar">
       {% if item %}
       <details class="switcher">
-        <summary class="topbar-brand"><img src="{% if item_logo %}{{ item_logo }}{% else %}{% static 'img/icon.png' %}{% endif %}" alt="" width="28" height="28" class="brand-logo"> {{ HOTEL_NAME }} <small class="kind-badge">{{ item.get_kind_display }}</small>{% if user.is_superuser or my_items|length > 1 %} <span aria-hidden="true">▾</span>{% endif %}</summary>
+        <summary class="topbar-brand"><img src="{% if item_logo %}{{ item_logo }}{% else %}{% static 'img/icon.png' %}{% endif %}" alt="" width="28" height="28" class="brand-logo"> <span class="tb-names"><small class="tb-group">{{ CLUSTER_NAME }}</small><span class="tb-name">{{ HOTEL_NAME }} <small class="kind-badge">{{ item.get_kind_display }}</small>{% if user.is_superuser or my_items|length > 1 %} <span class="tb-caret" aria-hidden="true">▾</span>{% endif %}</span></span></summary>
         {% if user.is_superuser or my_items|length > 1 %}
         <div class="switcher-sheet">
           <a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }} — all properties</a>
@@ -102,7 +102,7 @@
         {% endif %}
       </details>
       {% else %}
-      <a class="topbar-brand" href="{% url 'cluster_home' %}"><img src="{% static 'img/icon.png' %}" alt="" width="28" height="28"> {{ CLUSTER_NAME }}</a>
+      <a class="topbar-brand" href="{% url 'cluster_home' %}"><img src="{% static 'img/icon.png' %}" alt="" width="28" height="28"> <span class="tb-names"><span class="tb-name">{{ CLUSTER_NAME }}</span></span></a>
       {% endif %}
       {% if item and 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-top" %}{% endif %}
       {% if user.is_authenticated %}

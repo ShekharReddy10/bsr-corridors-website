@@ -1182,3 +1182,31 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
   .sidebar { left: var(--edge); }
   .main { margin-left: calc(var(--sidebar-w) + var(--edge)); margin-right: var(--edge); }
 }
+
+/* Header: BSR Group of Hotels, the logo and the property's name on the left of the header (tap to switch property) —
+   no longer at the top of the side menu. */
+.tb-names { display: inline; min-width: 0; }
+.tb-group { display: none; }
+@media (min-width: 768px) {
+  .sidebar-brand, .sidebar-cluster { display: none; }
+  .topbar .switcher { display: block; order: -1; margin-right: auto; min-width: 0; }
+  .topbar > .topbar-brand { display: flex; order: -1; margin-right: auto; }
+  .topbar .hdr-bell { margin-left: 0; }
+  .topbar .topbar-brand { display: flex; align-items: center; gap: 12px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .topbar .topbar-brand img { width: 42px; height: 42px; border-radius: 10px; }
+  .tb-names { display: flex; flex-direction: column; line-height: 1.2; }
+  .tb-group { display: block; font-size: .78rem; font-weight: 600; color: var(--ink-soft, #6b7b82); letter-spacing: .02em; }
+  .tb-name { display: flex; align-items: center; gap: 8px; font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+  .tb-caret { font-size: .8rem; opacity: .7; }
+  .switcher-sheet { min-width: 280px; }
+}
+@media (min-width: 768px) {
+  .tb-group { white-space: nowrap; }
+  .topbar { position: relative; z-index: 30; }
+}
+/* Tablets: name + bell on the first line; search and buttons on their own line under it */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .topbar { flex-wrap: wrap; row-gap: 10px; }
+  .topbar .hdr-actions { flex: 1 1 100%; }
+  .topbar .hdr-search { flex: 1 1 auto; }
+}
