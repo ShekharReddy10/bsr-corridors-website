@@ -144,19 +144,14 @@ class SelfCheckinTests(TestCase):
         self.assertIn("Looks like driving licence", page)
         self.assertIn('src="/static/js/idcheck.js"', self.guest.get(self.url).content.decode())
 
-    def test_three_separate_whatsapp_buttons(self):
-        from core.models import MessageTemplate
-        MessageTemplate.objects.all().delete()
-        MessageTemplate.objects.create(name="Welcome", body="Welcome {guest} to {hotel}!", on_check_in=True)
-        care = MessageTemplate.objects.create(name="Caretaker contact", body="Caretaker: Amirul, +91 90000 00000")
+    def test_box_has_id_link_and_check_in_page_only(self):
         self.client.force_login(self.owner)
         page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
         box = page.split('class="sc-box-actions"')[1].split("</div>")[0]
-        self.assertIn(f"/stays/{self.s.pk}/whatsapp/?t=checkin", box)  # Welcome
-        self.assertIn(f"/stays/{self.s.pk}/whatsapp/?t={care.pk}", box)  # Caretaker
         self.assertIn(">ID link<", box)
-        self.assertNotIn("welcome-id", page)
-        self.assertNotIn("in one WhatsApp message", page)
+        self.assertIn(">Open check-in page<", box)
+        for gone in ("?t=checkin", ">Caretaker<", "Copy link", "Open guest page"):
+            self.assertNotIn(gone, box)
 
     def test_reupload_replaces_and_delete_removes_from_drive(self):
         self.save(1, [photo("red")])
