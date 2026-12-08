@@ -113,18 +113,20 @@
   </form>
   {% endif %}
   {% if just_sent %}
-  <dialog class="sc-alert" data-sc-sent aria-labelledby="sc-alert-title">
-    <div class="sc-alert-body">
-      <div class="sc-alert-tick" aria-hidden="true">✓</div>
-      <h2 id="sc-alert-title">Sent successfully</h2>
-      <p>{{ HOTEL_NAME }} has your ID proofs. See you soon!</p>
-      <p class="sc-alert-q">Do you need to change anything?</p>
+  <div class="steps-sheet" data-sc-sent>
+    <div class="steps-box" role="dialog" aria-modal="true" aria-labelledby="sc-sent-title">
+      <div class="steps-head"><span class="steps-room">{{ stay.room.number }}</span>
+        <div><h2 id="sc-sent-title">Sent successfully</h2><small>{{ HOTEL_NAME }} · {{ stay.check_in|date:"D d M" }}</small></div></div>
+      <ol>
+        <li class="done"><i></i><span><b>ID proofs sent</b><small>{{ slots|length }} guest{{ slots|length|pluralize }} · the hotel has them now</small></span></li>
+      </ol>
+      <p class="steps-note">Do you need to change anything?</p>
+      <div class="sc-sent-btns">
+        <button type="button" class="steps-done" data-sc-update>Update</button>
+        <button type="button" class="btn btn-primary" data-sc-close>Close</button>
+      </div>
     </div>
-    <div class="sc-alert-btns">
-      <button type="button" data-sc-update>Update</button>
-      <button type="button" data-sc-close><b>Close</b></button>
-    </div>
-  </dialog>
+  </div>
   <section class="card sc-bye" hidden data-sc-bye>✅ <b>All done.</b> You can close this page now.
     <small class="muted">To change anything later, open the link again.</small></section>
   {% endif %}
@@ -141,8 +143,7 @@
   const sent = document.querySelector("[data-sc-sent]");
   if (sent) {
     history.replaceState(null, "", location.pathname);  // a refresh doesn't show it again
-    sent.showModal ? sent.showModal() : sent.setAttribute("open", "");
-    const shut = () => new Promise((done) => { sent.classList.add("is-closing"); setTimeout(() => { sent.close ? sent.close() : sent.removeAttribute("open"); done(); }, 180); });
+    const shut = () => new Promise((done) => { sent.classList.add("is-closing"); setTimeout(() => { sent.remove(); done(); }, 200); });
     sent.querySelector("[data-sc-update]").addEventListener("click", () => shut());
     sent.querySelector("[data-sc-close]").addEventListener("click", async () => {
       await shut();
