@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from cluster.current import local
 
-from .. import drivequeue, files
+from .. import drivequeue, files, idcheck
 from .. import selfcheckin as sc
 from ..db import atomic
 from ..models import AuditLog, IdPhoto, Stay, StayGuest, StayIdPhoto
@@ -77,9 +77,6 @@ def _details(request, stay, slot, all_slots) -> bool:
             messages.error(request, f"{typed} is already on this booking.")
             return False
         name = typed
-    if slot.age is not None and slot.age < sc.MIN_AGE:  # a birth date on record says under 21
-        messages.error(request, f"{name}: all guests must be {sc.MIN_AGE} or older (hotel policy) — please call the hotel.")
-        return False
     id_type = request.POST.get("id_type", slot.id_type)
     if id_type not in {v for v, _ in sc.ID_TYPES}:
         id_type = slot.id_type if slot.id_type in {v for v, _ in sc.ID_TYPES} else sc.ID_TYPES[0][0]
@@ -96,6 +93,7 @@ def _details(request, stay, slot, all_slots) -> bool:
         if slot.dob and not o.dob:
             o.dob = slot.dob
         o.save()
+        slot.other = o
         if old != name:  # this stay's files sent under "Guest 2" (or the old name) follow the name
             IdPhoto.objects.filter(guest=stay.guest, stay=stay, person=old).update(person=name)
             slot.person = name
@@ -107,6 +105,7 @@ def _save(request, stay):
     if slot is None:
         return
     uploads = request.FILES.getlist("files")
+    checks = idcheck.checks_from(request.POST.get("checks", ""))
     if len(uploads) > sc.MAX_FILES_EACH:
         messages.error(request, f"Up to {sc.MAX_FILES_EACH} files for each guest (front and back of the ID).")
         return
@@ -124,8 +123,8 @@ def _save(request, stay):
     if uploads:  # a re-upload replaces what this person sent before for this stay
         for p in slot.files:
             _drop(stay, p)
-        saved = 0
-        for upload in uploads:
+        saved, results = 0, []
+        for i, upload in enumerate(uploads):
             sha = _fingerprint(upload)
             if same := stay.guest.id_photos.filter(Q(sent=True) | Q(stay=stay), sha256=sha).first():
                 _link(stay, same)
@@ -133,16 +132,44 @@ def _save(request, stay):
                     IdPhoto.objects.filter(pk=same.pk).update(person=slot.person)
                 saved += 1
                 continue
+            r = idcheck.evaluate(checks[i] if i < len(checks) else None)
             if save_id(request, upload, stay, slot.person, photo_name(stay, slot.person, saved + 1), sha,
-                       sent=False) is None:  # kept back until "Send to the hotel"
+                       sent=False,  # kept back until "Send to the hotel"
+                       checked=r.check, check_note=r.note[:200], dob_read=r.dob) is None:
                 continue  # told the guest what went wrong
+            results.append(r)
             saved += 1
+        _learn(stay, slot, results)
         if saved:
             AuditLog.record("stay", f"Self check-in: {slot.person} sent their ID ({saved} file{'s' if saved > 1 else ''})",
                             stay=stay)
             messages.success(request, f"Saved — {slot.person}’s ID.")
     else:
         messages.success(request, f"Saved — {slot.person}’s ID type.")
+
+
+def _learn(stay, slot, results) -> None:
+    """What the ID itself says, for the person: a UIDAI-signed Aadhaar QR gives the real date of birth (and the name
+    of a "Guest 2", the main guest's address if none); a photo's text reading only fills a date of birth nobody gave."""
+    best = max(results, key=lambda r: idcheck.RANK[r.check], default=None)
+    if best is None or best.dob is None:
+        return
+    verified = best.check == idcheck.VERIFIED
+    if slot.n == 1:
+        g = stay.guest
+        if verified or g.dob is None:
+            g.dob = best.dob
+            if verified and best.address and not g.address.strip():
+                g.address = best.address[:500]
+            g.save(update_fields=["dob", "address", "updated_at"])
+        return
+    o = slot.other or StayGuest(stay=stay, position=slot.n)
+    if verified or o.dob is None:
+        o.dob = best.dob
+    if best.check in (idcheck.VERIFIED, idcheck.QR_READ) and best.name and not o.name:
+        o.name = best.name[:120]
+        IdPhoto.objects.filter(guest=stay.guest, stay=stay, person=slot.person).update(person=o.name)
+    o.save()
 
 
 def _use(request, stay):
@@ -202,13 +229,18 @@ def _send(request, stay):
         Stay.objects.filter(pk=stay.pk).update(self_checkin_at=timezone.now())
         drivequeue.schedule()  # …and they go to Drive (in the background)
     n = len(all_slots)
+    flags = [f"{s.person} under {sc.MIN_AGE}" for s in all_slots if s.age is not None and not s.ok_age]
+    unchecked = sum(not s.check_ok for s in all_slots)
+    if unchecked:
+        flags.append(f"{unchecked} ID{'s' if unchecked > 1 else ''} not checked")
     AuditLog.record("stay", f"Self check-in: ID proofs {'sent again' if again else 'sent'} for {n} guest{'s' if n > 1 else ''}",
                     stay=stay)
     item = getattr(request, "item", None)
     if item is not None:
         from tickets.services import tell_owners
         tell_owners(item, None, f"🪪 {stay.guest.name} (Room {stay.room.number}) {'updated' if again else 'sent'} "
-                                f"ID proofs for {n} guest{'s' if n > 1 else ''} — tap to check",
+                                f"ID proofs for {n} guest{'s' if n > 1 else ''}"
+                                f"{' · ⚠ ' + ', '.join(flags) if flags else ''} — tap to check",
                     local(f"/stays/{stay.pk}/#id-photos"))
     request.sc_sent = True  # the "Sent" popup
 

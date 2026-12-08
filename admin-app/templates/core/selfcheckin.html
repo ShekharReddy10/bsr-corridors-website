@@ -56,6 +56,7 @@
       </div>
       {% endfor %}
     </div>
+    {% with b=s.best %}{% if b.checked %}<p class="small sc-status {% if b.checked == 'unchecked' %}is-warn{% else %}is-ok{% endif %}">{% if b.checked == "verified" %}✓ Aadhaar checked with UIDAI{% elif b.checked == "unchecked" %}We couldn’t read this as an ID — the hotel will check it{% else %}✓ Looks like an ID{% endif %}{% if s.age is not None %} · age {{ s.age }}{% endif %}</p>{% endif %}{% endwith %}
     {% endif %}
 
     {% if open %}
@@ -132,6 +133,7 @@
   {% endif %}
   <p class="muted small sc-foot">Your ID is sent securely to the hotel only. This page works only for your booking.</p>
 </main>
+<script src="{% static 'js/idcheck.js' %}"></script>
 <script>
   // Show which files were picked, and stop a second tap while uploading
   document.querySelectorAll("[data-sc-files]").forEach((input) => input.addEventListener("change", () => {
@@ -153,14 +155,53 @@
       scrollTo(0, 0);
     });
   }
-  // Photo or document: at least one file (unless this guest already sent theirs)
-  document.querySelectorAll("[data-sc-form]").forEach((f) => f.addEventListener("submit", (e) => {
+  // Photo or document: at least one file (unless this guest already sent theirs). Then the phone checks each photo
+  // is an ID (static/js/idcheck.js): not an ID → "please retake"; a second time → "send it anyway" (the desk checks).
+  document.querySelectorAll("[data-sc-form]").forEach((f) => f.addEventListener("submit", async (e) => {
+    if (f.dataset.checked === "1") return;  // checked: goes through
     const need = f.querySelector("[data-sc-need]");
-    const picked = [...f.querySelectorAll("[data-sc-files]")].some((i) => i.files.length);
-    if (!picked && need && !need.hasAttribute("data-has-files")) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      need.textContent = "Please choose a photo or document of the ID."; need.classList.add("warn");
+    const inputs = [...f.querySelectorAll("[data-sc-files]")];
+    const picked = inputs.flatMap((i) => [...i.files]);
+    if (!picked.length) {
+      if (need && !need.hasAttribute("data-has-files")) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        need.textContent = "Please choose a photo or document of the ID."; need.classList.add("warn");
+      }
+      return;
     }
+    e.preventDefault(); e.stopImmediatePropagation();
+    const btn = f.querySelector(".sc-btn");
+    const say = (t) => { btn.textContent = t; };
+    btn.disabled = true; say("Checking the ID…");
+    const anyway = f.dataset.anyway === "1";
+    const results = [];
+    for (const file of picked) {
+      results.push(window.IdCheck ? await window.IdCheck.check(file, (step) => say(step === "qr" ? "Looking for the Aadhaar QR…" : "Reading the ID…")) : { failed: true });
+    }
+    const bad = results.filter((r) => !r.qr && !r.pdf && !(r.ocr && r.ocr.is_id) && !r.failed);
+    if (bad.length && !anyway) {
+      const tries = +(f.dataset.tries || 0) + 1;
+      f.dataset.tries = tries;
+      btn.disabled = false; say("Save");
+      need.classList.add("warn");
+      if (tries < 2) {
+        need.textContent = "This doesn’t look like an ID. Please take a clear, bright photo of the ID (the whole card, " +
+          "front and back) and choose it again.";
+        inputs.forEach((i) => { i.value = ""; i.parentElement.querySelector("[data-sc-label]").innerHTML = i.accept.startsWith("image") ?
+          "📷 Photo<br><small class=\"muted\">Gallery or camera</small>" : "📄 Document<br><small class=\"muted\">PDF file</small>"; });
+      } else {
+        need.innerHTML = "We still couldn’t read it as an ID. <button type=\"button\" class=\"link-btn\" data-sc-anyway>Send it anyway</button> — the hotel will check it.";
+        need.querySelector("[data-sc-anyway]").addEventListener("click", () => { f.dataset.anyway = "1"; f.requestSubmit(); });
+      }
+      return;
+    }
+    results.forEach((r) => { if (anyway) r.anyway = true; });
+    let field = f.querySelector('input[name="checks"]');
+    if (!field) { field = document.createElement("input"); field.type = "hidden"; field.name = "checks"; f.append(field); }
+    field.value = JSON.stringify(results);
+    f.dataset.checked = "1";
+    say("Uploading…");
+    f.submit();
   }));
   document.querySelectorAll("form").forEach((f) => f.addEventListener("submit", (e) => {
     if (e.defaultPrevented) return;

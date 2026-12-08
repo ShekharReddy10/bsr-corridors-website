@@ -1,7 +1,9 @@
 """Self check-in: the guest's link — every guest's ID proof and date of birth (21+), re-upload replaces, delete (Drive
 too), returning guests verify the ID on record, and the owners get a notice that opens the stay."""
 
+import gzip
 import io
+import json
 from datetime import date, timedelta
 from unittest import mock
 
@@ -88,11 +90,59 @@ class SelfCheckinTests(TestCase):
         self.assertIn("Self check-in", page)
         self.assertIn("check the name, age (21+) and address on the ID", page)
 
-    def test_birth_date_on_record_under_21_refused(self):
+    def test_under_21_allowed_but_desk_and_owner_alerted(self):
         StayGuest.objects.create(stay=self.s, position=2, name="Sita", dob=years_ago(19))
-        r = self.save(2, [photo("green")])
-        self.assertContains(r, "21 or older")
-        self.assertFalse(IdPhoto.objects.filter(person="Sita").exists())
+        self.save(1, [photo("red")], checks=json.dumps([{"ocr": {"is_id": True, "dob": years_ago(30).isoformat(), "kind": "aadhaar"}}]))
+        self.save(2, [photo("green")], checks=json.dumps([{"ocr": {"is_id": True, "dob": years_ago(19).isoformat()}}]))
+        self.assertTrue(IdPhoto.objects.filter(person="Sita").exists())
+        self.send()
+        self.assertIn("⚠ Sita under 21", Notice.objects.get(user=self.owner).text)
+        self.client.force_login(self.owner)
+        self.assertContains(self.client.get(f"/stays/{self.s.pk}/"), "⚠ under 21")
+
+    def test_phone_check_results_kept_and_shown(self):
+        from cryptography.hazmat.primitives import hashes
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+        from core import idcheck
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        fields = [b"V2", b"0", b"112320190312145513245", b"Sita Devi", b"15-08-1996", b"F", b"D/O Ram", b"Hyderabad", b"",
+                  b"12-3", b"Kondapur", b"500084", b"Kondapur", b"Telangana", b"Main Road", b"Serilingampally", b"Kondapur", b"9852"]
+        body = b"\xff".join(fields) + b"\xff" + b"\x00" * 20
+        blob = gzip.compress(body + key.sign(body, padding.PKCS1v15(), hashes.SHA256()))
+        qr = str(int.from_bytes(blob, "big"))
+        # Main guest: text read on the phone (a hint) · Guest 2: an Aadhaar QR signed by "UIDAI" (the test key)
+        self.save(1, [photo("red")], checks=json.dumps([{"ocr": {"is_id": True, "dob": "1990-05-01", "kind": "aadhaar"}}]))
+        with mock.patch("core.idcheck._keys", return_value=[key.public_key()]):
+            self.save(2, [photo("green")], checks=json.dumps([{"qr": qr}]))
+        g2 = StayGuest.objects.get(stay=self.s, position=2)
+        self.assertEqual((g2.name, g2.dob), ("Sita Devi", date(1996, 8, 15)))  # UIDAI's own name and birth date
+        self.assertEqual(IdPhoto.objects.get(person="Sita Devi").checked, idcheck.VERIFIED)
+        self.g.refresh_from_db()
+        self.assertEqual(self.g.dob, date(1990, 5, 1))
+        # The same QR without UIDAI's key (a forged one): read, but flagged
+        r = idcheck.evaluate({"qr": qr})
+        self.assertEqual(r.check, idcheck.QR_READ)
+        self.assertIn("may be fake", r.note)
+        self.send()
+        self.client.force_login(self.owner)
+        page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
+        self.assertIn("✓ Aadhaar verified with UIDAI", page)
+        self.assertIn("Read from the photo", page)
+        self.assertNotIn("not checked", Notice.objects.get(user=self.owner).text)
+        guest_page = self.guest.get(self.url).content.decode()
+        self.assertIn("✓ Aadhaar checked with UIDAI", guest_page)
+
+    def test_not_an_id_sent_anyway_is_flagged(self):
+        self.save(1, [photo("red")], checks=json.dumps([{"ocr": {"is_id": False}, "anyway": True}]))
+        self.save(2, [photo("green")], checks=json.dumps([{"ocr": {"is_id": True, "kind": "dl"}}]))
+        self.assertIn("the hotel will check it", self.guest.get(self.url).content.decode())
+        self.send()
+        self.assertIn("⚠ 1 ID not checked", Notice.objects.get(user=self.owner).text)
+        self.client.force_login(self.owner)
+        page = self.client.get(f"/stays/{self.s.pk}/").content.decode()
+        self.assertIn("Couldn’t be read as an ID", page)
+        self.assertIn("Looks like driving licence", page)
+        self.assertIn('src="/static/js/idcheck.js"', self.guest.get(self.url).content.decode())
 
     def test_send_welcome_has_welcome_caretaker_and_id_link(self):
         from core.models import MessageTemplate

@@ -11,7 +11,8 @@ date of birth and age (21+), ID type. The files themselves are the ID files belo
     {% for s in sc_slots %}
     <li><div class="sc-row"><b>{% if s.named %}{{ s.person }}{% else %}Guest {{ s.n }}{% endif %}</b>
       <span class="muted small">{{ s.files|length }} file{{ s.files|length|pluralize }}{% if s.done %} <span class="sc-ok">✓</span>{% endif %}</span></div>
-      <div class="small">{% if s.dob %}<span class="{% if not s.ok_age %}warn{% endif %}">DOB {{ s.dob|date:"d-m-Y" }} · age {{ s.age }}{% if not s.ok_age %} ⚠ under {{ sc_min_age|default:21 }}{% endif %}</span> · {{ s.id_type_label }}{% elif s.files %}{% if s.on_record_only %}ID on record verified · {% endif %}{{ s.id_type_label }} · <span class="muted">check the name, age ({{ sc_min_age|default:21 }}+) and address on the ID</span>{% else %}<span class="muted">nothing sent yet</span>{% endif %}</div></li>
+      {% with b=s.best %}<div class="small sc-check">{% if s.on_record_only %}<span class="muted">ID on record verified by the guest</span> · {% endif %}{% if b.checked == "verified" %}<span class="sc-verified">✓ Aadhaar verified with UIDAI</span>{% elif b.checked == "unchecked" or "⚠" in b.check_note %}<span class="warn">{{ b.check_note }}</span>{% elif b.check_note %}<span class="muted">{{ b.check_note }}</span>{% endif %}</div>
+      <div class="small">{% if s.dob %}<span class="{% if not s.ok_age %}warn{% endif %}">DOB {{ s.dob|date:"d-m-Y" }} · age {{ s.age }}{% if not s.ok_age %} ⚠ under {{ sc_min_age|default:21 }}{% endif %}</span> · {{ s.id_type_label }}{% elif s.files %}<span class="muted">{{ s.id_type_label }} · check the name, age ({{ sc_min_age|default:21 }}+) and address on the ID</span>{% else %}<span class="muted">nothing sent yet</span>{% endif %}</div>{% endwith %}</li>
     {% endfor %}
   </ul>
   {% endif %}

@@ -83,10 +83,21 @@ class Slot:
         return bool(self.files) and all(getattr(p, "_earlier", False) for p in self.files)
 
     @property
+    def best(self):
+        """The best-checked of this person's files for this stay (core/idcheck.py), or None."""
+        from .idcheck import RANK
+        return max(self.files, key=lambda p: RANK.get(p.checked, 0), default=None)
+
+    @property
+    def check_ok(self) -> bool:
+        """The ID could be checked (read as an ID), or it's an ID on record from an earlier stay / the desk."""
+        b = self.best
+        return b is None or b.checked != "unchecked"
+
+    @property
     def done(self) -> bool:
-        """ID sent (or the one on record verified). The guest isn't asked for a name or date of birth — they're on the
-        ID, and the desk checks the age there; a birth date already on record must be 21+."""
-        return bool(self.files) and (self.age is None or self.ok_age)
+        """ID sent (or the one on record verified). Under 21 is allowed — the desk and the owners are alerted."""
+        return bool(self.files)
 
 
 def slots(stay: Stay, sent_only: bool = False) -> list[Slot]:

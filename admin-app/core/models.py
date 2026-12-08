@@ -392,6 +392,11 @@ class IdPhoto(models.Model):
     # False: a guest's self check-in upload not sent yet — only on the guest's page; the desk sees it (and it goes to
     # Drive) once the guest taps "Send to the hotel".
     sent = models.BooleanField(default=True, editable=False)
+    # checked: what the guest's phone could check (core/idcheck.py): verified (Aadhaar QR signed by UIDAI) · qr · read · id ·
+    # unchecked (blank: uploaded at the desk).
+    checked = models.CharField(max_length=10, blank=True, editable=False)
+    check_note = models.CharField(max_length=200, blank=True, editable=False)
+    dob_read = models.DateField(null=True, blank=True, editable=False)
     stays = models.ManyToManyField(Stay, through="StayIdPhoto", related_name="id_photos")
     created_at = models.DateTimeField(auto_now_add=True)
 

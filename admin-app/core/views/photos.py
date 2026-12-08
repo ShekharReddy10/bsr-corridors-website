@@ -37,7 +37,7 @@ def store(request, upload, kind: str, name: str) -> tuple[str, str, str]:
     return "", "", ""
 
 
-def save_id(request, upload, stay, person: str, name: str, sha: str, sent: bool = True) -> IdPhoto | None:
+def save_id(request, upload, stay, person: str, name: str, sha: str, sent: bool = True, **extra) -> IdPhoto | None:
     """An ID file: checked (and shrunk) now, saved at once and ticked for the stay; it goes to Google Drive in the
     background (core/drivequeue.py), so nobody waits for Drive. sent=False: a guest's self check-in draft — kept
     back (not shown at the desk, not in Drive) until they send. None after telling the user what went wrong."""
@@ -50,7 +50,7 @@ def save_id(request, upload, stay, person: str, name: str, sha: str, sent: bool 
         messages.error(request, str(exc))
         return None
     p = IdPhoto.objects.create(guest=stay.guest, stay=stay, person=person, file_id="", name=f"{name}.{f.ext}",
-                               sha256=sha, kind=f.kind, sent=sent)
+                               sha256=sha, kind=f.kind, sent=sent, **extra)
     PendingFile.objects.create(photo=p, data=f.data, mime=f.mime)
     _link(stay, p)
     if sent:
