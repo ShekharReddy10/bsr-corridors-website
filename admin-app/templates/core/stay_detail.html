@@ -251,17 +251,21 @@
 <section class="card" id="whatsapp">
   <div class="card-head"><h2>WhatsApp {{ g.name }}</h2><a class="btn btn-ghost btn-sm" href="{% url 'whatsapp' %}">Edit messages</a></div>
   <div class="wa-buttons">
+    {% for t in wa_templates %}{% if "{ext_amount}" in t.body and "{payment_link}" not in t.body %}{% if extended %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp">{{ t.name }}</a>{% endif %}
+    {% elif "{payment_link}" in t.body or "{amount}" in t.body %}
+    {% else %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp"{% if invoice_pending and t.pk in invoice_msgs %} data-busy="Generating the invoice…"{% endif %}>{{ t.name }}</a>{% endif %}{% endfor %}
+    <a class="btn btn-ghost btn-sm" href="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp">Open chat</a>
+  </div>
+  <div class="wa-buttons wa-amounts">
     {% for t in wa_templates %}{% if "{payment_link}" in t.body %}{% if pay_ready and not stay.is_void %}
     <form method="post" action="{% url 'stay_pay_link' stay.pk %}" target="whatsapp" class="wa-amount">{% csrf_token %}
       <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="₹" aria-label="Amount to pay" required value="{% if stay.balance > 0 %}{{ stay.balance|amt }}{% endif %}">
       <button class="btn btn-outline btn-sm">{{ t.name }}</button></form>{% endif %}
-    {% elif "{ext_amount}" in t.body %}{% if extended %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp">{{ t.name }}</a>{% endif %}
-    {% elif "{amount}" in t.body %}
+    {% elif "{amount}" in t.body and "{ext_amount}" not in t.body %}
     <form method="get" action="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp" class="wa-amount"><input type="hidden" name="t" value="{{ t.pk }}">
       <input name="amount" type="number" min="1" step="1" inputmode="decimal" placeholder="₹" aria-label="Amount received" required value="{% if last_payment %}{{ last_payment.amount|amt }}{% endif %}">
       <button class="btn btn-outline btn-sm">{{ t.name }}</button></form>
-    {% else %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp"{% if invoice_pending and t.pk in invoice_msgs %} data-busy="Generating the invoice…"{% endif %}>{{ t.name }}</a>{% endif %}{% endfor %}
-    <a class="btn btn-ghost btn-sm" href="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp">Open chat</a>
+    {% endif %}{% endfor %}
   </div>
   <form method="get" action="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp" class="wa-custom">
     <label for="wa-text">Custom message</label>

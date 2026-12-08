@@ -1121,6 +1121,17 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 .wa-buttons > .wa-amount input { width: 110px; flex: none; min-height: 42px; border-radius: 12px 0 0 12px; }
 .wa-buttons > .wa-amount .btn { flex: 1; border-radius: 0 12px 12px 0; }
 .wa-buttons > .btn-ghost { text-align: center; }
+/* Messages that need an amount: their own group under the others, even tiles side by side (one per row on phones) */
+.wa-amounts:not(:has(*)) { display: none; }
+.wa-buttons.wa-amounts { margin: 4px 0 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.wa-buttons.wa-amounts > .wa-amount { grid-column: auto; max-width: none; }
+@media (max-width: 767px) {
+  .wa-buttons:not(.wa-amounts) { grid-auto-rows: 1fr; }  /* every tile as tall as the tallest */
+  .wa-buttons.wa-amounts { grid-template-columns: 1fr; }
+  /* Stay page: the self check-in box and ID files use the card's whole width, under "ID photos" */
+  .dl > dt:has(+ dd#id-photos) { grid-column: 1 / -1; }
+  .dl > dd#id-photos { grid-column: 1 / -1; }
+}
 /* WhatsApp "send" buttons in WhatsApp green */
 .btn.btn-wa { background: #1f9d55; border-color: #1f9d55; color: #fff; }
 .btn.btn-wa:hover { background: #1b8a4b; }
