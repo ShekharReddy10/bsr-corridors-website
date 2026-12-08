@@ -378,3 +378,25 @@ class CaretakerWordCountsTests(TestCase):
     def test_not_cleaned_goes_on_the_list(self):
         services.check_out(Stay.objects.get(pk=self.s.pk))
         self.assertTrue(Room.objects.get(pk=self.rooms["101"].pk).needs_cleaning)
+
+
+class StaySearchNewBookingTests(TestCase):
+    """Stays: searching a guest by name or phone shows them once, with "+ New booking" for that guest."""
+
+    def setUp(self):
+        self.owner = person("satish", Membership.Role.OWNER, "Satish")
+        _, _, self.rooms = make_rooms()
+        self.g = make_guest("Bindu", phone="+91 94939 99852")
+        stay(self.g, self.rooms["103"], -5, 2)
+        stay(self.g, self.rooms["103"], -10, 2)
+        self.client.login(username="satish", password=PW)
+
+    def test_search_by_name_or_phone_offers_a_new_booking(self):
+        for q in ("bindu", "99852"):
+            page = self.client.get("/stays/", {"q": q}).content.decode()
+            self.assertEqual(page.count("guest-found-card"), 1)
+            self.assertIn(f"/stays/new/?guest={self.g.pk}", page)
+            self.assertIn("2 stays", page)
+        form = self.client.get(f"/stays/new/?guest={self.g.pk}").content.decode()
+        self.assertIn(f'value="{self.g.pk}"', form)  # same guest, not a new one
+        self.assertNotIn("guest-found-card", self.client.get("/stays/").content.decode())

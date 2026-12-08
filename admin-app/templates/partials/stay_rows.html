@@ -1,4 +1,15 @@
 {% load bsr %}
+{% if found %}
+<div class="guest-found">
+  {% for f in found %}
+  <div class="card guest-found-card">
+    <a class="gf-who" href="{% url 'guest_detail' f.guest.pk %}"><span class="gf-av">{{ f.guest.name|slice:":1"|upper }}</span>
+      <span><b>{{ f.guest.name }}</b><small>{{ f.guest.phone|default:"No phone" }} · {{ f.stays }} stay{{ f.stays|pluralize }} · last {{ f.last.check_in|date:"d-m-Y" }}, room {{ f.last.room.number }}</small></span></a>
+    {% if 'work' in caps and item.kind == 'hotel' %}<a class="btn btn-primary btn-sm" href="{% url 'stay_new' %}?guest={{ f.guest.pk }}">+ New booking</a>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 {% if page.object_list %}
 <div class="table-wrap">
 <table class="table table-cards">

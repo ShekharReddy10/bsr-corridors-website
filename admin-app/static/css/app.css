@@ -1234,3 +1234,29 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
   .topbar { align-content: center; }
 }
 @media (min-width: 768px) { html { scroll-padding-top: calc(var(--hdr-h) + 24px); } }
+
+/* Stays search: the guest(s) found, each with "+ New booking" for them */
+.guest-found { display: grid; gap: 10px; margin-bottom: 14px; }
+.guest-found-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin: 0; }
+.gf-who { display: flex; align-items: center; gap: 12px; flex: 1 1 16em; min-width: 0; color: var(--ink); text-decoration: none; }
+.gf-who b { display: block; }
+.gf-who small { display: block; color: var(--ink-soft); }
+.gf-av { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+  background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); }
+@media (max-width: 767px) { .guest-found-card > .btn { flex: 1 1 100%; min-height: 42px; } }
+
+/* Phones: More opens as a sheet across the screen, just above the tab bar, at most 80% of the screen's height
+   (scrolls inside if longer) — not a small box floating over the page */
+@media (max-width: 767px) {
+  .more-sheet {
+    position: fixed; left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom)); z-index: 60;
+    max-height: 80dvh; overflow-y: auto; overscroll-behavior: contain; padding: 8px; gap: 2px;
+    grid-template-columns: 1fr 1fr; align-content: start;
+  }
+  .more-sheet a, .more-sheet button { min-height: 48px; display: flex; align-items: center; }
+  .more-sheet form, .more-sheet .sheet-full { grid-column: 1 / -1; }
+}
+@media (max-width: 767px) {
+  .more-sheet .look-link { grid-column: 1 / -1; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
+  .more-sheet form button { width: 100%; justify-content: flex-start; color: var(--red, #c0392b); font-weight: 600; }
+}

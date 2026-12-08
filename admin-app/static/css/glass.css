@@ -564,3 +564,11 @@ html.ui-glass { --bg: #000; background: #000; }
   .ui-glass .sidebar { top: calc(var(--hdr-h) + 24px); }
   .ui-glass .main { padding-top: calc(var(--hdr-h) + 36px); }
 }
+@media (max-width: 767px) {
+  .ui-glass .more-sheet { left: 12px; right: 12px; bottom: calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom)); border-radius: 24px;
+    background: #161616; -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 -10px 40px rgba(0, 0, 0, .7); }
+}
+@media (max-width: 767px) {
+  .ui-glass .more-sheet form button { grid-column: 1 / -1; width: 100%; height: auto; min-height: 48px; flex-direction: row; align-items: center;
+    justify-content: flex-start; padding: 12px 14px; border-radius: 14px; font-size: 1rem; color: #ff6b6b; font-weight: 600; }
+}
