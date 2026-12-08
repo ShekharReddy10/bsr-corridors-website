@@ -15,7 +15,7 @@ from . import access, current, money
 from .models import Item, Membership
 
 CLUSTER_PATHS = ("/properties/", "/login/", "/logout/", "/healthz/", "/backup/run/", "/static/")
-GUEST_PATHS = ("/invoice/", "/pay/", "/s/")  # signed public links sent to guests
+GUEST_PATHS = ("/invoice/", "/pay/", "/s/", "/checkin/")  # signed public links sent to guests
 # Hotel pages a PG / co-living doesn't have (it has floors → rooms → beds instead): they open its PG home.
 HOTEL_ONLY = {"dashboard", "confirm_check", "calendar", "room_month", "stay_list", "stay_new", "upcoming", "stay_detail",
               "stay_edit", "stay_extend", "stay_reveal_id", "stay_whatsapp", "payment_delete", "stay_action",
@@ -24,7 +24,7 @@ HOTEL_ONLY = {"dashboard", "confirm_check", "calendar", "room_month", "stay_list
               "stay_pay_link", "wa_in_house", "id_photos_upload", "id_photos_use", "id_photo_unuse", "id_photo_person",
               "id_photo", "id_photo_delete", "whatsapp", "wa_template_new", "wa_template_edit",
               "wa_template_delete"}
-NO_CHECK = {"care_lang", "pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical"}
+NO_CHECK = {"care_lang", "pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical", "self_checkin", "self_checkin_file"}
 
 
 ADMIN_ONLY = {"settings", "testing"}  # Settings & log, Testing: the main admin only

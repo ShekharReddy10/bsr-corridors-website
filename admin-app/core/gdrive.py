@@ -30,8 +30,21 @@ class DriveNotConfigured(Exception):
     pass
 
 
+def _local_dir():
+    """Local testing only (./v2-local.sh, DEBUG): files go to a folder on this computer instead of Google Drive.
+    Never on the live site — it needs DEBUG and LOCAL_DRIVE_DIR, which only v2-local.sh sets."""
+    from django.conf import settings
+    folder = getattr(settings, "LOCAL_DRIVE_DIR", "")
+    if not (settings.DEBUG and folder):
+        return None
+    from pathlib import Path
+    path = Path(folder)
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def is_configured() -> bool:
-    return cluster_current.drive() is not None
+    return cluster_current.drive() is not None or _local_dir() is not None
 
 
 def _service():
@@ -214,6 +227,11 @@ def upload_photo(data: bytes, name: str, kind: str) -> str:
 
 def upload_file(data: bytes, name: str, mimetype: str, kind: str) -> str:
     """Like upload_photo, for a photo or a PDF (rental agreements)."""
+    if (local := _local_dir()) is not None and cluster_current.drive() is None:
+        import uuid
+        file_id = f"local-{uuid.uuid4().hex}"
+        (local / file_id).write_bytes(data)
+        return file_id
     svc = _service()
     root, _, _ = _folders(svc)
     folder = _folder(svc, f"gdrive_{kind}", PHOTO_FOLDERS[kind], root)
@@ -222,6 +240,8 @@ def upload_file(data: bytes, name: str, mimetype: str, kind: str) -> str:
 
 def fetch(file_id: str) -> bytes:
     from googleapiclient.http import MediaIoBaseDownload
+    if file_id.startswith("local-") and (local := _local_dir()) is not None:
+        return (local / file_id).read_bytes()
 
     buf = io.BytesIO()
     downloader = MediaIoBaseDownload(buf, _service().files().get_media(fileId=file_id))
@@ -232,6 +252,9 @@ def fetch(file_id: str) -> bytes:
 
 
 def delete_file(file_id: str) -> None:
+    if file_id.startswith("local-") and (local := _local_dir()) is not None:
+        (local / file_id).unlink(missing_ok=True)
+        return
     try:
         _service().files().delete(fileId=file_id).execute()
     except Exception:  # already gone, or Drive unreachable: the link is removed either way

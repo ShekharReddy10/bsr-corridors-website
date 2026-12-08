@@ -1,0 +1,128 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#1f2a30">
+  <title>Self check-in · {{ HOTEL_NAME }}</title>
+  <link rel="icon" href="{% static 'img/icon.png' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="pay-page sc-page">
+<main class="pay-wrap sc-wrap">
+  <header class="pay-head">
+    <img src="{% if item_logo %}{{ item_logo }}{% else %}{% static 'img/icon.png' %}{% endif %}" alt="" width="48" height="48">
+    <div><h1>{{ HOTEL_NAME }}</h1><p class="muted small">Self check-in</p></div>
+  </header>
+
+  <section class="card sc-intro">
+    <p>Hello {{ first_name }} 👋</p>
+    <p class="sc-stay"><b>Room {{ stay.room.number }}</b> · {{ stay.check_in|date:"D d M" }}{% if stay.check_out %} → {{ stay.check_out|date:"D d M" }}{% endif %} · {{ slots|length }} guest{{ slots|length|pluralize }}</p>
+    {% if open %}
+    <p class="small">Please send a <b>government ID with photo, date of birth and address</b> for <b>every guest</b> —
+      Aadhaar, passport, driving licence or voter ID (front and back). All guests must be <b>{{ min_age }} or older</b>.</p>
+    <div class="sc-progress" aria-label="{{ done }} of {{ slots|length }} guests done"><span style="--p: {% widthratio done slots|length 100 %}%"></span></div>
+    <p class="small muted">{{ done }} of {{ slots|length }} guest{{ slots|length|pluralize }} done</p>
+    {% else %}
+    <p class="small">Your stay is complete — thank you for staying with us.</p>
+    {% endif %}
+  </section>
+
+  {% if messages %}<div class="sc-msgs">{% for m in messages %}<p class="sc-msg sc-msg-{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}</div>{% endif %}
+
+  {% if stay.self_checkin_at and all_done %}
+  <section class="card sc-sent">✅ <b>Sent to the hotel</b> {{ stay.self_checkin_at|date:"d M, g:i A" }}.{% if open %} You can still change anything below and send again.{% endif %}</section>
+  {% endif %}
+
+  {% for s in slots %}
+  <section class="card sc-guest{% if s.done %} is-done{% endif %}" id="guest-{{ s.n }}">
+    <div class="sc-guest-head">
+      <span class="sc-num">{{ s.n }}</span>
+      <div><b>{% if s.named %}{{ s.person }}{% else %}Guest {{ s.n }}{% endif %}</b>{% if s.n == 1 %} <span class="muted small">(booking name)</span>{% endif %}
+        {% if s.age is not None %}<small class="muted"> · age {{ s.age }}</small>{% endif %}</div>
+      <span class="sc-pill {% if s.done %}ok{% else %}need{% endif %}">{% if s.done %}✓ Done{% else %}Needed{% endif %}</span>
+    </div>
+
+    {% if s.files %}
+    <div class="sc-files">
+      {% for p in s.files %}
+      <div class="sc-file">
+        {% if p.stay_id == stay.pk %}
+          {% if p.kind == 'image' %}<a href="{% url 'self_checkin_file' token p.pk %}" target="_blank" rel="noopener"><img src="{% url 'self_checkin_file' token p.pk %}" alt="ID file {{ forloop.counter }}" loading="lazy"></a>
+          {% else %}<a class="sc-doc" href="{% url 'self_checkin_file' token p.pk %}" target="_blank" rel="noopener">{{ p.kind|upper }}</a>{% endif %}
+        {% else %}<span class="sc-doc" title="On record from your earlier stay">🪪 On record<br><small>{{ p.created_at|date:"d-m-Y" }}</small></span>{% endif %}
+        {% if open %}<form method="post" onsubmit="return confirm('Delete this file?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="photo" value="{{ p.pk }}"><button class="sc-del" aria-label="Delete this file">🗑</button></form>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if open %}
+    {% if s.earlier and not s.files %}
+    <form method="post" class="sc-verify">{% csrf_token %}
+      <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ s.person }}">
+      <p>🪪 We have <b>{{ s.person }}</b>’s ID from your earlier stay ({{ s.earlier.0.created_at|date:"d M Y" }}). <b>Please verify</b> it’s still valid:</p>
+      {% if not s.dob %}<label class="field">Date of birth (as on the ID)<input type="date" name="dob" max="{{ today|date:'Y-m-d' }}" required></label>{% endif %}
+      {% if s.n == 1 and not stay.guest.address %}<label class="field">Address (as on the ID)<textarea name="address" rows="2" required></textarea></label>{% endif %}
+      <button class="btn btn-primary sc-btn">✓ Yes, it’s still valid — use it</button>
+    </form>
+    {% endif %}
+    {% if not s.named and unclaimed %}
+    <div class="sc-verify">
+      <p>Has this guest stayed with us before with you?</p>
+      {% for person, photos in unclaimed.items %}
+      <form method="post" class="sc-pick">{% csrf_token %}
+        <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ person }}">
+        <button class="btn btn-outline btn-sm">Yes — {{ person }} <small>(ID on record)</small></button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <details class="sc-form-wrap"{% if not s.done and not s.earlier %} open{% endif %}>
+      <summary class="btn btn-outline btn-sm">{% if s.files %}Change details or upload a new ID{% elif s.earlier %}Upload a new ID instead{% else %}Upload ID{% endif %}</summary>
+      <form method="post" enctype="multipart/form-data" class="sc-form" data-sc-form>{% csrf_token %}
+        <input type="hidden" name="action" value="save"><input type="hidden" name="n" value="{{ s.n }}">
+        {% if s.n > 1 %}<label class="field">Full name (as on the ID)<input name="name" value="{% if s.named %}{{ s.person }}{% endif %}" maxlength="120" autocomplete="off" required></label>{% endif %}
+        <label class="field">ID type
+          <select name="id_type">{% for v, l in id_types %}<option value="{{ v }}"{% if v == s.id_type %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <label class="field">Date of birth (as on the ID)<input type="date" name="dob" value="{{ s.dob|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}" required></label>
+        {% if s.n == 1 %}<label class="field">Address (as on the ID)<textarea name="address" rows="2" required>{{ stay.guest.address }}</textarea></label>{% endif %}
+        <label class="sc-drop">
+          <input type="file" name="files" accept="image/*,application/pdf" multiple data-sc-files {% if not s.files %}required{% endif %}>
+          <span data-sc-label>📷 Take or choose photos of the ID<br><small class="muted">Front and back · up to {{ max_files }} files · photo or PDF</small></span>
+        </label>
+        {% if s.files %}<p class="muted small">Choosing new photos replaces the ones above.</p>{% endif %}
+        <button class="btn btn-primary sc-btn">Save</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+  {% endfor %}
+
+  {% if open %}
+  <form method="post" class="card sc-send">{% csrf_token %}
+    <input type="hidden" name="action" value="send">
+    <label class="sc-consent"><input type="checkbox" name="consent" value="1" required{% if not all_done %} disabled{% endif %}>
+      <span>I agree that {{ HOTEL_NAME }} keeps these ID proofs for our stay, as required by law, and uses them for nothing else.</span></label>
+    <button class="btn btn-primary sc-btn"{% if not all_done %} disabled{% endif %}>{% if stay.self_checkin_at %}Send again{% else %}Send to the hotel{% endif %}</button>
+    {% if not all_done %}<p class="muted small">Finish every guest above first.</p>{% endif %}
+  </form>
+  {% endif %}
+  <p class="muted small sc-foot">Your ID is sent securely to the hotel only. This page works only for your booking.</p>
+</main>
+<script>
+  // Show which files were picked, and stop a second tap while uploading
+  document.querySelectorAll("[data-sc-files]").forEach((input) => input.addEventListener("change", () => {
+    const label = input.parentElement.querySelector("[data-sc-label]");
+    const n = input.files.length;
+    if (n) label.textContent = n === 1 ? "✓ " + input.files[0].name : "✓ " + n + " files chosen";
+  }));
+  document.querySelectorAll("form").forEach((f) => f.addEventListener("submit", () => {
+    const b = f.querySelector("button:not(.sc-del)");
+    if (b) setTimeout(() => { b.disabled = true; b.textContent = f.hasAttribute("data-sc-form") ? "Uploading…" : "Please wait…"; }, 0);
+  }));
+</script>
+</body>
+</html>

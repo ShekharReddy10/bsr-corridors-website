@@ -44,6 +44,7 @@ STAY_FIELDS = {
     "balance": "Balance due",
     "invoice_link": "Link to the guest’s invoice (PDF) — opens without a login, shows only their invoice",
     "invoice_no": "Invoice number, e.g. 261115-261118-101",
+    "checkin_link": "Self check-in link — the guest sends every guest’s ID proof before arriving (opens without a login)",
     "payment_link": "UPI payment link (only in the “Payment link” message — sent from the stay’s Payment section)",
     "amount": "Amount just received (typed in next to the button; else the latest payment)",
     "ext_from": "Extension: first extra night (only in the “Stay extended” message)",
@@ -107,6 +108,9 @@ def context(stay: Stay, amount=None, base_url: str = "") -> dict[str, str]:
         "invoice_link": shorten(f"{base_url.rstrip('/')}/invoice/{invoice.token(stay)}/") if has_inv else "",
         "total_due": _money(max(due(stay), 0)) if stay.pk else _money(max(stay.balance, 0)),
     }
+    if stay.pk and base_url:
+        from . import selfcheckin
+        ctx["checkin_link"] = selfcheckin.url(stay, base_url) if selfcheckin.is_open(stay) else ""
     if stay.pk and (ext := extension(stay)):
         ctx.update({"ext_from": f"{ext['from']:%a %d-%m-%Y}", "ext_to": f"{ext['to']:%a %d-%m-%Y}",
                     "ext_nights": str(ext["nights"]), "ext_amount": _money(ext["amount"]),

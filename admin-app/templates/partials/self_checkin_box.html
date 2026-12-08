@@ -1,0 +1,27 @@
+{% comment %}Stay page → ID files: the guest's self check-in link (send on WhatsApp / copy), and what each guest sent —
+date of birth and age (21+), ID type. The files themselves are the ID files below.{% endcomment %}
+{% if sc_open or sc_slots %}
+<div class="sc-box{% if stay.self_checkin_at %} is-sent{% endif %}">
+  <div class="sc-box-head">
+    <b>🪪 Self check-in</b>
+    {% if stay.self_checkin_at %}<span class="sc-pill ok">Sent {{ stay.self_checkin_at|date:"d M, g:i A" }}</span>{% elif sc_open %}<span class="sc-pill need">Not sent yet</span>{% endif %}
+  </div>
+  {% if sc_slots %}
+  <ul class="sc-box-list">
+    {% for s in sc_slots %}
+    <li><div class="sc-row"><b>{% if s.named %}{{ s.person }}{% else %}Guest {{ s.n }}{% endif %}</b>
+      <span class="muted small">{{ s.files|length }} file{{ s.files|length|pluralize }}{% if s.done %} <span class="sc-ok">✓</span>{% endif %}</span></div>
+      <div class="small">{% if s.dob %}<span class="{% if not s.ok_age %}warn{% endif %}">DOB {{ s.dob|date:"d-m-Y" }} · age {{ s.age }}{% if not s.ok_age %} ⚠ under {{ sc_min_age|default:21 }}{% endif %}</span> · {{ s.id_type_label }}{% else %}<span class="muted">no date of birth yet</span>{% endif %}</div></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if sc_open %}
+  <div class="sc-box-actions">
+    {% if sc_wa %}<a class="btn btn-primary btn-sm" href="{{ sc_wa }}" target="whatsapp" rel="noopener">Send link on WhatsApp</a>{% endif %}
+    <button type="button" class="btn btn-outline btn-sm" data-copy="{{ sc_link }}">Copy link</button>
+    <a class="btn btn-ghost btn-sm" href="{{ sc_link }}" target="_blank" rel="noopener">Open guest page</a>
+  </div>
+  <p class="muted small">The guest sends every guest’s ID (photo, date of birth, address) — it appears in the ID files below, and you get a notice.</p>
+  {% endif %}
+</div>
+{% endif %}

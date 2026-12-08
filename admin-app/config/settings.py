@@ -173,6 +173,7 @@ FIELD_ENCRYPTION_KEY = env("FIELD_ENCRYPTION_KEY")
 BACKUP_TOKEN = env("BACKUP_TOKEN")
 
 # Google Drive (OAuth for the owner's Gmail account — see README "Google Drive setup").
+LOCAL_DRIVE_DIR = env("LOCAL_DRIVE_DIR")  # local testing only (v2-local.sh + DEBUG): files saved here, not Drive
 GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
 GOOGLE_CLIENT_SECRET = env("GOOGLE_CLIENT_SECRET")
 GOOGLE_REFRESH_TOKEN = env("GOOGLE_REFRESH_TOKEN")

@@ -14,6 +14,7 @@ DATA="$HOME/.local/share/bsr-v2-pg"
 export DATABASE_URL="postgres://bsr@localhost:5433/bsr_v2"
 export GOOGLE_CLIENT_ID="" GOOGLE_CLIENT_SECRET="" GOOGLE_REFRESH_TOKEN=""
 export DJANGO_DEBUG=1 SHORT_LINK_BASE=""
+export LOCAL_DRIVE_DIR="$HOME/.local/share/bsr-v2-files"  # uploads (ID photos…) saved here locally, never to Drive
 
 running() { "$PG/pg_ctl" -D "$DATA/data" status >/dev/null 2>&1; }
 

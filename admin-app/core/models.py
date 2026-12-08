@@ -75,6 +75,7 @@ class Guest(models.Model):
     visa_number = models.CharField(max_length=40, blank=True)
     visa_type = models.CharField(max_length=40, blank=True)
     arrival_in_india = models.DateField("Arrival in India", null=True, blank=True)
+    dob = models.DateField("Date of birth", null=True, blank=True, help_text="As on the ID (self check-in)")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -201,6 +202,8 @@ class Stay(models.Model):
     no_cleaning = models.BooleanField("No cleaning until further notice", default=False)
     no_cleaning_since = models.DateTimeField(null=True, blank=True)
     no_cleaning_by = models.CharField(max_length=60, blank=True)
+    # Self check-in: the guest sent their ID proofs from the link (when; who the hotel told)
+    self_checkin_at = models.DateTimeField(null=True, blank=True, editable=False)
     # Left on the day they arrived: their night is still theirs (charged, invoiced), but the room is free again from
     # this moment, so another guest can have it the same night.
     room_released_at = models.DateTimeField("Room free again from", null=True, blank=True)
@@ -354,6 +357,7 @@ class StayGuest(models.Model):
     phone = models.CharField(max_length=20, blank=True, help_text="With country code, e.g. +91 98765 43210")
     id_type = models.CharField("ID proof", max_length=20, choices=Guest.IdType.choices, default=Guest.IdType.AADHAAR)
     id_number = EncryptedTextField("ID number", blank=True)
+    dob = models.DateField("Date of birth", null=True, blank=True, help_text="As on the ID (self check-in)")
 
     class Meta:
         db_table = "stay_guests"
