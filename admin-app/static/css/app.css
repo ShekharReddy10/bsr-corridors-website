@@ -1084,13 +1084,17 @@ html { scroll-behavior: smooth; }
    side under them, the same width each — never squeezed into a column next to the name */
 .stay-line:has(> .line-actions) { container: sline / inline-size; }
 @container sline (max-width: 600px) {
-  .stay-line > .stay-line-main { flex: 1 1 100%; }
-  .stay-line > .line-actions { flex: 1 1 100%; margin-left: 0; padding-left: 54px; gap: 8px; }
-  .line-actions > * { flex: 1 1 0; min-width: 0; }
-  .line-actions .btn, .line-actions form .btn { width: 100%; min-width: 0; min-height: 40px; padding-inline: 8px; }
+  /* one button: stays on the guest's line, on the right, its own size */
+  .line-actions .btn { min-width: 0; padding-inline: 14px; }
+  /* two buttons (WhatsApp + Check out…): on the next line, side by side, under the name */
+  .stay-line > .line-actions:has(> :nth-child(2)) { flex: 1 1 100%; margin-left: 0; padding-left: 54px; gap: 8px; }
 }
-@container sline (max-width: 360px) {
-  .stay-line > .line-actions { padding-left: 0; }
+@container sline (max-width: 420px) {
+  .line-actions:has(> :nth-child(2)) > * { flex: 1 1 0; min-width: 0; }
+  .line-actions:has(> :nth-child(2)) .btn { width: 100%; padding-inline: 8px; }
+}
+@container sline (max-width: 340px) {
+  .stay-line > .line-actions:has(> :nth-child(2)) { padding-left: 0; }
 }
 
 /* AC rooms: a small snowflake on the room number */
