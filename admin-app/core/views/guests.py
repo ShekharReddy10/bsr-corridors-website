@@ -29,7 +29,7 @@ def guest_detail(request, pk):
     return render(request, "core/guest_detail.html", {
         "guest": guest, "stays": stays, "total": total, "paid": paid, "balance": total - paid,
         "nights": sum(s.nights for s in live),
-        "id_photos": guest.id_photos.prefetch_related("stays"),
+        "id_photos": guest.id_photos.filter(sent=True).prefetch_related("stays"),
         "wa_invoice": _invoice_template() if guest.phone else None,
     })
 

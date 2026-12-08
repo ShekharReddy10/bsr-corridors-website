@@ -16,7 +16,7 @@ from ..services import today
 def ids_missing(in_house) -> list[tuple]:
     """Checked-in stays with fewer people's ID photos ticked than guests: (stay, people with an ID, guests)."""
     have = {}
-    for stay_id, person in StayIdPhoto.objects.filter(stay__in=in_house).values_list("stay_id", "photo__person"):
+    for stay_id, person in StayIdPhoto.objects.filter(stay__in=in_house, photo__sent=True).values_list("stay_id", "photo__person"):
         have.setdefault(stay_id, set()).add(person)
     out = []
     for s in in_house:

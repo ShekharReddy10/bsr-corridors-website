@@ -44,7 +44,7 @@ def drain(limit: int = 100) -> int:
     if not gdrive.is_configured():
         return 0
     done = 0
-    for pk in list(PendingFile.objects.values_list("pk", flat=True)[:limit]):
+    for pk in list(PendingFile.objects.filter(photo__sent=True).values_list("pk", flat=True)[:limit]):
         with atomic():
             pf = PendingFile.objects.select_for_update(skip_locked=True).filter(pk=pk).first()
             if pf is None:  # being uploaded by another runner, or deleted
@@ -64,6 +64,17 @@ def drain(limit: int = 100) -> int:
             pf.delete()
             done += 1
     return done
+
+
+def drop_stale_drafts(days: int = 7) -> int:
+    """Self check-in files a guest uploaded but never sent: deleted after a week (nightly)."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from .models import IdPhoto
+    old = list(IdPhoto.objects.filter(sent=False, created_at__lt=timezone.now() - timedelta(days=days)))
+    for p in old:
+        delete(p)
+    return len(old)
 
 
 def delete(photo) -> None:

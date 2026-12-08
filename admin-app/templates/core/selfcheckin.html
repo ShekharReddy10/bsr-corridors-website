@@ -105,8 +105,25 @@
     <label class="sc-consent"><input type="checkbox" name="consent" value="1" required{% if not all_done %} disabled{% endif %}>
       <span>I agree that {{ HOTEL_NAME }} keeps these ID proofs for our stay, as required by law, and uses them for nothing else.</span></label>
     <button class="btn btn-primary sc-btn"{% if not all_done %} disabled{% endif %}>{% if stay.self_checkin_at %}Send again{% else %}Send to the hotel{% endif %}</button>
-    {% if not all_done %}<p class="muted small">Finish every guest above first.</p>{% endif %}
+    {% if not all_done %}<p class="muted small">Finish every guest above first.</p>
+    {% elif unsent %}<p class="muted small">Your files reach the hotel only when you tap Send.</p>{% endif %}
   </form>
+  {% endif %}
+  {% if just_sent %}
+  <dialog class="sc-alert" data-sc-sent aria-labelledby="sc-alert-title">
+    <div class="sc-alert-body">
+      <div class="sc-alert-tick" aria-hidden="true">✓</div>
+      <h2 id="sc-alert-title">Sent successfully</h2>
+      <p>{{ HOTEL_NAME }} has your ID proofs. See you soon!</p>
+      <p class="sc-alert-q">Do you need to change anything?</p>
+    </div>
+    <div class="sc-alert-btns">
+      <button type="button" data-sc-update>Update</button>
+      <button type="button" data-sc-close><b>Close</b></button>
+    </div>
+  </dialog>
+  <section class="card sc-bye" hidden data-sc-bye>✅ <b>All done.</b> You can close this page now.
+    <small class="muted">To change anything later, open the link again.</small></section>
   {% endif %}
   <p class="muted small sc-foot">Your ID is sent securely to the hotel only. This page works only for your booking.</p>
 </main>
@@ -117,6 +134,21 @@
     const n = input.files.length;
     if (n) label.textContent = n === 1 ? "✓ " + input.files[0].name : "✓ " + n + " files chosen";
   }));
+  // After sending, the popup: Update (stay on the page) or Close
+  const sent = document.querySelector("[data-sc-sent]");
+  if (sent) {
+    history.replaceState(null, "", location.pathname);  // a refresh doesn't show it again
+    sent.showModal ? sent.showModal() : sent.setAttribute("open", "");
+    const shut = () => new Promise((done) => { sent.classList.add("is-closing"); setTimeout(() => { sent.close ? sent.close() : sent.removeAttribute("open"); done(); }, 180); });
+    sent.querySelector("[data-sc-update]").addEventListener("click", () => shut());
+    sent.querySelector("[data-sc-close]").addEventListener("click", async () => {
+      await shut();
+      window.close();  // works when the page was opened from a link; otherwise:
+      document.querySelectorAll(".sc-wrap > :not(.pay-head):not([data-sc-bye])").forEach((el) => { el.style.display = "none"; });
+      document.querySelector("[data-sc-bye]").hidden = false;
+      scrollTo(0, 0);
+    });
+  }
   // Photo or document: at least one file (unless this guest already sent theirs)
   document.querySelectorAll("[data-sc-form]").forEach((f) => f.addEventListener("submit", (e) => {
     const need = f.querySelector("[data-sc-need]");

@@ -1404,6 +1404,30 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
   cursor: pointer; font-weight: 600; background: color-mix(in srgb, var(--bg) 60%, transparent); }
 .sc-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .sc-drop:focus-within { border-color: var(--gold); }
+/* "Sent successfully" — an iOS-style alert on frosted glass */
+.sc-alert { width: min(300px, 86vw); padding: 0; border: 0; border-radius: 16px; overflow: hidden; color: #1c1c1e;
+  background: rgba(246, 246, 248, .74); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .28), inset 0 0 0 .5px rgba(255, 255, 255, .6);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  animation: sc-alert-in .32s cubic-bezier(.2, .9, .3, 1.2) backwards; }
+.sc-alert::backdrop { background: rgba(0, 0, 0, .22); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); animation: sc-fade .25s ease backwards; }
+.sc-alert.is-closing { animation: sc-alert-out .18s ease forwards; }
+.sc-alert-body { padding: 22px 18px 16px; text-align: center; }
+.sc-alert-tick { width: 52px; height: 52px; margin: 0 auto 10px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 1.6rem; font-weight: 800; color: #fff; background: #34c759; box-shadow: 0 6px 18px rgba(52, 199, 89, .4); }
+.sc-alert h2 { margin: 0 0 4px; font-size: 1.06rem; font-weight: 600; letter-spacing: -.01em; }
+.sc-alert p { margin: 0; font-size: .84rem; line-height: 1.35; color: #3a3a3c; }
+.sc-alert .sc-alert-q { margin-top: 10px; }
+.sc-alert-btns { display: grid; grid-template-columns: 1fr 1fr; border-top: .5px solid rgba(60, 60, 67, .29); }
+.sc-alert-btns button { appearance: none; border: 0; background: transparent; padding: 13px 8px; font: inherit; font-size: 1.02rem;
+  color: #007aff; cursor: pointer; }
+.sc-alert-btns button + button { border-left: .5px solid rgba(60, 60, 67, .29); }
+.sc-alert-btns button:active { background: rgba(60, 60, 67, .12); }
+@keyframes sc-alert-in { from { opacity: 0; transform: scale(1.12); } }
+@keyframes sc-alert-out { to { opacity: 0; transform: scale(.96); } }
+@keyframes sc-fade { from { opacity: 0; } }
+.sc-bye { text-align: center; display: grid; gap: 6px; padding: 26px 18px; }
+.sc-bye[hidden] { display: none; }
 .sc-pickers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sc-pickers .sc-drop { position: relative; cursor: pointer; font-weight: 700; }
 .sc-hint { margin: 0; }

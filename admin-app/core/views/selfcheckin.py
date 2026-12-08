@@ -2,6 +2,7 @@
 See core/selfcheckin.py."""
 
 from django.contrib import messages
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -41,7 +42,7 @@ def page(request, token):
             handler = {"save": _save, "use": _use, "delete": _delete, "send": _send}.get(action)
             if handler:
                 handler(request, stay)
-        return redirect(request.path)
+        return redirect(request.path + ("?sent=1" if getattr(request, "sc_sent", False) else ""))
     all_slots = sc.slots(stay)
     unclaimed = sc.unclaimed_earlier(stay, all_slots)
     for s in all_slots:  # an ID on record: "please verify" first, uploading a new one only if it isn't theirs
@@ -52,6 +53,8 @@ def page(request, token):
         "open": sc.is_open(stay), "id_types": sc.ID_TYPES, "min_age": sc.MIN_AGE, "max_files": sc.MAX_FILES_EACH,
         "first_name": stay.guest.name.split()[0] if stay.guest.name else "",
         "today": timezone.localdate(),
+        "just_sent": request.GET.get("sent") == "1" and stay.self_checkin_at is not None,
+        "unsent": IdPhoto.objects.filter(stay=stay, sent=False).exists(),
     })
 
 
@@ -124,13 +127,14 @@ def _save(request, stay):
         saved = 0
         for upload in uploads:
             sha = _fingerprint(upload)
-            if same := stay.guest.id_photos.filter(sha256=sha).first():
+            if same := stay.guest.id_photos.filter(Q(sent=True) | Q(stay=stay), sha256=sha).first():
                 _link(stay, same)
                 if same.person != slot.person and same.stay_id == stay.pk:
                     IdPhoto.objects.filter(pk=same.pk).update(person=slot.person)
                 saved += 1
                 continue
-            if save_id(request, upload, stay, slot.person, photo_name(stay, slot.person, saved + 1), sha) is None:
+            if save_id(request, upload, stay, slot.person, photo_name(stay, slot.person, saved + 1), sha,
+                       sent=False) is None:  # kept back until "Send to the hotel"
                 continue  # told the guest what went wrong
             saved += 1
         if saved:
@@ -193,7 +197,10 @@ def _send(request, stay):
         messages.error(request, "Please tick the box to agree, then send.")
         return
     again = stay.self_checkin_at is not None
-    Stay.objects.filter(pk=stay.pk).update(self_checkin_at=timezone.now())
+    with atomic():
+        IdPhoto.objects.filter(stay=stay, sent=False).update(sent=True)  # now the desk sees them…
+        Stay.objects.filter(pk=stay.pk).update(self_checkin_at=timezone.now())
+        drivequeue.schedule()  # …and they go to Drive (in the background)
     n = len(all_slots)
     AuditLog.record("stay", f"Self check-in: ID proofs {'sent again' if again else 'sent'} for {n} guest{'s' if n > 1 else ''}",
                     stay=stay)
@@ -203,7 +210,7 @@ def _send(request, stay):
         tell_owners(item, None, f"🪪 {stay.guest.name} (Room {stay.room.number}) {'updated' if again else 'sent'} "
                                 f"ID proofs for {n} guest{'s' if n > 1 else ''} — tap to check",
                     local(f"/stays/{stay.pk}/#id-photos"))
-    messages.success(request, "Sent to the hotel. Thank you — see you soon!")
+    request.sc_sent = True  # the "Sent" popup
 
 
 def file(request, token, pk):

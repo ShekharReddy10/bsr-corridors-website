@@ -389,6 +389,9 @@ class IdPhoto(models.Model):
     kind = models.CharField(max_length=6, default="image", editable=False)  # image · pdf · video · file
     # Fingerprint of the uploaded file: the same photo sent again for this guest is reused, not stored twice.
     sha256 = models.CharField(max_length=64, blank=True, db_index=True, editable=False)
+    # False: a guest's self check-in upload not sent yet — only on the guest's page; the desk sees it (and it goes to
+    # Drive) once the guest taps "Send to the hotel".
+    sent = models.BooleanField(default=True, editable=False)
     stays = models.ManyToManyField(Stay, through="StayIdPhoto", related_name="id_photos")
     created_at = models.DateTimeField(auto_now_add=True)
 

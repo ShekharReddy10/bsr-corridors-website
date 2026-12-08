@@ -89,6 +89,7 @@ def backup_hook(request):
                 try:  # ID files whose background upload failed earlier
                     from .. import drivequeue
                     drivequeue.drain()
+                    drivequeue.drop_stale_drafts()
                 except Exception:
                     pass
                 run = gdrive.run_backup()

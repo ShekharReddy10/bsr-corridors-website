@@ -245,14 +245,14 @@ def _self_checkin(request, stay) -> dict:
     """The stay page's self check-in box: the guest's link (to send on WhatsApp or copy) and what they sent."""
     from .. import selfcheckin as sc
     if not sc.is_open(stay):
-        return {"sc_open": False, "sc_slots": sc.slots(stay) if stay.self_checkin_at else []}
+        return {"sc_open": False, "sc_slots": sc.slots(stay, sent_only=True) if stay.self_checkin_at else []}
     link = sc.url(stay, request.build_absolute_uri(local("/")))
     first = stay.guest.name.split()[0] if stay.guest.name else ""
     text = (f"Hello {first}, welcome to {whatsapp.hotel_name()}! To save time at the desk, please send the ID proof "
             f"(Aadhaar, passport, driving licence or voter ID) of every guest here before you arrive: {link}")
     from .whatsapp import MOBILE
     mobile = bool(MOBILE.search(request.headers.get("User-Agent", "")))
-    return {"sc_open": True, "sc_link": link, "sc_slots": sc.slots(stay), "sc_min_age": sc.MIN_AGE,
+    return {"sc_open": True, "sc_link": link, "sc_slots": sc.slots(stay, sent_only=True), "sc_min_age": sc.MIN_AGE,
             "sc_wa": whatsapp.link(stay.guest.phone, text, mobile) if stay.guest.phone_digits else ""}
 
 
@@ -271,7 +271,7 @@ def stay_detail(request, pk):
         "id_photo_rows": (rows := photo_rows(stay)),
         "has_earlier_photos": any(r["earlier"] for r in rows),
         "photos_locked": photos_locked(stay),
-        "has_stay_photos": stay.photo_links.exists(),
+        "has_stay_photos": stay.photo_links.filter(photo__sent=True).exists(),
         **_self_checkin(request, stay),
         "hosts": services.host_names(),
         "collector": request.user.first_name if request.user.first_name in services.host_names() else stay.host,

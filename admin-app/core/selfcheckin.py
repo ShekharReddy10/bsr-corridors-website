@@ -89,15 +89,17 @@ class Slot:
         return bool(self.files) and (self.age is None or self.ok_age)
 
 
-def slots(stay: Stay) -> list[Slot]:
-    """Every guest on the booking, with what they've sent so far, and the IDs on record from earlier stays."""
+def slots(stay: Stay, sent_only: bool = False) -> list[Slot]:
+    """Every guest on the booking, with what they've sent so far, and the IDs on record from earlier stays.
+    sent_only (the desk): leave out files the guest hasn't sent yet."""
     g = stay.guest
     others = {o.position: o for o in stay.other_guests.all()}
     count = max([stay.num_guests or 1, *others.keys()] or [1])
     used = set(stay.photo_links.values_list("photo_id", flat=True))
     by_person: dict[str, list[IdPhoto]] = {}
     for p in g.id_photos.all():
-        by_person.setdefault(p.person, []).append(p)
+        if p.sent or (not sent_only and p.stay_id == stay.pk):  # another stay's unsent draft is never offered
+            by_person.setdefault(p.person, []).append(p)
     out = [Slot(1, g.name, True, g.dob, g.id_type)]
     for n in range(2, count + 1):
         o = others.get(n)
@@ -122,7 +124,7 @@ def unclaimed_earlier(stay: Stay, all_slots: list[Slot]) -> dict[str, list[IdPho
     taken = {s.person for s in all_slots if s.named}
     used = set(stay.photo_links.values_list("photo_id", flat=True))
     out: dict[str, list[IdPhoto]] = {}
-    for p in stay.guest.id_photos.exclude(pk__in=used):
+    for p in stay.guest.id_photos.filter(sent=True).exclude(pk__in=used):
         if p.person not in taken:
             out.setdefault(p.person, []).append(p)
     return out

@@ -50,6 +50,9 @@ class SelfCheckinTests(TestCase):
         self.fetch.start()
         self.addCleanup(mock.patch.stopall)
 
+    def send(self, url=None):
+        return self.guest.post(url or self.url, {"action": "send", "consent": "1"}, follow=True)
+
     def save(self, n, files=(), **data):
         body = {"action": "save", "n": n, "id_type": "aadhaar", **data}
         if files:
@@ -112,16 +115,24 @@ class SelfCheckinTests(TestCase):
         self.save(1, [photo("blue")])
         self.assertEqual(IdPhoto.objects.count(), 1)
         self.assertNotEqual(IdPhoto.objects.get().pk, first.pk)
-        self.delete.assert_called_with(first.file_id)
+        self.assertFalse(IdPhoto.objects.filter(pk=first.pk).exists())
+        self.delete.assert_not_called()  # a draft was never in Drive
         new = IdPhoto.objects.get()
         self.assertEqual(self.guest.get(f"{self.url}file/{new.pk}/").status_code, 200)  # the guest sees their own
         self.guest.post(self.url, {"action": "delete", "photo": new.pk})
         self.assertFalse(IdPhoto.objects.exists())
-        self.delete.assert_called_with(new.file_id)
+        # Once sent (in Drive), deleting removes it from Drive too
+        self.save(1, [photo("green")])
+        self.save(2, [photo("white")])
+        self.send()
+        sent = IdPhoto.objects.get(person="Bindu")
+        self.guest.post(self.url, {"action": "delete", "photo": sent.pk})
+        self.delete.assert_called_with(sent.file_id)
 
     def test_returning_guest_verifies_id_on_record(self):
         self.save(1, [photo("red")])
         self.save(2, [photo("green")], name="Sita")
+        self.send()
         Stay.objects.filter(pk=self.s.pk).update(status=Stay.Status.CHECKED_OUT)
         later = stay(self.g, self.rooms["102"], 10, 2, num_guests=2)
         url = f"/checkin/{sc.token(later)}/"
@@ -157,47 +168,66 @@ class SelfCheckinTests(TestCase):
 
     # ID files are saved at once and go to Drive in the background (core/drivequeue.py)
 
-    def test_saved_now_uploaded_later_and_deletable_meanwhile(self):
+    def test_kept_back_until_sent_then_uploaded_in_background(self):
         from django.test import override_settings
         from core import drivequeue
         from core.models import PendingFile
         with override_settings(DRIVE_INLINE=False), self.captureOnCommitCallbacks(execute=False) as later:
             r = self.save(1, [photo("red")])
         self.assertContains(r, "Saved")
-        self.upload.assert_not_called()  # nobody waited for Drive
-        self.assertEqual(len(later), 1)  # the background upload, started once the request is saved
+        self.assertEqual((len(later), self.upload.call_count), (0, 0))  # a draft: nothing goes to Drive yet
         p = IdPhoto.objects.get()
-        self.assertEqual((p.file_id, PendingFile.objects.count()), ("", 1))
-        page = self.guest.get(f"{self.url}file/{p.pk}/")  # viewable before it is in Drive
+        self.assertEqual((p.sent, p.file_id, PendingFile.objects.count()), (False, "", 1))
+        page = self.guest.get(f"{self.url}file/{p.pk}/")  # the guest sees it at once
         self.assertEqual(page.status_code, 200)
-        self.assertTrue(b"".join(page.streaming_content if page.streaming else [page.content]))
-        self.assertEqual(drivequeue.drain(), 1)
-        p.refresh_from_db()
-        self.assertEqual((p.file_id, PendingFile.objects.count()), ("drive-1", 0))
-        # A file deleted before its upload never reaches Drive
-        with override_settings(DRIVE_INLINE=False), self.captureOnCommitCallbacks(execute=False):
-            self.save(2, [photo("green")], name="Sita")
-        sita = IdPhoto.objects.get(person="Sita")
-        self.guest.post(self.url, {"action": "delete", "photo": sita.pk})
-        self.assertFalse(PendingFile.objects.exists())
-        self.assertEqual(drivequeue.drain(), 0)
+        self.assertEqual(drivequeue.drain(), 0)  # drafts never go up
+        self.client.force_login(self.owner)
+        self.assertNotContains(self.client.get(f"/stays/{self.s.pk}/"), f"/id-photos/{p.pk}/")  # the desk: not yet
+        # A draft deleted never reaches Drive
+        self.save(2, [photo("green")])
+        g2 = IdPhoto.objects.get(person="Guest 2")
+        self.guest.post(self.url, {"action": "delete", "photo": g2.pk})
+        self.assertFalse(IdPhoto.objects.filter(pk=g2.pk).exists())
+        self.save(2, [photo("blue")])
+        # Sent: the desk sees them, and they go to Drive in the background
+        with override_settings(DRIVE_INLINE=False), self.captureOnCommitCallbacks(execute=False) as later:
+            r = self.send()
+        self.assertTrue(later)  # the upload starts once the send is saved (in the background)
+        self.upload.assert_not_called()
+        self.assertContains(r, "Sent successfully")  # the popup: Update or Close
+        self.assertContains(r, "data-sc-update")
+        self.assertTrue(all(IdPhoto.objects.values_list("sent", flat=True)))
+        self.assertContains(self.client.get(f"/stays/{self.s.pk}/"), f"/id-photos/{p.pk}/")
+        self.assertEqual(drivequeue.drain(), 2)
+        self.assertEqual(sorted(IdPhoto.objects.values_list("file_id", flat=True)), ["drive-1", "drive-2"])
         self.delete.assert_not_called()
-        self.assertEqual(self.upload.call_count, 1)
+        self.assertNotContains(self.guest.get(self.url), "Sent successfully")  # only right after sending
 
     def test_failed_upload_kept_and_retried(self):
         from core import drivequeue
         from core.models import PendingFile
         self.upload.side_effect = RuntimeError("Drive down")
-        self.assertContains(self.save(1, [photo("red")]), "Saved")  # the guest isn't told about Drive
-        pf = PendingFile.objects.get()
-        self.assertEqual((pf.tries, pf.error), (1, "Drive down"))
+        self.save(1, [photo("red")])
+        self.save(2, [photo("green")])
+        self.assertContains(self.send(), "Sent successfully")  # the guest isn't told about Drive
+        self.assertEqual(sorted(PendingFile.objects.values_list("tries", "error")), [(1, "Drive down")] * 2)
         self.upload.side_effect = lambda *a: "drive-9"
-        self.assertEqual(drivequeue.drain(), 1)
-        self.assertEqual(IdPhoto.objects.get().file_id, "drive-9")
+        self.assertEqual(drivequeue.drain(), 2)
+        self.assertEqual(set(IdPhoto.objects.values_list("file_id", flat=True)), {"drive-9"})
 
+    def test_unsent_drafts_dropped_after_a_week(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from core import drivequeue
+        self.save(1, [photo("red")])
+        IdPhoto.objects.update(created_at=timezone.now() - timedelta(days=8))
+        self.assertEqual(drivequeue.drop_stale_drafts(), 1)
+        self.assertFalse(IdPhoto.objects.exists())
 
     def test_verifying_id_on_record_never_asks_birth_date_or_address_again(self):
         self.save(1, [photo("red")])
+        self.save(2, [photo("green")])
+        self.send()
         Stay.objects.filter(pk=self.s.pk).update(status=Stay.Status.CHECKED_OUT)
         type(self.g).objects.filter(pk=self.g.pk).update(dob=None, address="")  # saved before birth dates were kept
         later = stay(self.g, self.rooms["102"], 10, 2, num_guests=1)
@@ -227,9 +257,11 @@ class BackgroundThreadTests(TransactionTestCase):
         with override_settings(DRIVE_INLINE=False), \
                 mock.patch("core.gdrive.is_configured", return_value=True), \
                 mock.patch("core.gdrive.upload_file", return_value="drive-bg") as up:
-            r = Client().post(url, {"action": "save", "n": 1, "id_type": "aadhaar", "dob": years_ago(30).isoformat(),
-                                    "address": "Gachibowli", "files": [photo("red")]}, follow=True)
+            guest = Client()
+            r = guest.post(url, {"action": "save", "n": 1, "id_type": "aadhaar", "files": [photo("red")]}, follow=True)
             self.assertContains(r, "Saved")
+            up.assert_not_called()  # kept back until sent
+            guest.post(url, {"action": "send", "consent": "1"})
             for _ in range(50):
                 if IdPhoto.objects.filter(file_id="drive-bg").exists():
                     break

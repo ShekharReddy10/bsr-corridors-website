@@ -37,9 +37,10 @@ def store(request, upload, kind: str, name: str) -> tuple[str, str, str]:
     return "", "", ""
 
 
-def save_id(request, upload, stay, person: str, name: str, sha: str) -> IdPhoto | None:
+def save_id(request, upload, stay, person: str, name: str, sha: str, sent: bool = True) -> IdPhoto | None:
     """An ID file: checked (and shrunk) now, saved at once and ticked for the stay; it goes to Google Drive in the
-    background (core/drivequeue.py), so nobody waits for Drive. None after telling the user what went wrong."""
+    background (core/drivequeue.py), so nobody waits for Drive. sent=False: a guest's self check-in draft — kept
+    back (not shown at the desk, not in Drive) until they send. None after telling the user what went wrong."""
     if not gdrive.is_configured():
         messages.error(request, "Files are kept in Google Drive, which isn’t connected yet (see Backups).")
         return None
@@ -49,10 +50,11 @@ def save_id(request, upload, stay, person: str, name: str, sha: str) -> IdPhoto 
         messages.error(request, str(exc))
         return None
     p = IdPhoto.objects.create(guest=stay.guest, stay=stay, person=person, file_id="", name=f"{name}.{f.ext}",
-                               sha256=sha, kind=f.kind)
+                               sha256=sha, kind=f.kind, sent=sent)
     PendingFile.objects.create(photo=p, data=f.data, mime=f.mime)
     _link(stay, p)
-    drivequeue.schedule()
+    if sent:
+        drivequeue.schedule()
     return p
 
 
@@ -105,7 +107,7 @@ def photo_rows(stay) -> list[dict]:
     booking): the photos ticked for this stay, and the guest's other photos of that person that can be ticked."""
     used = set(stay.photo_links.values_list("photo_id", flat=True))
     by_person = {}
-    for p in stay.guest.id_photos.all():
+    for p in stay.guest.id_photos.filter(sent=True):  # not the guest's self check-in files until they send them
         by_person.setdefault(p.person, []).append(p)
     names = people(stay)
     names += [n for n in by_person if n not in names]
@@ -169,7 +171,7 @@ def id_photos_upload(request, pk):
             saved = 0
             for upload in uploads:
                 sha = _fingerprint(upload)
-                if same := stay.guest.id_photos.filter(sha256=sha).first():
+                if same := stay.guest.id_photos.filter(sha256=sha, sent=True).first():
                     _link(stay, same)
                     already.append(same.name)
                     continue
@@ -215,7 +217,7 @@ def id_photo_remove(request, pk, photo_pk):
 def id_photos_use(request, pk):
     """Tick the guest's saved photos for this stay."""
     stay = get_object_or_404(Stay.objects.select_related("guest"), pk=pk)
-    chosen = stay.guest.id_photos.filter(pk__in=request.POST.getlist("photo"))
+    chosen = stay.guest.id_photos.filter(pk__in=request.POST.getlist("photo"), sent=True)
     added = [p.name for p in chosen if _link(stay, p)]
     if added:
         AuditLog.record("stay", f"Ticked ID photo{'s' if len(added) > 1 else ''} for this stay: {', '.join(added)}",
