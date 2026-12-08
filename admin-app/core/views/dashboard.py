@@ -68,6 +68,11 @@ def dashboard(request):
     for s in departures:  # today's only (an overdue one's time has passed)
         s.leaves_at, s.leaves_late = services.leave_time(s, usual)
     day_after = t + timedelta(days=2)
+    departing_tomorrow = list(
+        live.filter(status__in=[Stay.Status.UPCOMING, Stay.Status.CHECKED_IN], check_out=t + timedelta(days=1)).order_by("room__number")
+    )
+    for s in departing_tomorrow:  # their check-out time (late check-out if the owner set one), next to the reminder
+        s.leaves_at, s.leaves_late = services.leave_time(s, usual)
     upcoming = live.filter(status=Stay.Status.UPCOMING)
     from .. import payments
     context = {
@@ -92,9 +97,7 @@ def dashboard(request):
         "arriving_tomorrow": list(upcoming.filter(check_in=tomorrow).order_by("room__number")),
         "arriving_day_after": list(upcoming.filter(check_in=day_after).order_by("room__number")),
         "upcoming_count": upcoming.filter(check_in__gte=t).count(),
-        "departing_tomorrow": list(
-            live.filter(status__in=[Stay.Status.UPCOMING, Stay.Status.CHECKED_IN], check_out=tomorrow).order_by("room__number")
-        ),
+        "departing_tomorrow": departing_tomorrow,
         "vacant_tomorrow": [r for r in rooms if r.pk not in occupied_tomorrow and r.status == Room.Status.ACTIVE],
         "maintenance": [r for r in rooms if r.status == Room.Status.MAINTENANCE],
         "occupied_count": len(occupied),

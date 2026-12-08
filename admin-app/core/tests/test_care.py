@@ -224,6 +224,16 @@ class LateCheckOutTests(TestCase):
         self.assertIsNone(self.s.late_check_out)
         self.assertIn("leaves 10:00 AM", self.client.get("/").content.decode())
 
+    def test_departing_tomorrow_shows_the_check_out_time(self):
+        from datetime import time
+        Stay.objects.filter(pk=self.s.pk).update(check_out=self.s.check_out + timedelta(days=1))
+        page = self.client.get("/").content.decode()
+        tomorrow = page[page.index('id="tomorrow"'):]
+        self.assertIn("10:00 AM", tomorrow)
+        Stay.objects.filter(pk=self.s.pk).update(late_check_out=time(13, 0))
+        page = self.client.get("/").content.decode()
+        self.assertIn("late check-out 1:00 PM", page[page.index('id="tomorrow"'):])
+
     def test_caretaker_sees_check_outs_first_with_the_time(self):
         services.check_out(stay(make_guest("Left", phone="+91 90000 00009", aadhaar="111122223333"),
                                 self.rooms["101"], -1, 1) and Stay.objects.get(room=self.rooms["101"]))

@@ -1078,12 +1078,19 @@ html { scroll-behavior: smooth; }
 .stay-line > .line-actions { display: flex; gap: 6px; flex-shrink: 0; margin-left: auto; }
 .line-actions form { margin: 0; display: flex; }
 .line-actions .btn { min-width: 112px; justify-content: center; }
-@media (max-width: 767px) {
-  .stay-line:has(> .line-actions) { flex-wrap: nowrap; }
-  .stay-line:has(> .line-actions) > .stay-line-main { flex: 1 1 0; }
-  .stay-line > .line-actions { flex-direction: column; align-items: stretch; width: 132px; }
-  .line-actions .btn { min-width: 0; padding-inline: 10px; }
-  .line-actions .btn, .line-actions form, .line-actions form .btn { width: 100%; }
+.line-actions .btn { gap: 6px; white-space: nowrap; }
+.line-actions .wa-ico { flex: none; color: #25d366; }
+/* Narrow lines (phones; the half-width cards on laptops): guest details across the whole line, and the buttons side by
+   side under them, the same width each — never squeezed into a column next to the name */
+.stay-line:has(> .line-actions) { container: sline / inline-size; }
+@container sline (max-width: 600px) {
+  .stay-line > .stay-line-main { flex: 1 1 100%; }
+  .stay-line > .line-actions { flex: 1 1 100%; margin-left: 0; padding-left: 54px; gap: 8px; }
+  .line-actions > * { flex: 1 1 0; min-width: 0; }
+  .line-actions .btn, .line-actions form .btn { width: 100%; min-width: 0; min-height: 40px; padding-inline: 8px; }
+}
+@container sline (max-width: 360px) {
+  .stay-line > .line-actions { padding-left: 0; }
 }
 
 /* AC rooms: a small snowflake on the room number */
