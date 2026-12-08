@@ -1800,6 +1800,10 @@ class PhotoTests(TestCase):
         cache.clear()
         _, _, self.rooms = make_rooms()
         self.client.force_login(staff("photo-admin", password="test-pass-123456"))
+        from unittest import mock
+        patcher = mock.patch("core.gdrive.is_configured", return_value=True)  # Drive (mocked) connected
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def _jpeg(self, size=(3000, 2000)):
         from django.core.files.uploadedfile import SimpleUploadedFile

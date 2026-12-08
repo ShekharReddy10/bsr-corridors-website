@@ -184,6 +184,7 @@ GOOGLE_WEB_CLIENT_SECRET = env("GOOGLE_WEB_CLIENT_SECRET")
 GDRIVE_ROOT_FOLDER = env("GDRIVE_ROOT_FOLDER", "BSR Corridors Admin")
 if sys.argv[1:2] == ["test"]:  # tests never touch the real Drive, even with the keys in .env
     GOOGLE_CLIENT_ID = GOOGLE_CLIENT_SECRET = GOOGLE_REFRESH_TOKEN = GOOGLE_WEB_CLIENT_ID = GOOGLE_WEB_CLIENT_SECRET = ""
+    DRIVE_INLINE = True  # ID files go to (mocked) Drive within the request, not in a background thread
     # …nor the real database: .env's DATABASE_URL is the live one (or a tunnel to it). Tests need a test database
     # given on the command line, e.g.  DATABASE_URL=sqlite:////tmp/t.sqlite3 python manage.py test core
     if not _DB_GIVEN:

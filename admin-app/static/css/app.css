@@ -1396,6 +1396,7 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
 .sc-form-wrap > summary { list-style: none; display: inline-flex; margin-bottom: 4px; }
 .sc-form-wrap > summary::-webkit-details-marker { display: none; }
 .sc-form-wrap[open] > summary { display: none; }
+.sc-or { margin: 14px 0 6px; }
 .sc-form { display: grid; gap: 10px; }
 .sc-form .field, .sc-verify .field { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
 .sc-drop { display: grid; place-items: center; text-align: center; padding: 18px 12px; border: 2px dashed var(--line); border-radius: 14px;

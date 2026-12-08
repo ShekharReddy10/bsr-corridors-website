@@ -1,7 +1,6 @@
 """Self check-in page (public, no login — the signed link sent to the guest): every guest's ID proof and date of birth.
 See core/selfcheckin.py."""
 
-import logging
 from datetime import date
 
 from django.contrib import messages
@@ -12,13 +11,11 @@ from django.utils.dateparse import parse_date
 
 from cluster.current import local
 
-from .. import files, gdrive
+from .. import drivequeue, files
 from .. import selfcheckin as sc
 from ..db import atomic
 from ..models import AuditLog, IdPhoto, Stay, StayGuest, StayIdPhoto
-from .photos import _fingerprint, _image, _link, photo_name, store
-
-log = logging.getLogger(__name__)
+from .photos import _fingerprint, _link, photo_name, save_id
 
 
 def _stay(token) -> Stay:
@@ -32,11 +29,7 @@ def _drop(stay: Stay, p: IdPhoto) -> None:
     """Take a file off this stay: deleted for good (Drive too) if it was sent for this stay and no other stay uses
     it; otherwise (an earlier stay's file) only unticked here."""
     if p.stay_id == stay.pk and not p.links.exclude(stay=stay).exists():
-        try:
-            gdrive.delete_file(p.file_id)
-        except Exception:
-            log.exception("Couldn't delete %s from Drive", p.file_id)
-        p.delete()
+        drivequeue.delete(p)
     else:
         StayIdPhoto.objects.filter(stay=stay, photo=p).delete()
 
@@ -64,6 +57,8 @@ def page(request, token):
         return redirect(request.path)
     all_slots = sc.slots(stay)
     unclaimed = sc.unclaimed_earlier(stay, all_slots)
+    for s in all_slots:  # an ID on record: "please verify" first, uploading a new one only if it isn't theirs
+        s.on_record = bool(s.earlier or (not s.named and unclaimed))
     return render(request, "core/selfcheckin.html", {
         "stay": stay, "token": token, "slots": all_slots, "unclaimed": unclaimed,
         "done": sum(s.done for s in all_slots), "all_done": all(s.done for s in all_slots),
@@ -155,11 +150,8 @@ def _save(request, stay):
                     IdPhoto.objects.filter(pk=same.pk).update(person=slot.person)
                 saved += 1
                 continue
-            file_id, kind, full = store(request, upload, "ids", photo_name(stay, slot.person, saved + 1))
-            if not file_id:
+            if save_id(request, upload, stay, slot.person, photo_name(stay, slot.person, saved + 1), sha) is None:
                 continue  # told the guest what went wrong
-            _link(stay, IdPhoto.objects.create(guest=stay.guest, stay=stay, person=slot.person, file_id=file_id,
-                                               name=full, sha256=sha, kind=kind))
             saved += 1
         if saved:
             AuditLog.record("stay", f"Self check-in: {slot.person} sent their ID ({saved} file{'s' if saved > 1 else ''})",
@@ -238,4 +230,4 @@ def file(request, token, pk):
     """The guest sees the files they sent for this stay (not earlier stays' — those stay private to the hotel)."""
     stay = _stay(token)
     p = get_object_or_404(IdPhoto, pk=pk, stay=stay, links__stay=stay)
-    return _image(p.file_id, p.name)
+    return files.response(drivequeue.content(p), p.name)

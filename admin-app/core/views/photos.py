@@ -1,5 +1,5 @@
-"""Receipt and ID photos: upload to Google Drive, view through the app (so any signed-in host can see them without
-Drive access), remove. Viewing an ID photo is logged, like showing a full ID number."""
+"""Receipt and ID photos: upload to Google Drive (ID files in the background, see core/drivequeue.py), view through the
+app (so any signed-in host can see them without Drive access), remove."""
 
 import hashlib
 import logging
@@ -12,9 +12,9 @@ from django.views.decorators.http import require_POST
 
 from cluster.current import local
 
-from .. import files, gdrive
+from .. import drivequeue, files, gdrive
 from ..middleware import current_user_name
-from ..models import AuditLog, Expense, IdPhoto, Stay, StayIdPhoto
+from ..models import AuditLog, Expense, IdPhoto, PendingFile, Stay, StayIdPhoto
 from .revenue import revenue_unlocked
 
 log = logging.getLogger(__name__)
@@ -35,6 +35,25 @@ def store(request, upload, kind: str, name: str) -> tuple[str, str, str]:
         log.exception("File upload failed")
         messages.error(request, f"Couldn’t save {upload.name} to Google Drive. Please try again.")
     return "", "", ""
+
+
+def save_id(request, upload, stay, person: str, name: str, sha: str) -> IdPhoto | None:
+    """An ID file: checked (and shrunk) now, saved at once and ticked for the stay; it goes to Google Drive in the
+    background (core/drivequeue.py), so nobody waits for Drive. None after telling the user what went wrong."""
+    if not gdrive.is_configured():
+        messages.error(request, "Files are kept in Google Drive, which isn’t connected yet (see Backups).")
+        return None
+    try:
+        f = files.prepare(upload)
+    except files.BadFile as exc:
+        messages.error(request, str(exc))
+        return None
+    p = IdPhoto.objects.create(guest=stay.guest, stay=stay, person=person, file_id="", name=f"{name}.{f.ext}",
+                               sha256=sha, kind=f.kind)
+    PendingFile.objects.create(photo=p, data=f.data, mime=f.mime)
+    _link(stay, p)
+    drivequeue.schedule()
+    return p
 
 
 def _image(file_id: str, name: str = "file") -> HttpResponse:
@@ -115,7 +134,7 @@ def photo_name(stay, person: str, n: int) -> str:
 
 def id_photo(request, pk):
     p = get_object_or_404(IdPhoto.objects.select_related("stay"), pk=pk)  # opening a file isn't logged (owner's call)
-    return _image(p.file_id, p.name)
+    return files.response(drivequeue.content(p), p.name)
 
 
 @require_POST
@@ -155,11 +174,8 @@ def id_photos_upload(request, pk):
                     already.append(same.name)
                     continue
                 name = photo_name(stay, person, n + saved + 1)
-                file_id, kind, full = store(request, upload, "ids", name)
-                if not file_id:
+                if save_id(request, upload, stay, person, name, sha) is None:
                     continue  # told the user; the others still go
-                _link(stay, IdPhoto.objects.create(guest=stay.guest, stay=stay, person=person, file_id=file_id,
-                                                   name=full, sha256=sha, kind=kind))
                 saved += 1
             if saved:
                 done.append(f"{saved} for {person}")
@@ -189,11 +205,7 @@ def id_photo_remove(request, pk, photo_pk):
         AuditLog.record("stay", f"ID file taken off this stay (used on another stay too): {p.name}", stay=stay)
         messages.success(request, f"{p.name} taken off this stay (another stay still uses it).")
     else:
-        try:
-            gdrive.delete_file(p.file_id)
-        except Exception:
-            log.exception("Couldn't delete %s from Drive", p.file_id)
-        p.delete()
+        drivequeue.delete(p)
         AuditLog.record("stay", f"Deleted wrong ID file {p.name}", stay=stay)
         messages.success(request, f"{p.name} deleted.")
     return _back(request, local(f"/stays/{pk}/"))
@@ -256,8 +268,7 @@ def id_photo_delete(request, pk):
         messages.error(request, f"{p.name} can’t be deleted — it’s the ID record for checked-out stay"
                                 f"{'s' if len(used_on) > 1 else ''} {', '.join(f'#{s.pk}' for s in used_on)}.")
         return _back(request, local(f"/guests/{p.guest_id}/"))
-    gdrive.delete_file(p.file_id)
-    p.delete()
+    drivequeue.delete(p)
     AuditLog.record("guest", f"Deleted ID photo {p.name}")
     messages.success(request, "ID photo deleted.")
     return _back(request, local(f"/guests/{p.guest_id}/"))

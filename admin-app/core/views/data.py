@@ -86,6 +86,11 @@ def backup_hook(request):
                     results[item.code] = "Google Drive not connected — no backup"
                     ok = ok and not item.is_default  # BSR Corridors without Drive is a failure, as before
                     continue
+                try:  # ID files whose background upload failed earlier
+                    from .. import drivequeue
+                    drivequeue.drain()
+                except Exception:
+                    pass
                 run = gdrive.run_backup()
                 results[item.code] = run.message
                 ok = ok and run.ok

@@ -400,6 +400,22 @@ class IdPhoto(models.Model):
         return self.name
 
 
+class PendingFile(models.Model):
+    """An ID file checked and saved, waiting for the background upload to Google Drive (core/drivequeue.py). It can be
+    viewed and deleted meanwhile; once in Drive this row goes and the photo keeps only its Drive file ID."""
+
+    photo = models.OneToOneField(IdPhoto, on_delete=models.CASCADE, related_name="pending")
+    data = models.BinaryField()
+    mime = models.CharField(max_length=100)
+    tries = models.PositiveSmallIntegerField(default=0)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "pending_files"
+        ordering = ["pk"]
+
+
 class StayIdPhoto(models.Model):
     """This ID photo was used for this stay. Locked once the stay is checked out."""
 

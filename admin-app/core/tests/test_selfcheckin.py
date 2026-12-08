@@ -7,7 +7,7 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase
+from django.test import Client, TestCase, TransactionTestCase
 from PIL import Image
 
 from cluster.models import Item, Membership
@@ -43,6 +43,7 @@ class SelfCheckinTests(TestCase):
         self.guest = Client()  # not signed in
         ids = (f"drive-{n}" for n in range(1, 100))
         self.up = mock.patch("core.gdrive.upload_file", side_effect=lambda *a: next(ids))
+        mock.patch("core.gdrive.is_configured", return_value=True).start()
         self.rm = mock.patch("core.gdrive.delete_file")
         self.fetch = mock.patch("core.gdrive.fetch", return_value=b"\xff\xd8\xffjpeg")
         self.upload, self.delete = self.up.start(), self.rm.start()
@@ -107,6 +108,9 @@ class SelfCheckinTests(TestCase):
         page = self.guest.get(url).content.decode()
         self.assertIn("Please verify", page)
         self.assertIn("Yes — Sita", page)
+        # On record: "please verify" first; the upload fields stay folded under "Not yours…? Upload a new ID"
+        self.assertEqual((page.count("Not yours, or the ID has changed?"), page.count("Someone new?")), (1, 1))
+        self.assertNotIn('class="sc-form-wrap" open', page)
         self.assertEqual(self.guest.get(f"{url}file/{IdPhoto.objects.first().pk}/").status_code, 404)  # earlier: private
         self.guest.post(url, {"action": "use", "n": 1, "person": "Bindu"})
         self.guest.post(url, {"action": "use", "n": 2, "person": "Sita"})
@@ -125,3 +129,69 @@ class SelfCheckinTests(TestCase):
         r = self.save(1, [photo("red")])
         self.assertContains(r, "can’t be changed")
         self.assertFalse(IdPhoto.objects.exists())
+
+    # ID files are saved at once and go to Drive in the background (core/drivequeue.py)
+
+    def test_saved_now_uploaded_later_and_deletable_meanwhile(self):
+        from django.test import override_settings
+        from core import drivequeue
+        from core.models import PendingFile
+        with override_settings(DRIVE_INLINE=False), self.captureOnCommitCallbacks(execute=False) as later:
+            r = self.save(1, [photo("red")])
+        self.assertContains(r, "Saved")
+        self.upload.assert_not_called()  # nobody waited for Drive
+        self.assertEqual(len(later), 1)  # the background upload, started once the request is saved
+        p = IdPhoto.objects.get()
+        self.assertEqual((p.file_id, PendingFile.objects.count()), ("", 1))
+        page = self.guest.get(f"{self.url}file/{p.pk}/")  # viewable before it is in Drive
+        self.assertEqual(page.status_code, 200)
+        self.assertTrue(b"".join(page.streaming_content if page.streaming else [page.content]))
+        self.assertEqual(drivequeue.drain(), 1)
+        p.refresh_from_db()
+        self.assertEqual((p.file_id, PendingFile.objects.count()), ("drive-1", 0))
+        # A file deleted before its upload never reaches Drive
+        with override_settings(DRIVE_INLINE=False), self.captureOnCommitCallbacks(execute=False):
+            self.save(2, [photo("green")], name="Sita")
+        sita = IdPhoto.objects.get(person="Sita")
+        self.guest.post(self.url, {"action": "delete", "photo": sita.pk})
+        self.assertFalse(PendingFile.objects.exists())
+        self.assertEqual(drivequeue.drain(), 0)
+        self.delete.assert_not_called()
+        self.assertEqual(self.upload.call_count, 1)
+
+    def test_failed_upload_kept_and_retried(self):
+        from core import drivequeue
+        from core.models import PendingFile
+        self.upload.side_effect = RuntimeError("Drive down")
+        self.assertContains(self.save(1, [photo("red")]), "Saved")  # the guest isn't told about Drive
+        pf = PendingFile.objects.get()
+        self.assertEqual((pf.tries, pf.error), (1, "Drive down"))
+        self.upload.side_effect = lambda *a: "drive-9"
+        self.assertEqual(drivequeue.drain(), 1)
+        self.assertEqual(IdPhoto.objects.get().file_id, "drive-9")
+
+
+class BackgroundThreadTests(TransactionTestCase):
+    """The real thing: the request commits, a background thread puts the file in Drive."""
+    serialized_rollback = True  # keeps BSR Corridors' cluster item (made by a migration)
+
+    def test_thread_uploads_after_commit(self):
+        import time
+        from django.test import override_settings
+        from core.models import PendingFile
+        _, _, rooms = make_rooms()
+        s = stay(make_guest("Bindu", phone="+91 94939 99852"), rooms["101"], 1, 2, num_guests=1)
+        url = f"/checkin/{sc.token(s)}/"
+        with override_settings(DRIVE_INLINE=False), \
+                mock.patch("core.gdrive.is_configured", return_value=True), \
+                mock.patch("core.gdrive.upload_file", return_value="drive-bg") as up:
+            r = Client().post(url, {"action": "save", "n": 1, "id_type": "aadhaar", "dob": years_ago(30).isoformat(),
+                                    "address": "Gachibowli", "files": [photo("red")]}, follow=True)
+            self.assertContains(r, "Saved")
+            for _ in range(50):
+                if IdPhoto.objects.filter(file_id="drive-bg").exists():
+                    break
+                time.sleep(0.1)
+            up.assert_called_once()
+        self.assertEqual(IdPhoto.objects.get().file_id, "drive-bg")
+        self.assertFalse(PendingFile.objects.exists())

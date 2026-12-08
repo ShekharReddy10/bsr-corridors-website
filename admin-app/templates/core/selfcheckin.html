@@ -62,7 +62,7 @@
     {% if s.earlier and not s.files %}
     <form method="post" class="sc-verify">{% csrf_token %}
       <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ s.person }}">
-      <p>🪪 We have <b>{{ s.person }}</b>’s ID from your earlier stay ({{ s.earlier.0.created_at|date:"d M Y" }}). <b>Please verify</b> it’s still valid:</p>
+      <p>🪪 We have <b>{{ s.person }}</b>’s ID from your earlier stay ({{ s.earlier.0.created_at|date:"d M Y" }}). <b>Please verify</b> it’s yours and still valid:</p>
       {% if not s.dob %}<label class="field">Date of birth (as on the ID)<input type="date" name="dob" max="{{ today|date:'Y-m-d' }}" required></label>{% endif %}
       {% if s.n == 1 and not stay.guest.address %}<label class="field">Address (as on the ID)<textarea name="address" rows="2" required></textarea></label>{% endif %}
       <button class="btn btn-primary sc-btn">✓ Yes, it’s still valid — use it</button>
@@ -70,7 +70,7 @@
     {% endif %}
     {% if not s.named and unclaimed %}
     <div class="sc-verify">
-      <p>Has this guest stayed with us before with you?</p>
+      <p>🪪 We have IDs on record from your earlier stays. <b>Please verify</b> — is guest {{ s.n }} one of them?</p>
       {% for person, photos in unclaimed.items %}
       <form method="post" class="sc-pick">{% csrf_token %}
         <input type="hidden" name="action" value="use"><input type="hidden" name="n" value="{{ s.n }}"><input type="hidden" name="person" value="{{ person }}">
@@ -80,8 +80,9 @@
     </div>
     {% endif %}
 
-    <details class="sc-form-wrap"{% if not s.done and not s.earlier %} open{% endif %}>
-      <summary class="btn btn-outline btn-sm">{% if s.files %}Change details or upload a new ID{% elif s.earlier %}Upload a new ID instead{% else %}Upload ID{% endif %}</summary>
+    {% if s.on_record and not s.files %}<p class="muted small sc-or">{% if s.named %}Not yours, or the ID has changed?{% else %}Someone new?{% endif %}</p>{% endif %}
+    <details class="sc-form-wrap"{% if not s.done and not s.on_record %} open{% endif %}>
+      <summary class="btn btn-outline btn-sm">{% if s.files %}Change details or upload a new ID{% elif s.on_record %}Upload a new ID{% else %}Upload ID{% endif %}</summary>
       <form method="post" enctype="multipart/form-data" class="sc-form" data-sc-form>{% csrf_token %}
         <input type="hidden" name="action" value="save"><input type="hidden" name="n" value="{{ s.n }}">
         {% if s.n > 1 %}<label class="field">Full name (as on the ID)<input name="name" value="{% if s.named %}{{ s.person }}{% endif %}" maxlength="120" autocomplete="off" required></label>{% endif %}
