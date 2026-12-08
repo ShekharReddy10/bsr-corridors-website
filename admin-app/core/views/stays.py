@@ -47,16 +47,7 @@ def stay_list(request):
         stays = stays.filter(check_in__lte=end)
 
     page = Paginator(stays.order_by("-check_in", "room__number"), 25).get_page(request.GET.get("page"))
-    found = []  # searched by name / phone: each guest once, with a "+ New booking" for them
-    if q and not room.isdigit():
-        seen = {}
-        for st in stays.order_by("-check_in"):
-            g = seen.setdefault(st.guest_id, {"guest": st.guest, "stays": 0, "last": st})
-            g["stays"] += 1
-            if len(seen) > 6:
-                break
-        found = list(seen.values())[:6]
-    context = {"page": page, "q": q, "found": found, "status": status, "room": room, "source": source, "start": start, "end": end,
+    context = {"page": page, "q": q, "book_btn": "work" in getattr(request, "caps", set()), "status": status, "room": room, "source": source, "start": start, "end": end,
                "statuses": Stay.Status.choices, "sources": Stay.Source.choices, "rooms": Room.objects.all()}
     template = "partials/stay_rows.html" if request.headers.get("HX-Request") else "core/stay_list.html"
     return render(request, template, context)

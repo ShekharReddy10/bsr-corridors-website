@@ -572,3 +572,13 @@ html.ui-glass { --bg: #000; background: #000; }
   .ui-glass .more-sheet form button { grid-column: 1 / -1; width: 100%; height: auto; min-height: 48px; flex-direction: row; align-items: center;
     justify-content: flex-start; padding: 12px 14px; border-radius: 14px; font-size: 1rem; color: #ff6b6b; font-weight: 600; }
 }
+
+/* Side menu hidden (header button / [ key): the floating page and header take the room */
+@media (min-width: 768px) {
+  html.ui-glass.side-closed { --edge: max(0px, (100vw - 1532px) / 2); }
+  html.ui-glass.side-closed .main { margin-left: calc(12px + var(--edge)); }
+  .ui-glass .side-toggle { border-color: rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .05); color: #fff; border-radius: 14px; }
+  .ui-glass .side-toggle:hover { background: rgba(255, 255, 255, .12); }
+  .ui-glass .table-cards td.row-action { padding-top: 10px; }
+}
+@media (max-width: 767px) { .ui-glass .table-cards td.row-action { padding-top: 10px; } }

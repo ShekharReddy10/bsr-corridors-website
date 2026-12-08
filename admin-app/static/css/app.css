@@ -1235,15 +1235,13 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 }
 @media (min-width: 768px) { html { scroll-padding-top: calc(var(--hdr-h) + 24px); } }
 
-/* Stays search: the guest(s) found, each with "+ New booking" for them */
-.guest-found { display: grid; gap: 10px; margin-bottom: 14px; }
-.guest-found-card { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin: 0; }
-.gf-who { display: flex; align-items: center; gap: 12px; flex: 1 1 16em; min-width: 0; color: var(--ink); text-decoration: none; }
-.gf-who b { display: block; }
-.gf-who small { display: block; color: var(--ink-soft); }
-.gf-av { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
-  background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); }
-@media (max-width: 767px) { .guest-found-card > .btn { flex: 1 1 100%; min-height: 42px; } }
+/* Stays: "+ New booking" for that guest in every stay card (phones: across the bottom of the card) */
+.table-cards td.row-action { text-align: right; white-space: nowrap; }
+@media (max-width: 767px) {
+  .table-cards td.row-action { display: block; padding-top: 10px; }
+  .table-cards td.row-action::before { content: none; display: none; }
+  .table-cards td.row-action .btn { width: 100%; min-height: 44px; justify-content: center; }
+}
 
 /* Phones: More opens as a sheet across the screen, just above the tab bar, at most 80% of the screen's height
    (scrolls inside if longer) — not a small box floating over the page */
@@ -1259,4 +1257,93 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 @media (max-width: 767px) {
   .more-sheet .look-link { grid-column: 1 / -1; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
   .more-sheet form button { width: 100%; justify-content: flex-start; color: var(--red, #c0392b); font-weight: 600; }
+}
+
+/* ═══ Motion: one set of light, quick animations across the app (only transform / opacity — smooth while scrolling;
+   none at all for "reduce motion") ═══ */
+:root { --ease-out: cubic-bezier(.2, .8, .2, 1); --ease-spring: cubic-bezier(.34, 1.4, .64, 1); }
+
+/* Side menu: the header button (or the [ key) slides it out; the page widens into the space */
+.side-toggle { display: none; }
+@media (min-width: 768px) {
+  .side-toggle {
+    display: grid; place-items: center; order: -2; flex: none; width: 40px; height: 40px; margin-right: 4px; padding: 0;
+    border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--ink); cursor: pointer;
+    transition: background-color .15s ease, transform .1s ease;
+  }
+  .side-toggle:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .side-toggle:active { transform: scale(.92); }
+  .side-toggle .st-arrow { transition: transform .32s var(--ease-out); transform-origin: 14px 12px; }
+  .side-closed .side-toggle .st-arrow { transform: scaleX(-1); }
+  .sidebar { transition: transform .36s var(--ease-out), opacity .26s ease, visibility 0s linear 0s; will-change: transform; }
+  .main { transition: margin-left .36s var(--ease-out); }
+  html.side-closed .sidebar { transform: translateX(calc(-100% - 32px)); opacity: 0; visibility: hidden;
+    transition: transform .32s var(--ease-out), opacity .22s ease, visibility 0s linear .32s; }
+  html.side-closed { --edge: max(0px, (100vw - 1536px) / 2); }
+  html.side-closed .main { margin-left: var(--edge); }
+  /* the menu's links drift in one after another as it opens */
+  .sidebar nav a { transition: background-color .15s ease, color .15s ease, transform .15s ease; }
+  .sidebar nav a:hover { transform: translateX(3px); }
+  html:not(.side-closed) .sidebar nav a { animation: nav-in .34s var(--ease-out) backwards; }
+  .sidebar nav a:nth-child(1) { animation-delay: .02s; } .sidebar nav a:nth-child(2) { animation-delay: .04s; }
+  .sidebar nav a:nth-child(3) { animation-delay: .06s; } .sidebar nav a:nth-child(4) { animation-delay: .08s; }
+  .sidebar nav a:nth-child(5) { animation-delay: .10s; } .sidebar nav a:nth-child(6) { animation-delay: .12s; }
+  .sidebar nav a:nth-child(7) { animation-delay: .14s; } .sidebar nav a:nth-child(8) { animation-delay: .16s; }
+  .sidebar nav a:nth-child(n+9) { animation-delay: .18s; }
+}
+@keyframes nav-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+
+/* Cards, number tiles and guest lines come in one after another (once, when the page opens) */
+.card, .stat, .item-card, .tk-tile { animation: rise-in .38s var(--ease-out) backwards; }
+:is(.grid-2, .stats, .grid-3, .item-grid) > :nth-child(2) { animation-delay: .04s; }
+:is(.grid-2, .stats, .grid-3, .item-grid) > :nth-child(3) { animation-delay: .08s; }
+:is(.grid-2, .stats, .grid-3, .item-grid) > :nth-child(4) { animation-delay: .12s; }
+:is(.grid-2, .stats, .grid-3, .item-grid) > :nth-child(5) { animation-delay: .16s; }
+:is(.grid-2, .stats, .grid-3, .item-grid) > :nth-child(n+6) { animation-delay: .2s; }
+.stay-line { animation: fade-up .3s var(--ease-out) backwards; }
+.stay-line:nth-child(2) { animation-delay: .03s; } .stay-line:nth-child(3) { animation-delay: .06s; }
+.stay-line:nth-child(4) { animation-delay: .09s; } .stay-line:nth-child(n+5) { animation-delay: .12s; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Things you can tap lift a little under the mouse (computers only) */
+@media (hover: hover) and (min-width: 768px) {
+  a.stat, .item-card, .tk-tile, .chip, .room-tile { transition: transform .18s var(--ease-out), box-shadow .18s ease, background-color .15s ease; }
+  a.stat:hover, .item-card:hover, .tk-tile:hover, .room-tile:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, .14); }
+  .chip:hover { transform: translateY(-1px); }
+  .stay-line-main .room-badge { transition: transform .18s var(--spring, var(--ease-spring)); }
+  .stay-line-main:hover .room-badge { transform: scale(1.06); }
+  .table tbody tr { transition: background-color .12s ease; }
+  .table tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+}
+
+/* Menus and sheets */
+.switcher[open] .switcher-sheet { animation: drop-in .2s var(--ease-out); transform-origin: top left; }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (max-width: 767px) {
+  .tab-more[open] .more-sheet { animation: sheet-up .3s var(--ease-out); }
+  .tab-more[open] .more-sheet > * { animation: fade-up .28s var(--ease-out) backwards; animation-delay: .06s; }
+}
+@keyframes sheet-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+dialog[open] { animation: pop-in .22s var(--ease-out); }
+dialog[open]::backdrop { animation: fade-in .22s ease-out; }
+details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up .22s var(--ease-out); }
+
+/* Bell: the count pops in; tab bar: the tapped tab's icon bounces */
+.bell-count:not([hidden]) { animation: pop-in .3s var(--ease-spring); }
+.tabbar a:active .ti, .tabbar a:active svg, .tabbar summary:active svg { transform: scale(.88); }
+.tabbar svg, .tabbar .ti { transition: transform .15s var(--ease-spring); }
+.tabbar [aria-current="page"] svg { animation: tab-pop .35s var(--ease-spring); }
+@keyframes tab-pop { 0% { transform: scale(.8); } 100% { transform: none; } }
+
+/* Lists that refresh in place (search, filters): the new rows fade in */
+.htmx-added, #stay-rows > * { animation: fade-in .22s ease-out; }
+.table-cards tbody tr { animation: fade-up .28s var(--ease-out) backwards; }
+.table-cards tbody tr:nth-child(2) { animation-delay: .03s; } .table-cards tbody tr:nth-child(3) { animation-delay: .06s; }
+.table-cards tbody tr:nth-child(n+4) { animation-delay: .09s; }
+
+/* Numbers on the tiles count up (app.js) — the tile keeps its width while they do */
+.stat b[data-count] { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

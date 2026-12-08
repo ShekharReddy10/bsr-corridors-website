@@ -1,19 +1,8 @@
 {% load bsr %}
-{% if found %}
-<div class="guest-found">
-  {% for f in found %}
-  <div class="card guest-found-card">
-    <a class="gf-who" href="{% url 'guest_detail' f.guest.pk %}"><span class="gf-av">{{ f.guest.name|slice:":1"|upper }}</span>
-      <span><b>{{ f.guest.name }}</b><small>{{ f.guest.phone|default:"No phone" }} · {{ f.stays }} stay{{ f.stays|pluralize }} · last {{ f.last.check_in|date:"d-m-Y" }}, room {{ f.last.room.number }}</small></span></a>
-    {% if 'work' in caps and item.kind == 'hotel' %}<a class="btn btn-primary btn-sm" href="{% url 'stay_new' %}?guest={{ f.guest.pk }}">+ New booking</a>{% endif %}
-  </div>
-  {% endfor %}
-</div>
-{% endif %}
 {% if page.object_list %}
 <div class="table-wrap">
 <table class="table table-cards">
-  <thead><tr><th>Guest</th><th>Phone</th><th>Room</th><th>Via</th><th>Check-in</th><th>Check-out</th><th>Status</th><th class="num">Balance</th></tr></thead>
+  <thead><tr><th>Guest</th><th>Phone</th><th>Room</th><th>Via</th><th>Check-in</th><th>Check-out</th><th>Status</th><th class="num">Balance</th>{% if book_btn %}<th><span class="sr-only">New booking</span></th>{% endif %}</tr></thead>
   <tbody>
   {% for s in page.object_list %}
     <tr>
@@ -25,6 +14,7 @@
       <td data-label="Check-out">{{ s.check_out|date:"d-m-Y"|default:"Open (monthly)" }}</td>
       <td data-label="Status"><span class="status status-{{ s.status }}">{{ s.get_status_display }}</span>{% if s.transferred_to %} <small class="muted">→ {{ s.transferred_to }}</small>{% endif %}</td>
       <td data-label="Balance" class="num{% if s.balance > 0 and not s.is_void %} warn{% endif %}">{% if s.is_void %}—{% else %}{{ s.balance|inr }}{% endif %}</td>
+      {% if book_btn %}<td class="row-action"><a class="btn btn-primary btn-sm" href="{% url 'stay_new' %}?guest={{ s.guest_id }}" title="New booking for {{ s.guest.name }}">+ New booking</a></td>{% endif %}
     </tr>
   {% endfor %}
   </tbody>

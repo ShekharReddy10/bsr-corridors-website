@@ -2,6 +2,36 @@
 (function () {
   "use strict";
   const $ = (sel, root = document) => root.querySelector(sel);
+
+  // Computers & tablets: hide / show the side menu (button at the left of the header, or the [ key); remembered
+  function toggleSide() {
+    const closed = document.documentElement.classList.toggle("side-closed");
+    try { localStorage.setItem("bsrSide", closed ? "closed" : "open"); } catch (err) { /* private mode */ }
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-side-toggle]")) toggleSide(); });
+
+  // Number tiles (Today, Properties…) count up to their value as the page opens
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll(".stat b").forEach((b) => {
+      const text = b.textContent.trim();
+      if (!/^\d{1,5}$/.test(text) || text === "0") return;
+      const to = +text, t0 = performance.now(), ms = 650;
+      b.dataset.count = text;
+      b.style.minWidth = b.offsetWidth + "px";
+      const step = (now) => {
+        const p = Math.min(1, (now - t0) / ms), eased = 1 - Math.pow(1 - p, 3);
+        b.textContent = String(Math.round(to * eased));
+        if (p < 1) requestAnimationFrame(step); else b.textContent = text;
+      };
+      b.textContent = "0";
+      requestAnimationFrame(step);
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+    toggleSide();
+  });
   // iPhone / iPad (Safari and Chrome — both Apple's engine): opening WhatsApp in the same tap as a form send switches
   // to WhatsApp and the send is dropped (Check out didn't happen). Only these are handled differently below;
   // Android and computers work as they always did.

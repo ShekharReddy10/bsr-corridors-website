@@ -381,7 +381,7 @@ class CaretakerWordCountsTests(TestCase):
 
 
 class StaySearchNewBookingTests(TestCase):
-    """Stays: searching a guest by name or phone shows them once, with "+ New booking" for that guest."""
+    """Stays: each stay card has "+ New booking" for that guest (e.g. after searching by name or phone)."""
 
     def setUp(self):
         self.owner = person("satish", Membership.Role.OWNER, "Satish")
@@ -394,9 +394,6 @@ class StaySearchNewBookingTests(TestCase):
     def test_search_by_name_or_phone_offers_a_new_booking(self):
         for q in ("bindu", "99852"):
             page = self.client.get("/stays/", {"q": q}).content.decode()
-            self.assertEqual(page.count("guest-found-card"), 1)
-            self.assertIn(f"/stays/new/?guest={self.g.pk}", page)
-            self.assertIn("2 stays", page)
+            self.assertEqual(page.count(f"/stays/new/?guest={self.g.pk}"), 2)  # in each of her stay cards
         form = self.client.get(f"/stays/new/?guest={self.g.pk}").content.decode()
         self.assertIn(f'value="{self.g.pk}"', form)  # same guest, not a new one
-        self.assertNotIn("guest-found-card", self.client.get("/stays/").content.decode())

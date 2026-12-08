@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="BSR Admin">
+  <script>try{if(localStorage.getItem("bsrSide")==="closed")document.documentElement.classList.add("side-closed")}catch(e){}</script>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% if ui_glass %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&amp;display=swap">
@@ -91,6 +92,7 @@
 
   <main class="main">
     <header class="topbar">
+      <button type="button" class="side-toggle" data-side-toggle aria-label="Hide or show the side menu" title="Hide / show the side menu ( [ )"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path class="st-arrow" d="M15 10l-2 2 2 2"/></svg></button>
       {% if item %}
       <details class="switcher">
         <summary class="topbar-brand"><img src="{% if item_logo %}{{ item_logo }}{% else %}{% static 'img/icon.png' %}{% endif %}" alt="" width="28" height="28" class="brand-logo"> <span class="tb-names"><small class="tb-group">{{ CLUSTER_NAME }}</small><span class="tb-name">{{ HOTEL_NAME }} <small class="kind-badge">{{ item.get_kind_display }}</small>{% if user.is_superuser or my_items|length > 1 %} <span class="tb-caret" aria-hidden="true">▾</span>{% endif %}</span></span></summary>
