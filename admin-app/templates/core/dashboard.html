@@ -38,7 +38,7 @@
   </div>
 {% endif %}
 {% if test_stays %}
-  <div class="alert">Test data is present (Room TEST) and counts in revenue — <a href="{% url 'testing' %}">delete it on the Testing page</a> when you’re done.</div>
+  <div class="alert">Test data is present (Room TEST) and counts in revenue — {% if user.is_superuser %}<a href="{% url 'testing' %}">delete it on the Testing page</a>{% else %}the main admin can delete it on the Testing page{% endif %} when you’re done.</div>
 {% endif %}
 {% if form_c_due %}
   <div class="alert">

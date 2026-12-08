@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 
 from cluster.testing import open_money
 from core import services
@@ -27,6 +27,14 @@ def staff(username, password="test-pass-123456"):
     for code in ("money", "ids", "delete"):
         m.grant(code)
     return user
+
+def as_admin(client):
+    """Settings & log and Testing are the main admin's only: sign this client in as a main admin."""
+    U = get_user_model()
+    admin = U.objects.filter(username="main-admin").first() or U.objects.create_superuser("main-admin", password="admin-pass-12345")
+    client.force_login(admin)
+    return admin
+
 
 def make_rooms():
     ac = RoomType.objects.create(name="Luxury AC", is_ac=True, max_guests=2)
@@ -292,13 +300,19 @@ class ViewTests(TestCase):
 
     def test_pages_render(self):
         open_money(self.client)
+        self.assertEqual(self.client.get("/settings/").status_code, 403)  # owner: not Settings (main admin only)
+        self.assertNotContains(self.client.get("/"), "Settings &amp; log")
         s = stay(make_guest(), self.rooms["101"], 0, 2)
         for url in ["/", "/calendar/", "/calendar/?days=31", f"/calendar/room/{self.rooms['101'].pk}/", "/stays/",
                     "/stays/new/", f"/stays/{s.pk}/", f"/stays/{s.pk}/edit/", f"/stays/{s.pk}/extend/", "/rooms/",
                     "/rooms/type/new/", "/rooms/room/new/", f"/rooms/room/{self.rooms['101'].pk}/", "/export/",
-                    "/backups/", "/settings/"]:
+                    "/backups/"]:
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
+        main = Client()
+        as_admin(main)
+        self.assertEqual(main.get("/settings/").status_code, 200)
+        self.assertContains(main.get("/"), "Settings &amp; log")
         r = self.client.get("/stays/?q=ravi", HTTP_HX_REQUEST="true")
         self.assertContains(r, "Ravi Kumar")
         self.assertNotContains(r, "<html")
@@ -644,6 +658,9 @@ class ViewTests(TestCase):
         old.status = Stay.Status.CHECKED_OUT
         old.save()
         self.client.post("/settings/", {"years": "3", "confirm": "PURGE"})
+        self.assertTrue(Stay.objects.exists())  # an owner can't (main admin only)
+        as_admin(self.client)
+        self.client.post("/settings/", {"years": "3", "confirm": "PURGE"})
         self.assertFalse(Stay.objects.exists())
         self.assertFalse(Guest.objects.exists())
 
@@ -786,7 +803,7 @@ class RevenueTests(TestCase):
         # First time: set up the authenticator (QR / key) and confirm with a code — no money password any more.
         page = self.client.get("/money/unlock/?next=/revenue/")
         self.assertContains(page, "Set up your authenticator")
-        self.assertNotContains(page, "password")
+        self.assertNotContains(page, 'type="password"')  # no money password any more
         auth = MoneyAuth.objects.get(user=user, item=bsr)
         self.assertFalse(auth.ready)
         self.client.post("/money/unlock/", {"code": "000000"})
@@ -1021,6 +1038,7 @@ class HostSettlementWhatsAppTests(TestCase):
         stay(make_guest(), self.rooms["101"], 0, 2, host="Mounika")
         page = self.client.get("/calendar/").content.decode()
         self.assertIn("<small>Mounika</small>", page)
+        as_admin(self.client)
         self.client.post("/settings/", {"action": "hosts", "hosts": "Shekhar, Satish, Shekhar"})
         self.assertEqual(services.host_names(), ["Shekhar", "Satish"])
         # A stay's old host stays selectable after being removed from the list.
@@ -1097,6 +1115,7 @@ class HostSettlementWhatsAppTests(TestCase):
         page = self.client.get(f"/revenue/{T - timedelta(days=1):%Y-%m}/").content.decode()
         self.assertIn("Shekhar <b>₹2,100</b> (70%) · Satish <b>₹900</b> (30%) → satish@ybl", page)
         self.assertIn("Shared – Shekhar 70%, Satish 30%", page)
+        as_admin(self.client)
         self.assertContains(self.client.get("/settings/"), "satish@ybl")
         self.assertEqual(services.host_names(), ["Shekhar", "Mounika", "Satish"])  # hosts unchanged
 
@@ -1820,7 +1839,7 @@ class PhotoTests(TestCase):
             self.assertEqual((sent.format, max(sent.size)), ("JPEG", 1600))  # shrunk, re-encoded
             r = self.client.get(f"/id-photos/{g.id_photos.first().pk}/")
             self.assertEqual((r.content, r["Content-Type"]), (b"\xff\xd8\xffjpeg", "image/jpeg"))
-            self.assertTrue(AuditLog.objects.filter(action="reveal_id", summary__contains="ID file").exists())
+            self.assertFalse(AuditLog.objects.filter(summary__startswith="Viewed").exists())  # opening isn't logged
 
             # Same photo sent again → not stored twice.
             r = self.client.post(up_url, {"person": "Ravi Kumar", "photo": [self._photo("red")]}, follow=True)
@@ -2064,9 +2083,12 @@ class LoginTests(TestCase):
         bsr = Item.objects.get(is_default=True)
         self.client.post("/properties/users/", {"action": "access", "user": satish.pk, f"role-{bsr.pk}": "owner"})
         self.assertEqual(Membership.objects.get(user=satish).role, "owner")
-        other.post("/settings/", {"action": "hosts", "hosts": "Shekhar, Mounika, Satish"})
-        self.assertEqual(AuditLog.objects.filter(action="settings").latest("at").by, "Satish")
-        self.assertContains(other.get("/settings/"), "<b>Satish:</b>")
+        # Settings & log is the main admin's only — even an owner can't open or change it.
+        self.assertEqual(other.post("/settings/", {"action": "hosts", "hosts": "Shekhar, Mounika, Satish"}).status_code, 403)
+        self.assertEqual(other.get("/settings/").status_code, 403)
+        self.client.post("/settings/", {"action": "hosts", "hosts": "Shekhar, Mounika, Satish"})
+        self.assertEqual(AuditLog.objects.filter(action="settings").latest("at").by, "Shekhar")
+        self.assertContains(self.client.get("/settings/"), "<b>Shekhar:</b>")
         # Only the main admin manages logins.
         self.assertRedirects(other.get("/properties/users/"), "/properties/", fetch_redirect_response=False)
         # Own password change keeps you signed in.
@@ -2172,6 +2194,8 @@ class PaymentLinkTests(TestCase):
         self.assertFalse(s.payment_requests.exists())
 
     def test_testing_page_creates_and_deletes_test_data(self):
+        self.assertEqual(self.client.get("/testing/").status_code, 403)  # owner: no (main admin only)
+        as_admin(self.client)
         self.assertContains(self.client.get("/testing/"), "Create test stay")
         r = self.client.post("/testing/", {"phone": "+91 90000 99999", "amount": "1"})
         s = Stay.objects.get(room__number="TEST")

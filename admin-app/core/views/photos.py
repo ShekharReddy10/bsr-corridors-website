@@ -114,8 +114,7 @@ def photo_name(stay, person: str, n: int) -> str:
 
 
 def id_photo(request, pk):
-    p = get_object_or_404(IdPhoto.objects.select_related("stay"), pk=pk)
-    AuditLog.record("reveal_id", f"Viewed ID file {p.name}", stay=p.stay)
+    p = get_object_or_404(IdPhoto.objects.select_related("stay"), pk=pk)  # opening a file isn't logged (owner's call)
     return _image(p.file_id, p.name)
 
 

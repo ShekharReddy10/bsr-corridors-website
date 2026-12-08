@@ -12,7 +12,7 @@
     <button class="btn btn-outline" name="action" value="register" data-no-busy title="Arrival, name, address, nationality, ID, room, persons, departure, phone — for the police">Guest register (PDF)</button>
     <button class="btn btn-outline" name="action" value="drive" {% if not drive_ready %}disabled title="Connect Google Drive first (see Settings)"{% endif %}>Save to Google Drive</button>
   </div>
-  {% if not drive_ready %}<p class="muted small">Google Drive isn’t connected yet — see <a href="{% url 'settings' %}">Settings</a>.</p>{% endif %}
+  {% if not drive_ready %}<p class="muted small">Google Drive isn’t connected yet — {% if user.is_superuser %}see <a href="{% url 'settings' %}">Settings</a>{% else %}ask the main admin{% endif %}.</p>{% endif %}
 </form>
 {% if recent %}
 <section class="card"><h2>Recent Drive exports</h2>

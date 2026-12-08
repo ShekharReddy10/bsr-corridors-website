@@ -43,7 +43,7 @@
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
       <a href="{% url 'pg_messages' %}" {% if 'pg_message' in url %}aria-current="page"{% endif %}>WhatsApp</a>
       <a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>
-      <a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>
+      {% if user.is_superuser %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>{% endif %}
     </nav>
     {% else %}
     {% if 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-side" %}{% endif %}
@@ -62,12 +62,12 @@
       <a href="{% url 'whatsapp' %}" {% if url == 'whatsapp' or 'wa_' in url %}aria-current="page"{% endif %}>WhatsApp</a>
       {% if 'export' in caps %}<a href="{% url 'export' %}" {% if url == 'export' %}aria-current="page"{% endif %}>Export</a>{% endif %}
       <a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>
-      <a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>
-      {% if 'manage' in caps %}<a href="{% url 'testing' %}" {% if url == 'testing' %}aria-current="page"{% endif %}>Testing</a>{% endif %}
+      {% if user.is_superuser %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>
+      <a href="{% url 'testing' %}" {% if url == 'testing' %}aria-current="page"{% endif %}>Testing</a>{% endif %}
     </nav>
     {% endif %}
     {% include "partials/look_link.html" %}
-    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><button class="btn btn-ghost">Sign out</button></form>
+    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">Change my password</a><button class="btn btn-ghost">Sign out</button></form>
   </aside>
 {% else %}
   <aside class="sidebar" aria-label="Main navigation">
@@ -86,7 +86,7 @@
       {% endif %}
     </nav>
     {% include "partials/look_link.html" %}
-    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><button class="btn btn-ghost">Sign out</button></form>
+    <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">Change my password</a><button class="btn btn-ghost">Sign out</button></form>
   </aside>
 {% endif %}
 
@@ -142,9 +142,10 @@
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
         <a href="{% url 'pg_messages' %}">WhatsApp messages</a>
         <a href="{% url 'backups' %}">Backups</a>
-        <a href="{% url 'settings' %}">Settings &amp; log</a>
+        {% if user.is_superuser %}<a href="{% url 'settings' %}">Settings &amp; log</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
         {% include "partials/look_link.html" %}
+        <a href="{% url 'my_password' %}" class="sheet-full">Change my password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
@@ -168,10 +169,11 @@
         <a href="{% url 'whatsapp' %}">WhatsApp messages</a>
         {% if 'export' in caps %}<a href="{% url 'export' %}">Export</a>{% endif %}
         <a href="{% url 'backups' %}">Backups</a>
-        <a href="{% url 'settings' %}">Settings &amp; log</a>
-        {% if 'manage' in caps %}<a href="{% url 'testing' %}">Testing</a>{% endif %}
+        {% if user.is_superuser %}<a href="{% url 'settings' %}">Settings &amp; log</a>
+        <a href="{% url 'testing' %}">Testing</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
         {% include "partials/look_link.html" %}
+        <a href="{% url 'my_password' %}" class="sheet-full">Change my password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>
@@ -191,6 +193,7 @@
         <a href="{% url 'cluster_activity' %}">Activity log</a>
         <a href="{% url 'my_password' %}">Change my password</a>
         {% include "partials/look_link.html" %}
+        <a href="{% url 'my_password' %}" class="sheet-full">Change my password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
       </div>
     </details>

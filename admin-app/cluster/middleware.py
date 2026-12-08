@@ -27,6 +27,7 @@ HOTEL_ONLY = {"dashboard", "confirm_check", "calendar", "room_month", "stay_list
 NO_CHECK = {"care_lang", "pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical"}
 
 
+ADMIN_ONLY = {"settings", "testing"}  # Settings & log, Testing: the main admin only
 CARETAKER_OK = {"cluster_home", "set_look", "my_password"}  # property-less pages a caretaker may open
 
 
@@ -119,6 +120,8 @@ class ClusterMiddleware:
             if request.item.is_default and request.path_info == "/":
                 return redirect("cluster_home")  # someone without BSR Corridors: their own cluster home
             return render(request, "cluster/no_access.html", {"item": request.item}, status=403)
+        if name in ADMIN_ONLY and not request.user.is_superuser:  # main admin only — not owners or managers
+            return render(request, "cluster/no_access.html", {"item": request.item, "page": True}, status=403)
         need = access.needed(request, match.url_name if match else "", view_kwargs)
         if "money" in need and "money" not in request.caps and request.method == "GET":
             from urllib.parse import quote

@@ -1351,3 +1351,7 @@ details:not(.switcher):not(.tab-more)[open] > :not(summary) { animation: fade-up
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Side menu footer: "Change my password" under the name (Settings is the main admin's only) */
+.side-pass { display: block; text-align: center; font-size: .82rem; color: inherit; opacity: .7; text-decoration: none; margin: 2px 0 4px; }
+.side-pass:hover { opacity: 1; text-decoration: underline; }
