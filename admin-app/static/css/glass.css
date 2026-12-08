@@ -546,3 +546,10 @@ html.ui-glass { --bg: #000; background: #000; }
   .ui-glass .topbar { background: rgba(18, 18, 18, .72); }
   .ui-glass .tabbar { background: rgba(18, 18, 18, .78); }
 }
+
+/* Very wide screens: menu and page centred together (see app.css) */
+@media (min-width: 768px) {
+  html.ui-glass { --edge: max(0px, (100vw - 1788px) / 2); }  /* 12 + menu 232 + 24 + 12 + page 1480 + 28 */
+  .ui-glass .sidebar { left: calc(12px + var(--edge)); }
+  .ui-glass .main { margin-left: calc(var(--sidebar-w) + 24px + var(--edge)); margin-right: var(--edge); }
+}
