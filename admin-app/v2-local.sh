@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # v2 development only: run manage.py against the PRIVATE local test database, never the live one.
 #
-#   ./v2-local.sh start                 start the local Postgres (port 5433) if it isn't running
+#   ./v2-local.sh start                 start the local Postgres (port 5433) if it isn't running, and make sure the
+#                                       main admin login from .env exists there (same login as the live site)
 #   ./v2-local.sh runserver             any manage.py command, e.g. migrate, test core, shell
 #
 # Overrides .env: DATABASE_URL → local test database; Google Drive keys emptied (no uploads to the real Drive).
@@ -18,6 +19,9 @@ running() { "$PG/pg_ctl" -D "$DATA/data" status >/dev/null 2>&1; }
 
 if [[ "${1:-}" == "start" ]]; then
   running || "$PG/pg_ctl" -D "$DATA/data" -o "-p 5433 -k $DATA -c listen_addresses=localhost" -l "$DATA/log.txt" start
+  # The same main admin login as the live site (ADMIN_USERNAME / ADMIN_PASSWORD in .env) — in the LOCAL test database.
+  for _ in 1 2 3 4 5; do "$PG/pg_isready" -h localhost -p 5433 -q && break; sleep 1; done
+  "$0" ensure_admin >/dev/null 2>&1 || echo "Note: couldn't set up the admin login (ADMIN_USERNAME / ADMIN_PASSWORD in .env)." >&2
   exit 0
 fi
 running || { echo "Local test database is not running — run: ./v2-local.sh start" >&2; exit 1; }
