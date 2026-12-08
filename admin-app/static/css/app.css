@@ -1178,7 +1178,8 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
 /* Very wide screens (or zoomed out): side menu and page stay together as one block in the middle — the spare width
    goes equally to both sides instead of opening a gap between the menu and the page. */
 @media (min-width: 768px) {
-  :root { --edge: max(0px, (100vw - 1768px) / 2); }  /* menu 232 + gaps 56 + page 1480 */
+  :root { --sidebar-w: clamp(232px, 20vw, 340px);  /* side menu: a fifth of the screen, 232–340px */
+          --edge: max(0px, (100vw - var(--sidebar-w) - 1536px) / 2); }  /* menu + gaps 56 + page 1480 */
   .sidebar { left: var(--edge); }
   .main { margin-left: calc(var(--sidebar-w) + var(--edge)); margin-right: var(--edge); }
 }
