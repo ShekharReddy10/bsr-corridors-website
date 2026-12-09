@@ -27,6 +27,9 @@
       Aadhaar, passport, driving licence or voter ID (front and back). All guests must be <b>{{ min_age }} or older</b>.</p>
     <div class="sc-progress" aria-label="{{ done }} of {{ slots|length }} guests done"><span style="--p: {% widthratio done slots|length 100 %}%"></span></div>
     <p class="small muted">{{ done }} of {{ slots|length }} guest{{ slots|length|pluralize }} done</p>
+    {% elif verified %}
+    <p class="sc-locked-note">✅ <b>Your IDs have been verified by the hotel.</b> They can’t be changed here any more —
+      if anything needs changing, please contact the reception.</p>
     {% else %}
     <p class="small">Your stay is complete — thank you for staying with us.</p>
     {% endif %}
@@ -35,7 +38,7 @@
   {% if messages %}<div class="sc-msgs">{% for m in messages %}<p class="sc-msg sc-msg-{{ m.tags }}" role="status">{{ m }}</p>{% endfor %}</div>{% endif %}
 
   {% if stay.self_checkin_at and all_done %}
-  <section class="card sc-sent">✅ <b>Sent to the hotel</b> {{ stay.self_checkin_at|date:"d M, g:i A" }}.{% if open %} You can still change anything below and send again.{% endif %}</section>
+  {% if not verified %}<section class="card sc-sent">✅ <b>Sent to the hotel</b> {{ stay.self_checkin_at|date:"d M, g:i A" }}.{% if open %} You can still change anything below and send again.{% endif %}</section>{% endif %}
   {% endif %}
 
   {% for s in slots %}
@@ -52,7 +55,8 @@
       {% for p in s.files %}
       <div class="sc-file">
         {% include "partials/sc_thumb.html" %}
-        {% if open %}<form method="post" onsubmit="return confirm('Delete this file?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="photo" value="{{ p.pk }}"><button class="sc-del" aria-label="Delete this file">🗑</button></form>{% endif %}
+        {% if p.on_record %}<small class="sc-onrecord">On record</small>{% endif %}
+        {% if open and p.guest_may_delete %}<form method="post" onsubmit="return confirm('Delete this file?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="photo" value="{{ p.pk }}"><button class="sc-del" aria-label="Delete this file">🗑</button></form>{% endif %}
       </div>
       {% endfor %}
     </div>

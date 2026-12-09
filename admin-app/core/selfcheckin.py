@@ -46,8 +46,15 @@ def url(stay: Stay, base_url: str) -> str:
 
 
 def is_open(stay: Stay) -> bool:
-    """The guest can still send or change their IDs: not after check-out, and not for a cancelled booking."""
-    return not stay.is_void and stay.status != Stay.Status.CHECKED_OUT
+    """The guest can still send or change their IDs: not once the desk marked them verified, not after check-out,
+    and not for a cancelled booking."""
+    return not stay.is_void and stay.status != Stay.Status.CHECKED_OUT and stay.self_checkin_verified_at is None
+
+
+def guest_may_delete(stay: Stay, p: IdPhoto) -> bool:
+    """Only what the guest sent from this link for this stay. IDs on record from earlier stays (theirs or another
+    guest's) and files the desk uploaded are never deleted from the link — a new upload is added instead."""
+    return p.stay_id == stay.pk and bool(p.checked)
 
 
 def age_on(dob: date | None, day: date) -> int | None:
@@ -125,6 +132,8 @@ def slots(stay: Stay, sent_only: bool = False) -> list[Slot]:
         s.files = [p for p in mine if p.pk in used]
         for p in s.files:
             p._earlier = p.stay_id != stay.pk
+            p.on_record = p._earlier  # (templates can't read _earlier)
+            p.guest_may_delete = guest_may_delete(stay, p)
         s.earlier = [p for p in mine if p.pk not in used] if s.named else []
         s.age = age_on(s.dob, stay.check_in)
     return out

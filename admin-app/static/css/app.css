@@ -1481,3 +1481,10 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
   -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%);
 }
 .page-scrim { position: fixed; inset: 0; z-index: 29; background: rgba(10, 12, 14, .28); animation: fade-in .2s ease-out; }
+/* Self check-in: on-record IDs (can't be deleted from the guest's link) and the "Verified" lock */
+.sc-onrecord { position: absolute; left: 6px; bottom: 6px; font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+  background: rgba(0,0,0,.6); color: #fff; pointer-events: none; }
+.sc-locked-note { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(31,157,85,.12); border: 1px solid rgba(31,157,85,.35); }
+.sc-box .sc-verify, .ui-glass .sc-box .sc-verify { margin: 10px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.sc-verify .btn { width: 100%; justify-content: center; }
+.sc-locked { margin: 8px 0 0; }

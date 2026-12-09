@@ -16,6 +16,10 @@ from ..models import AuditLog, IdPhoto, Stay, StayGuest, StayIdPhoto
 from .photos import _fingerprint, _link, photo_name, save_id
 
 
+CLOSED_VERIFIED = ("Your IDs have been verified by the hotel ✓ — they can’t be changed here any more. "
+                   "If anything needs changing, please contact the reception.")
+
+
 def _stay(token) -> Stay:
     stay = sc.stay_for_token(token)
     if stay is None or stay.is_void:
@@ -26,7 +30,7 @@ def _stay(token) -> Stay:
 def _drop(stay: Stay, p: IdPhoto) -> None:
     """Take a file off this stay: deleted for good (Drive too) if it was sent for this stay and no other stay uses
     it; otherwise (an earlier stay's file) only unticked here."""
-    if p.stay_id == stay.pk and not p.links.exclude(stay=stay).exists():
+    if sc.guest_may_delete(stay, p) and not p.links.exclude(stay=stay).exists():
         drivequeue.delete(p)
     else:
         StayIdPhoto.objects.filter(stay=stay, photo=p).delete()
@@ -36,7 +40,8 @@ def page(request, token):
     stay = _stay(token)
     if request.method == "POST":
         if not sc.is_open(stay):
-            messages.error(request, "This stay is complete — the IDs can’t be changed any more.")
+            messages.error(request, CLOSED_VERIFIED if stay.self_checkin_verified_at
+                           else "This stay is complete — the IDs can’t be changed any more.")
         else:
             action = request.POST.get("action", "")
             handler = {"save": _save, "use": _use, "delete": _delete, "send": _send}.get(action)
@@ -50,7 +55,7 @@ def page(request, token):
     return render(request, "core/selfcheckin.html", {
         "stay": stay, "token": token, "slots": all_slots, "unclaimed": unclaimed,
         "done": sum(s.done for s in all_slots), "all_done": all(s.done for s in all_slots),
-        "open": sc.is_open(stay), "id_types": sc.ID_TYPES, "min_age": sc.MIN_AGE, "max_files": sc.MAX_FILES_EACH,
+        "open": sc.is_open(stay), "verified": stay.self_checkin_verified_at is not None, "id_types": sc.ID_TYPES, "min_age": sc.MIN_AGE, "max_files": sc.MAX_FILES_EACH,
         "first_name": stay.guest.name.split()[0] if stay.guest.name else "",
         "today": timezone.localdate(),
         "just_sent": request.GET.get("sent") == "1" and stay.self_checkin_at is not None,
@@ -207,6 +212,10 @@ def _delete(request, stay):
         return
     link = StayIdPhoto.objects.filter(stay=stay, photo_id=pk).select_related("photo").first()
     if link is None:
+        return
+    if not sc.guest_may_delete(stay, link.photo):
+        messages.error(request, "This ID is on record with the hotel and can’t be deleted here — upload a new one "
+                                "instead, or contact the reception.")
         return
     name = link.photo.name
     _drop(stay, link.photo)

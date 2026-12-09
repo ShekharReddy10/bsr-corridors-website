@@ -245,7 +245,10 @@ def _self_checkin(request, stay) -> dict:
     """The stay page's self check-in box: the guest's link (to send on WhatsApp or copy) and what they sent."""
     from .. import selfcheckin as sc
     if not sc.is_open(stay):
-        return {"sc_open": False, "sc_slots": sc.slots(stay, sent_only=True) if stay.self_checkin_at else []}
+        return {"sc_open": False, "sc_slots": sc.slots(stay, sent_only=True) if stay.self_checkin_at else [],
+                "sc_min_age": sc.MIN_AGE,
+                "sc_reopen": stay.self_checkin_verified_at is not None and not stay.is_void
+                             and stay.status != Stay.Status.CHECKED_OUT}
     link = sc.url(stay, request.build_absolute_uri(local("/")))
     first = stay.guest.name.split()[0] if stay.guest.name else ""
     text = (f"Hello {first}, welcome to {whatsapp.hotel_name()}! To save time at the desk, please send the ID proof "
@@ -416,6 +419,19 @@ def stay_action(request, pk, action):
                 text = ("No cleaning until further notice — the guest asked" if on else "Daily cleaning again")
                 AuditLog.record("stay", f"{stay.room}: {text}", stay=stay)
                 messages.success(request, f"{stay.room}: {text}. The caretaker’s list shows it now.")
+        elif action in ("sc-verify", "sc-reopen"):
+            from django.utils import timezone as _tz
+            by = (request.user.get_full_name() or request.user.get_username())[:60]
+            if action == "sc-verify":
+                Stay.objects.filter(pk=stay.pk).update(self_checkin_verified_at=_tz.now(), self_checkin_verified_by=by)
+                AuditLog.record("stay", "Self check-in IDs verified — the guest’s link is closed", stay=stay)
+                messages.success(request, "IDs verified. The guest’s self check-in link is closed — they can’t change "
+                                          "anything there now.")
+            else:
+                Stay.objects.filter(pk=stay.pk).update(self_checkin_verified_at=None, self_checkin_verified_by="")
+                AuditLog.record("stay", "Self check-in link opened again for the guest", stay=stay)
+                messages.success(request, "The guest’s self check-in link is open again.")
+            return redirect(local(f"/stays/{stay.pk}/#id-photos"))
         elif action == "undo-check-in":
             services.undo_check_in(stay)
             messages.success(request, "Check-in undone. The stay is upcoming again.")

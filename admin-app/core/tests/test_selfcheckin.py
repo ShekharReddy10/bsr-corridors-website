@@ -210,11 +210,66 @@ class SelfCheckinTests(TestCase):
         self.assertTrue(all(s.done for s in slots), [(s.person, s.files, s.age) for s in slots])
         self.assertEqual(IdPhoto.objects.count(), 2)  # nothing uploaded again
 
-        # Deleting the earlier ID from the new stay only unticks it (the old stay keeps its record)
+        # An ID on record from the earlier stay can't be deleted from the link (no 🗑 either) — only a new one added
         p = slots[0].files[0]
-        self.guest.post(url, {"action": "delete", "photo": p.pk})
-        self.assertTrue(IdPhoto.objects.filter(pk=p.pk).exists())
-        self.assertFalse(later.photo_links.filter(photo=p).exists())
+        self.assertNotIn(f'name="photo" value="{p.pk}"', self.guest.get(url).content.decode())
+        self.assertContains(self.guest.post(url, {"action": "delete", "photo": p.pk}, follow=True), "on record")
+        self.assertTrue(later.photo_links.filter(photo=p).exists())
+        self.assertTrue(self.s.photo_links.filter(photo=p).exists())
+        self.delete.assert_not_called()
+
+    def test_returning_guest_with_a_new_companion_keeps_the_earlier_one(self):
+        self.save(1, [photo("red")])
+        self.save(2, [photo("green")], name="Sita")
+        self.send()
+        Stay.objects.filter(pk=self.s.pk).update(status=Stay.Status.CHECKED_OUT)
+        later = stay(self.g, self.rooms["102"], 10, 2, num_guests=2)
+        url = f"/checkin/{sc.token(later)}/"
+        self.guest.post(url, {"action": "use", "n": 1, "person": "Bindu"})
+        self.url = url
+        self.save(2, [photo("blue")])  # someone new as guest 2
+        self.send(url)
+        sita = IdPhoto.objects.get(person="Sita")
+        self.assertTrue(self.s.photo_links.filter(photo=sita).exists())  # still on the first stay
+        self.assertFalse(Stay.objects.get(pk=later.pk).photo_links.filter(photo=sita).exists())
+        self.assertEqual(IdPhoto.objects.count(), 3)
+        self.delete.assert_not_called()
+
+    def test_verified_closes_the_link_and_can_be_opened_again(self):
+        self.save(1, [photo("red")])
+        self.save(2, [photo("green")])
+        self.send()
+        desk = Client()
+        desk.force_login(self.owner)
+        page = desk.get(f"/stays/{self.s.pk}/").content.decode()
+        self.assertIn("Verified — close the link", page)
+        desk.post(f"/stays/{self.s.pk}/sc-verify/")
+        self.s.refresh_from_db()
+        self.assertIsNotNone(self.s.self_checkin_verified_at)
+        self.assertEqual(self.s.self_checkin_verified_by, "Satish")
+        page = self.guest.get(self.url).content.decode()
+        self.assertIn("Your IDs have been verified by the hotel", page)
+        self.assertIn("contact the reception", page)
+        self.assertNotIn('value="delete"', page)
+        before = IdPhoto.objects.count()
+        r = self.save(1, [photo("blue")])
+        self.assertContains(r, "contact the reception")
+        p = IdPhoto.objects.first()
+        self.guest.post(self.url, {"action": "delete", "photo": p.pk})
+        self.assertEqual(IdPhoto.objects.count(), before)
+        self.assertIn("link closed", desk.get(f"/stays/{self.s.pk}/").content.decode())
+        desk.post(f"/stays/{self.s.pk}/sc-reopen/")
+        self.s.refresh_from_db()
+        self.assertIsNone(self.s.self_checkin_verified_at)
+        self.guest.get(self.url)  # the last message shown
+        self.assertNotIn("verified by the hotel", self.guest.get(self.url).content.decode())
+
+    def test_desk_upload_cannot_be_deleted_by_the_guest(self):
+        from core.views.photos import _link
+        p = IdPhoto.objects.create(guest=self.g, stay=self.s, person="Bindu", file_id="drive-x", name="desk.jpg")
+        _link(self.s, p)
+        self.guest.post(self.url, {"action": "delete", "photo": p.pk})
+        self.assertTrue(self.s.photo_links.filter(photo=p).exists())
 
     def test_closed_after_check_out(self):
         Stay.objects.filter(pk=self.s.pk).update(status=Stay.Status.CHECKED_OUT)

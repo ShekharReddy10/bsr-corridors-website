@@ -1,10 +1,10 @@
 {% comment %}Stay page → ID files: the guest's self check-in link (send on WhatsApp / open it), and what each guest sent —
 date of birth and age (21+), ID type. The files themselves are the ID files below.{% endcomment %}
-{% if sc_open or sc_slots %}
+{% if sc_open or sc_slots or stay.self_checkin_verified_at %}
 <div class="sc-box{% if stay.self_checkin_at %} is-sent{% endif %}">
   <div class="sc-box-head">
     <b>🪪 Self check-in</b>
-    {% if stay.self_checkin_at %}<span class="sc-pill ok">Sent {{ stay.self_checkin_at|date:"d M, g:i A" }}</span>{% elif sc_open %}<span class="sc-pill need">Not sent yet</span>{% endif %}
+    {% if stay.self_checkin_verified_at %}<span class="sc-pill ok">✓ Verified · link closed</span>{% elif stay.self_checkin_at %}<span class="sc-pill ok">Sent {{ stay.self_checkin_at|date:"d M, g:i A" }}</span>{% elif sc_open %}<span class="sc-pill need">Not sent yet</span>{% endif %}
   </div>
   {% if sc_slots %}
   <ul class="sc-box-list">
@@ -16,7 +16,12 @@ date of birth and age (21+), ID type. The files themselves are the ID files belo
     {% endfor %}
   </ul>
   {% endif %}
+  {% if stay.self_checkin_verified_at %}
+  <p class="small muted sc-locked">Verified {{ stay.self_checkin_verified_at|date:"d M, g:i A" }}{% if stay.self_checkin_verified_by %} by {{ stay.self_checkin_verified_by }}{% endif %} — the guest can only see their IDs now; to change them they contact the reception.</p>
+  {% if sc_reopen %}<form method="post" action="{% url 'stay_action' stay.pk 'sc-reopen' %}" class="sc-box-actions" data-confirm="Open the self check-in link again? The guest can then change or delete the IDs they sent for this stay.">{% csrf_token %}<button class="btn btn-ghost btn-sm">Open the link again</button></form>{% endif %}
+  {% endif %}
   {% if sc_open %}
+  {% if stay.self_checkin_at %}<form method="post" action="{% url 'stay_action' stay.pk 'sc-verify' %}" class="sc-verify" data-confirm="Mark the IDs verified? The guest’s link closes — they can’t change or delete anything there any more (you can open it again).">{% csrf_token %}<button class="btn btn-primary btn-sm">✓ Verified — close the link</button></form>{% endif %}
   <div class="sc-box-actions">
     {% if sc_wa %}<a class="btn btn-primary btn-sm btn-wa" href="{{ sc_wa }}" target="whatsapp" title="The link to verify or upload every guest’s ID">Send self check-in</a>{% endif %}
     <a class="btn btn-ghost btn-sm" href="{{ sc_link }}" target="_blank" rel="noopener">Open check-in page</a>

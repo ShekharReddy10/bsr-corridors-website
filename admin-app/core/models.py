@@ -207,6 +207,9 @@ class Stay(models.Model):
     linen_at = models.DateField("Linen last changed", null=True, blank=True)
     # Self check-in: the guest sent their ID proofs from the link (when; who the hotel told)
     self_checkin_at = models.DateTimeField(null=True, blank=True, editable=False)
+    # The desk checked the IDs ("Verified"): the guest's link is closed — nothing can be changed there any more.
+    self_checkin_verified_at = models.DateTimeField(null=True, blank=True, editable=False)
+    self_checkin_verified_by = models.CharField(max_length=60, blank=True, editable=False)
     # Left on the day they arrived: their night is still theirs (charged, invoiced), but the room is free again from
     # this moment, so another guest can have it the same night.
     room_released_at = models.DateTimeField("Room free again from", null=True, blank=True)
