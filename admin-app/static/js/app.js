@@ -318,6 +318,8 @@
     const form = e.target;
     if (e.defaultPrevented || !form.matches || form.dataset.busy || form.matches("[data-no-busy]")) return;
     if (e.submitter && e.submitter.matches("[data-no-busy]")) return;  // e.g. Download: the page stays
+    const method = ((e.submitter && e.submitter.getAttribute("formmethod")) || form.getAttribute("method") || "").toLowerCase();
+    if (method === "dialog") return;  // Cancel / Close in a popup: it only closes, nothing loads
     const target = (e.submitter && e.submitter.getAttribute("formtarget")) || form.getAttribute("target");
     if (target && target !== "_self") return;
     const label = (e.submitter && (e.submitter.dataset.busyText || e.submitter.textContent.trim())) || "";
@@ -543,6 +545,10 @@
       document.body.append(scrim);
     } else if (!open && scrim) { scrim.remove(); scrim = null; }
   }, true);
+  // Back to a page kept in memory (e.g. after picking another property): the sheet it was left open with is closed
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) document.querySelectorAll(SHEETS).forEach((d) => { d.open = false; });
+  });
 
   const inr = (n) => "₹" + Math.round(n).toLocaleString("en-IN");
 

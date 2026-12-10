@@ -183,7 +183,7 @@ html.ui-glass {
 @media (max-width: 767px) {
   .ui-glass .main { padding: 10px 12px calc(var(--tabbar-h) + 40px + env(safe-area-inset-bottom)); }
   .ui-glass .in-item .topbar, .ui-glass .topbar {
-    border-top: 0; padding: 8px; position: sticky; top: 8px; z-index: 20; border-radius: 26px;
+    border-top: 0; padding: 8px; position: sticky; top: 8px; z-index: 30; border-radius: 26px;  /* above the blur (.page-scrim, 29) so the property switcher opens on top */
     background: rgba(44, 44, 48, .55); border: 1px solid var(--line);
     -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--hi), var(--lift);
   }
