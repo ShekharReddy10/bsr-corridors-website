@@ -1064,9 +1064,6 @@ label.check { display: flex; gap: 8px; align-items: center; margin: 8px 0 12px; 
 
 /* Glass look only (static/css/glass.css shows these); the classic look hides them */
 .g-only, .tsvg { display: none; }
-.look-link { display: block; padding: 8px 12px; font-size: .85rem; color: inherit; opacity: .8; }
-.sidebar .look-link { color: #cfd6d9; text-decoration: none; }
-.more-sheet .look-link { padding: 12px 14px; color: var(--ink); text-decoration: none; font-size: inherit; opacity: 1; }
 
 /* Today's counters (Arriving, In-house, Vacant…) glide to their section and stop 20px below the top */
 html { scroll-behavior: smooth; }
@@ -1300,7 +1297,6 @@ h1 .ac-mark svg { width: 12px; height: 12px; }
   .more-sheet form, .more-sheet .sheet-full { grid-column: 1 / -1; }
 }
 @media (max-width: 767px) {
-  .more-sheet .look-link { grid-column: 1 / -1; border-top: 1px solid var(--line); border-radius: 0; margin-top: 4px; }
   .more-sheet form button { width: 100%; justify-content: flex-start; color: var(--red, #c0392b); font-weight: 600; }
 }
 
@@ -1488,3 +1484,4 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
 .sc-box .sc-verify, .ui-glass .sc-box .sc-verify { margin: 10px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .sc-verify .btn { width: 100%; justify-content: center; }
 .sc-locked { margin: 8px 0 0; }
+.guest-also { margin: 20px 0 8px; }

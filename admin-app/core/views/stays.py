@@ -29,8 +29,11 @@ def stay_list(request):
         digits = "".join(c for c in q if c.isdigit())
         cond = Q(guest__name__icontains=q) | Q(source_ref__icontains=q) | Q(room__number__iexact=q)
         if len(digits) >= 3:
-            cond |= Q(guest__phone__icontains=digits[-10:]) | Q(guest__phone__icontains=q)
-        stays = stays.filter(cond)
+            # Any way of typing the number: "+91 91829 21165" is found by 9182921165, 91829 21165 or 21165 — the
+            # booking guest's number, or guest 2, 3, …'s
+            like = services.phone_regex(digits[-10:])
+            cond |= Q(guest__phone_key__contains=digits[-10:]) | Q(other_guests__phone__regex=like)
+        stays = stays.filter(cond).distinct()
     status = request.GET.get("status", "")
     if status in Stay.Status.values:
         stays = stays.filter(status=status)

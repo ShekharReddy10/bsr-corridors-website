@@ -129,6 +129,12 @@ def share_text(shares: list[PartnerShare]) -> str:
     return "Shared – " + ", ".join(f"{s.name} {s.pct.normalize():f}%" for s in shares)
 
 
+def phone_regex(digits: str) -> str:
+    """A database pattern that finds these digits inside a phone however it was typed — "+91 91829 21165",
+    "91829-21165" and "9182921165" all match "9182921165" (spaces, dashes, brackets and the country code ignored)."""
+    return r"[^0-9]*".join(digits)
+
+
 def _names(key: str, default: str) -> list[str]:
     return [n.strip() for n in AppSetting.get(key, default).split(",") if n.strip()]
 

@@ -2,22 +2,30 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Max, Q, Sum
 from django.shortcuts import get_object_or_404, render
 
-from ..models import Guest, Stay
+from ..models import Guest, Stay, StayGuest
+from ..services import phone_regex
 
 
 def guest_list(request):
     """Find a guest by phone (or name) to add a new booking under the same number."""
     q = request.GET.get("q", "").strip()
     guests = Guest.objects.annotate(stay_count=Count("stays"), last_stay=Max("stays__check_in"))
+    companions = []
     if q:
         digits = "".join(c for c in q if c.isdigit())
         cond = Q(name__icontains=q)
         if len(digits) >= 3:
             cond |= Q(phone_key__contains=digits[-10:])
         guests = guests.filter(cond)
+        # Guest 2, 3, … of a stay (not saved as guests of their own): found by their phone or name too
+        found = Q(name__icontains=q)
+        if len(digits) >= 3:
+            found |= Q(phone__regex=phone_regex(digits[-10:]))
+        companions = (StayGuest.objects.filter(found).exclude(name="", phone="")
+                      .select_related("stay__guest", "stay__room").order_by("-stay__check_in")[:25])
     page = Paginator(guests.order_by("-last_stay", "name"), 25).get_page(request.GET.get("page"))
     template = "partials/guest_rows.html" if request.headers.get("HX-Request") else "core/guest_list.html"
-    return render(request, template, {"page": page, "q": q})
+    return render(request, template, {"page": page, "q": q, "companions": companions})
 
 
 def guest_detail(request, pk):

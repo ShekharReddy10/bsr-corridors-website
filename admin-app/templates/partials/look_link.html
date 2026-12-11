@@ -1,1 +1,0 @@
-<a class="look-link" href="{% url 'set_look' %}?to={% if ui_glass %}classic{% else %}glass{% endif %}&amp;next={{ request.get_full_path|urlencode }}" data-no-busy>{% if ui_glass %}Switch to classic look{% else %}Switch to glass look{% endif %}</a>

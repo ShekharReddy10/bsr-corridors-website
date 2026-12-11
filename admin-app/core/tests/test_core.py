@@ -459,19 +459,29 @@ class ViewTests(TestCase):
         self.assertEqual(html.count(">₹800<"), nights_this_month)  # ₹4,000 paid ÷ 5 nights, on each night
         self.assertGreaterEqual(html.count("Kiran Rao"), nights_this_month)
 
-    def test_glass_look_and_back_to_classic(self):
-        page = self.client.get("/").content.decode()  # glass is the default look
+    def test_glass_is_the_only_look(self):
+        page = self.client.get("/").content.decode()
         self.assertIn('class="ui-glass"', page)
         self.assertIn("css/glass.css", page)
-        self.assertIn("Switch to classic look", page)
-        r = self.client.get("/properties/look/?to=classic&next=/stays/")
-        self.assertRedirects(r, "/stays/", fetch_redirect_response=False)
-        self.assertEqual(r.cookies["ui"].value, "classic")
-        page = self.client.get("/").content.decode()
-        self.assertNotIn("glass.css", page)
-        self.assertIn("Switch to glass look", page)
-        r = self.client.get("/properties/look/?to=glass&next=https://evil.example/")  # only our own pages
-        self.assertRedirects(r, "/", fetch_redirect_response=False)
+        self.assertNotIn("classic look", page)
+        self.client.cookies["ui"] = "classic"  # an old choice left on a device: ignored
+        self.assertIn("css/glass.css", self.client.get("/").content.decode())
+
+    def test_phone_search_ignores_spaces_and_country_code(self):
+        g = make_guest("Phone Spaces", "+91 91829 21165")
+        s = stay(g, self.rooms["101"], 0, 1)
+        StayGuest.objects.create(stay=s, position=2, name="Second Person", phone="+91 77001-22334")
+        for q in ["9182921165", "+919182921165", "91829 21165", "21165"]:
+            self.assertContains(self.client.get("/guests/", {"q": q}), "Phone Spaces", msg_prefix=q)
+            self.assertContains(self.client.get("/stays/", {"q": q}), "Phone Spaces", msg_prefix=q)
+        # guest 2 of a stay: found on both pages by their own number, with whom they came
+        page = self.client.get("/guests/", {"q": "7700122334"})
+        self.assertContains(page, "Came with another guest")
+        self.assertContains(page, "Second Person")
+        self.assertContains(page, "Phone Spaces")
+        self.assertContains(self.client.get("/stays/", {"q": "7700122334"}), "Phone Spaces")
+        self.assertContains(self.client.get("/guests/", {"q": "9999988888"}), "No guest found")
+
         free = self.client.get(f"/stays/free-rooms/?check_in={T.isoformat()}&check_out={(T + timedelta(days=1)).isoformat()}").json()
         self.assertTrue(all("free" in r for r in free["all"]))
 

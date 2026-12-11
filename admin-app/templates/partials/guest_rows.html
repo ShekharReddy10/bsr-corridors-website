@@ -23,7 +23,27 @@
   {% if page.has_next %}<a class="btn btn-outline btn-sm" href="?q={{ q|urlencode }}&page={{ page.next_page_number }}">Next ›</a>{% endif %}
 </nav>
 {% endif %}
-{% else %}
+{% endif %}
+{% if companions %}
+<h2 class="guest-also">Came with another guest</h2>
+<div class="table-wrap">
+<table class="table table-cards">
+  <thead><tr><th>Name</th><th>Phone</th><th>Booked under</th><th>Stay</th><th></th></tr></thead>
+  <tbody>
+  {% for c in companions %}
+    <tr>
+      <td data-label="Name"><b>{{ c.name|default:"—" }}</b> <span class="muted small">guest {{ c.position }}</span></td>
+      <td data-label="Phone">{% if c.phone %}<a href="tel:{{ c.phone }}">{{ c.phone }}</a>{% else %}—{% endif %}</td>
+      <td data-label="Booked under"><a href="{% url 'guest_detail' c.stay.guest_id %}">{{ c.stay.guest.name }}</a></td>
+      <td data-label="Stay"><a href="{% url 'stay_detail' c.stay_id %}">Room {{ c.stay.room.number|default:"—" }} · {{ c.stay.check_in|date:"d-m-Y" }}</a></td>
+      <td><a class="btn btn-primary btn-sm" href="{% url 'stay_new' %}">+ New booking</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if not page.object_list and not companions %}
 <div class="card empty">
   {% if q %}<p>No guest found for “{{ q }}”.</p><a class="btn btn-primary" href="{% url 'stay_new' %}">+ New stay for a new guest</a>{% else %}<p>No guests yet.</p>{% endif %}
 </div>

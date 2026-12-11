@@ -28,7 +28,7 @@ NO_CHECK = {"care_lang", "pg_pay_page", "pg_public_receipt", "login", "logout", 
 
 
 ADMIN_ONLY = {"settings", "testing"}  # Settings & log, Testing: the main admin only
-CARETAKER_OK = {"cluster_home", "set_look", "my_password"}  # property-less pages a caretaker may open
+CARETAKER_OK = {"cluster_home", "my_password"}  # property-less pages a caretaker may open
 
 
 def only_caretaker(user) -> bool:
