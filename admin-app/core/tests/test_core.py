@@ -459,6 +459,22 @@ class ViewTests(TestCase):
         self.assertEqual(html.count(">₹800<"), nights_this_month)  # ₹4,000 paid ÷ 5 nights, on each night
         self.assertGreaterEqual(html.count("Kiran Rao"), nights_this_month)
 
+    def test_room_ready_button_next_to_check_in(self):
+        ready = MessageTemplate.objects.get(shortcut="arriving")
+        self.assertEqual(ready.name, "Room is ready")
+        s = stay(make_guest("Arjun Ready", "+91 90000 55501"), self.rooms["101"], 0, 2)
+        page = self.client.get("/").content.decode()
+        link = f'/stays/{s.pk}/whatsapp/?t={ready.pk}'
+        self.assertIn(link, page)
+        line = page[page.index("Arjun Ready"):]
+        self.assertLess(line.index(link), line.index(f"/stays/{s.pk}/check-in/"))  # left of Check in
+        self.assertIn('btn btn-sm btn-wa', page)  # green
+        detail = self.client.get(f"/stays/{s.pk}/").content.decode()
+        bar = detail[detail.index('class="action-bar"'):]
+        self.assertLess(bar.index(link), bar.index("/check-in/"))
+        r = self.client.get(link, HTTP_USER_AGENT="iPhone")
+        self.assertIn("room%20101", r["Location"].lower())
+
     def test_glass_is_the_only_look(self):
         page = self.client.get("/").content.decode()
         self.assertIn('class="ui-glass"', page)

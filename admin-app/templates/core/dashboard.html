@@ -93,8 +93,8 @@
 <div class="grid-2">
   <section class="card" id="arrivals">
     <h2>Arriving today</h2>
-    {% for s in late_arrivals %}{% include "partials/stay_line.html" with s=s note="Expected" d1=s.check_in warn=True action="check-in" %}{% endfor %}
-    {% for s in arrivals %}{% include "partials/stay_line.html" with s=s action="check-in" %}{% empty %}{% if not late_arrivals %}<p class="muted">No arrivals today.</p>{% endif %}{% endfor %}
+    {% for s in late_arrivals %}{% include "partials/stay_line.html" with s=s note="Expected" d1=s.check_in warn=True action="check-in" wa_btn=wa_buttons.arriving %}{% endfor %}
+    {% for s in arrivals %}{% include "partials/stay_line.html" with s=s action="check-in" wa_btn=wa_buttons.arriving %}{% empty %}{% if not late_arrivals %}<p class="muted">No arrivals today.</p>{% endif %}{% endfor %}
   </section>
 
   <section class="card" id="departures">

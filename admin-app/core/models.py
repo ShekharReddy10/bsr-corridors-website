@@ -574,6 +574,7 @@ class MessageTemplate(models.Model):
     on_check_out = models.BooleanField("Send when checking out", default=False,
                                        help_text="Opens automatically when you tap Check out (only one message can)")
     class Shortcut(models.TextChoices):
+        ARRIVING = "arriving", "Arriving today (next to Check in) — green “room ready” button"
         DEPARTING = "departing", "Departing today (next to Check out)"
         TOMORROW = "tomorrow", "Departing tomorrow"
         BALANCE = "balance", "Balance due"

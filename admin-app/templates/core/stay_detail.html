@@ -37,6 +37,7 @@
 </nav>
 <div class="action-bar">
   {% if stay.status == 'upcoming' %}
+    {% with ready=wa_buttons.arriving %}{% if ready and g.phone %}<a class="btn btn-wa" href="{% url 'stay_whatsapp' stay.pk %}?t={{ ready.pk }}" target="whatsapp" rel="noopener">{% include "partials/wa_icon.html" %}{{ ready.name }}</a>{% endif %}{% endwith %}
     <form method="post" action="{% url 'stay_action' stay.pk 'check-in' %}"{% if wa_welcome and g.has_contact_details %} data-wa-open="{% url 'stay_whatsapp' stay.pk %}?t=checkin"{% endif %}>{% csrf_token %}<button class="btn btn-primary">Check in{% if wa_welcome and g.has_contact_details %} &amp; send welcome{% endif %}</button></form>
   {% elif stay.status == 'checked_in' %}
     <form method="post" action="{% url 'stay_action' stay.pk 'check-out' %}" data-room="{{ stay.room.number }}" data-guest="{{ g.name }}" data-sub="{{ stay.nights }} night{{ stay.nights|pluralize }} · {{ stay.get_source_display }} · {% if stay.balance > 0 %}money still due{% else %}paid in full{% endif %}" data-confirm="{{ checkout_confirm }}"{% if next_room %}{% elif wa_departure and g.phone %} data-wa-open="{% url 'stay_whatsapp' stay.pk %}?t=checkout"{% endif %}{% if invoice_pending and not next_room %} data-busy="Checking out and generating the invoice…"{% endif %}>{% csrf_token %}<button class="btn btn-primary">{% if next_room %}Check out &amp; move to {{ next_room.room.number }}{% else %}Check out{% if wa_departure and g.phone %} &amp; send message{% endif %}{% endif %}</button></form>
@@ -253,7 +254,7 @@
   <div class="wa-buttons">
     {% for t in wa_templates %}{% if "{ext_amount}" in t.body and "{payment_link}" not in t.body %}{% if extended %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp">{{ t.name }}</a>{% endif %}
     {% elif "{payment_link}" in t.body or "{amount}" in t.body %}
-    {% else %}<a class="btn btn-outline btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp"{% if invoice_pending and t.pk in invoice_msgs %} data-busy="Generating the invoice…"{% endif %}>{{ t.name }}</a>{% endif %}{% endfor %}
+    {% else %}<a class="btn {% if t.shortcut == 'arriving' %}btn-wa{% else %}btn-outline{% endif %} btn-sm" title="{{ t.name }}" href="{% url 'stay_whatsapp' stay.pk %}?t={{ t.pk }}" target="whatsapp"{% if invoice_pending and t.pk in invoice_msgs %} data-busy="Generating the invoice…"{% endif %}>{{ t.name }}</a>{% endif %}{% endfor %}
     <a class="btn btn-ghost btn-sm" href="{% url 'stay_whatsapp' stay.pk %}" target="whatsapp">Open chat</a>
   </div>
   <div class="wa-buttons wa-amounts">

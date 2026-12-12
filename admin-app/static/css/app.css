@@ -1485,3 +1485,6 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
 .sc-verify .btn { width: 100%; justify-content: center; }
 .sc-locked { margin: 8px 0 0; }
 .guest-also { margin: 20px 0 8px; }
+.btn.btn-wa .wa-ico, .line-actions .btn-wa .wa-ico { color: #fff; }
+.action-bar .btn-wa { display: inline-flex; align-items: center; gap: 6px; }
+.wa-buttons > .btn.btn-wa::before { background: #fff; }
