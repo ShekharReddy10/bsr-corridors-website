@@ -37,7 +37,7 @@ PROBLEMS = {
     "tv": ("📺", Ticket.Kind.OTHER, "TV / Wi-Fi", "TV / Wi-Fi"),
     "other": ("❓", Ticket.Kind.OTHER, "Other", "Other"),
 }
-REASONS = {"dnd": "r_dnd", "no": "r_no", "later": "r_later", "locked": "r_locked"}
+REASONS = {"dnd": "r_dnd", "no": "r_no", "noanswer": "r_noanswer", "later": "r_later", "locked": "r_locked"}
 
 
 def _name(user) -> str:
@@ -82,8 +82,9 @@ def prune_cleanings(days: int = KEEP_DAYS) -> int:
     return n
 
 def room_states(t: dict, day=None) -> list[dict]:
-    """Every active room with what it needs today: clean (after a check-out, or the daily cleaning while a guest stays),
-    done, the guest said no, or ready."""
+    """Every active room with what it needs today: clean (after a check-out, the daily cleaning while a guest stays,
+    or the daily cleaning of an empty room), done, the guest said no, or ready. A room cleaned today stays done for the
+    day — also when a guest checks in after the cleaning (they were given a clean room)."""
     day = day or today()
     rooms = list(Room.objects.filter(is_active=True, status=Room.Status.ACTIVE).select_related("room_type"))
     in_house = {s.room_id: s for s in Stay.objects.occupying().filter(status=Stay.Status.CHECKED_IN).select_related("guest")}
@@ -102,6 +103,7 @@ def room_states(t: dict, day=None) -> list[dict]:
         stay, log = in_house.get(r.pk), logs.get(r.pk)
         leaving = stay is not None and stay.check_out == day  # past their date and not checked out: still inside
         daily = stay is not None and stay.check_in < day and not leaving
+        empty = stay is None and not r.needs_cleaning  # nobody inside: dusted every day too (cleaned yesterday ≠ today)
         leaves, late = leave_time(stay, usual) if leaving else (None, False)
         if leaving and log is not None and log.kind == K.CLEANED and log.stay_id == stay.pk:
             k = "done"  # the guest has gone and the room is cleaned already
@@ -117,7 +119,9 @@ def room_states(t: dict, day=None) -> list[dict]:
             else:
                 k = "clean"
         elif log is not None and log.kind == K.CLEANED:
-            k = "done"
+            k = "done"  # cleaned today (e.g. after a check-out, then the next guest checked in): not again today
+        elif empty:
+            k = "clean"
         else:
             k = "ready"
         if k == "out":
@@ -132,6 +136,8 @@ def room_states(t: dict, day=None) -> list[dict]:
             note = fmt(t, "later_at", time=time_str(timezone.localtime(log.at)))
         elif k == "clean" and r.needs_cleaning:
             note = fmt(t, "left_at", time=time_str(timezone.localtime(left[r.pk]))) if r.pk in left else t["left"]
+        elif k == "clean" and empty:
+            note = t["empty_daily"]
         elif stay is not None:
             note = (fmt(t, "daily", date=f"{stay.check_out.day} {t['months'][stay.check_out.month - 1]}")
                     if stay.check_out and stay.check_out > day else t["daily_open"] if not stay.check_out
@@ -149,9 +155,10 @@ def room_states(t: dict, day=None) -> list[dict]:
                              and linen["late"] > 0 else t["linen_due"] if linen["due"]
                              else fmt(t, "linen_next", date=f"{nxt.day} {t['months'][nxt.month - 1]}"))
         out.append({"room": r, "k": k, "note": note, "inside": stay is not None, "stay": stay, "log": log, "linen": linen,
-                    "arriving": r.pk in arriving, "daily": daily and not r.needs_cleaning, "leaves": leaves, "late": late})
+                    "arriving": r.pk in arriving, "daily": daily and not r.needs_cleaning, "empty": empty and k == "clean",
+                    "leaves": leaves, "late": late})
     order = {"out": 0, "clean": 1, "no": 2, "done": 3, "skip": 4, "ready": 5}
-    out.sort(key=lambda s: (order[s["k"]], s["leaves"] or usual, not s["arriving"], s["daily"], s["room"].sort_order,
+    out.sort(key=lambda s: (order[s["k"]], s["leaves"] or usual, not s["arriving"], s["empty"], s["daily"], s["room"].sort_order,
                             s["room"].number))
     return out
 
@@ -403,7 +410,8 @@ def set_lang(request):
 # ── The owner's view: housekeeping, day by day, and telling the guest ──
 
 GUEST_REASONS = {"dnd": "the “Do not disturb” sign was on", "no": "you asked us not to clean it just then",
-                 "later": "you asked us to come later", "locked": "the room was locked when we came"}
+                 "later": "you asked us to come later", "locked": "the room was locked when we came",
+                 "noanswer": "nobody answered the door when we knocked"}
 
 
 def housekeeping(request):
@@ -453,7 +461,8 @@ def housekeeping(request):
         "leaving": [s for s in states if s["k"] == "out"],
         "skipped": [s for s in states if s["k"] == "skip"],
         "pending": (pending := [s for s in states if s["k"] == "clean"]),
-        "pending_out": [s for s in pending if not s["daily"]], "pending_daily": [s for s in pending if s["daily"]],
+        "pending_out": [s for s in pending if not s["daily"] and not s["empty"]],
+        "pending_daily": [s for s in pending if s["daily"]], "pending_empty": [s for s in pending if s["empty"]],
         "mobile": mobile, "can_tell": "work" in request.caps,
         "msg": ({
             "cleaned": whatsapp.with_footer("Hello {guest}, your room {room} was cleaned today at {time}. "

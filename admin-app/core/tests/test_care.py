@@ -565,3 +565,48 @@ class StaffMoneyTests(TestCase):
         page = self.client.get("/housekeeping/money/").content.decode()
         self.assertIn("<h3>Raju</h3>", page)
         self.assertIn('<option value="%d">Raju</option>' % self.raju.pk, page)
+
+
+class EmptyRoomDailyTests(TestCase):
+    """Empty rooms are cleaned every day; a room cleaned today isn't asked again when a guest checks in after it;
+    "No answer / didn't open the door" is a reason the caretaker can give."""
+
+    def setUp(self):
+        self.raju = person("raju", Membership.Role.CARETAKER, "Raju")
+        _, _, self.rooms = make_rooms()
+        self.client.login(username="raju", password=PW)
+
+    def state(self, number):
+        from core.care_text import TEXTS
+        from core.views.care import room_states
+        return next(s for s in room_states(TEXTS["en"]) if s["room"].number == number)
+
+    def test_empty_room_cleaned_yesterday_is_on_today_list(self):
+        r = self.rooms["103"]
+        yesterday = timezone.now() - timedelta(days=1)
+        Cleaning.objects.create(room=r, kind=Cleaning.Kind.CLEANED, at=yesterday)
+        st = self.state("103")
+        self.assertEqual((st["k"], st["empty"]), ("clean", True))
+        self.assertContains(self.client.get("/care/rooms/"), "Empty room · clean daily")
+        self.client.post(f"/care/rooms/{r.pk}/", {"kind": "cleaned"})
+        self.assertEqual(self.state("103")["k"], "done")
+
+    def test_guest_given_the_room_after_cleaning_is_not_asked_again_today(self):
+        old = stay(make_guest(), self.rooms["101"], -2, 2)
+        services.check_in(old)
+        services.check_out(old)
+        self.assertEqual(self.state("101")["k"], "clean")
+        self.client.post(f"/care/rooms/{self.rooms['101'].pk}/", {"kind": "cleaned"})
+        new = stay(make_guest("Next Guest", "+91 90000 33333", "111122223333"), self.rooms["101"], 0, 2)
+        services.check_in(new)
+        self.assertEqual(self.state("101")["k"], "done")
+        self.assertNotContains(self.client.get("/care/rooms/"), f'/care/rooms/{self.rooms["101"].pk}/"')
+
+    def test_no_answer_reason(self):
+        s = stay(make_guest(), self.rooms["102"], -1, 3)
+        services.check_in(s)
+        page = self.client.get(f"/care/rooms/{self.rooms['102'].pk}/")
+        self.assertContains(page, "No answer / didn&#x27;t open the door")
+        self.client.post(f"/care/rooms/{self.rooms['102'].pk}/", {"kind": "declined", "reason": "noanswer"})
+        self.assertEqual(Cleaning.objects.get().reason, "noanswer")
+        self.assertEqual(self.state("102")["k"], "no")

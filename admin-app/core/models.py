@@ -703,6 +703,7 @@ class Cleaning(models.Model):
         NO = "no", "Guest said no"
         LATER = "later", "Asked to come later"
         LOCKED = "locked", "Room locked"
+        NO_ANSWER = "noanswer", "No answer / didn't open the door"
 
     room = models.ForeignKey(Room, on_delete=models.CASCADE, related_name="cleanings")
     stay = models.ForeignKey(Stay, null=True, blank=True, on_delete=models.SET_NULL, related_name="cleanings",

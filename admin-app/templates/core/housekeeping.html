@@ -32,6 +32,8 @@
   <div class="hk-chips">{% for s in leaving %}<a class="chip hk-out{% if s.late %} hk-late{% endif %}" href="{% url 'stay_detail' s.stay.pk %}">🚪 {{ s.room.number }} · {% if s.late %}late {% endif %}{{ s.leaves|time:"g:i A" }}</a>{% endfor %}</div>{% endif %}
   {% if pending_out %}<p class="small muted">After check-out</p>
   <div class="hk-chips">{% for s in pending_out %}<span class="chip chip-dirty">🧹 {{ s.room.number }}{% if s.arriving %} · guest coming today{% endif %}</span>{% endfor %}</div>{% endif %}
+  {% if pending_empty %}<p class="small muted">Daily cleaning — empty rooms ({{ pending_empty|length }})</p>
+  <div class="hk-chips">{% for s in pending_empty %}<span class="chip">🧹 {{ s.room.number }}{% if s.arriving %} · guest coming today{% endif %}</span>{% endfor %}</div>{% endif %}
   {% if pending_daily %}<p class="small muted">Daily cleaning — guest inside ({{ pending_daily|length }})</p>
   <div class="hk-chips">{% for s in pending_daily %}<a class="chip" href="{% url 'stay_detail' s.stay.pk %}" title="Open the stay — e.g. to stop cleaning if the guest asks">🛏 {{ s.room.number }}</a>{% endfor %}</div>{% endif %}
   {% if skipped %}<p class="small muted">No cleaning — guest asked (until further notice)</p>
