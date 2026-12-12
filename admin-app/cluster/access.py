@@ -55,6 +55,7 @@ RULES: dict[str, tuple[set, set]] = {
     "housekeeping_told": ({"work"}, {"work"}),
     "housekeeping_photo": ({"view"}, {"view"}),
     "staff_advances": ({"expenses"}, {"expenses"}),  # money given to staff, taken off their salary
+    "property_dues": ({"money"}, {"money"}),  # Transfers & dues: money between our properties
 }
 _pg_manage = ["pg_setup", "pg_setup_new", "pg_setup_edit", "pg_bed_edit", "pg_bed_action", "pg_room"]
 RULES.update({n: ({"view"}, {"manage"}) for n in _pg_manage})

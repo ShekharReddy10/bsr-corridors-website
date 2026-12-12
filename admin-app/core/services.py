@@ -889,16 +889,17 @@ def cancel(stay: Stay) -> Stay:
     return save_stay(stay, action="cancel", summary="Stay cancelled")
 
 
-def transfer_out(stay: Stay, hotel: str, reason: str = "") -> Stay:
-    """Send the guest to another hotel and free the room.
+def transfer_out(stay: Stay, hotel: str, reason: str = "", item=None) -> Stay:
+    """Send the guest to another hotel and free the room — one of our own (item: a cluster item) or one outside the group.
     If they have already stayed some nights, those are kept (early checkout today); otherwise the
     whole booking is marked transferred and the room is free for all its dates."""
-    hotel, reason = hotel.strip(), reason.strip()
+    hotel, reason = (item.name if item is not None else hotel).strip(), reason.strip()
     if not hotel:
         raise ValueError("Enter the name of the hotel the guest was sent to.")
     if not stay.is_active:
         raise ValueError("Only upcoming or checked-in stays can be transferred.")
     stay.transferred_to, stay.transfer_reason = hotel, reason
+    stay.transfer_item = item.code if item is not None else ""
     why = f" ({reason})" if reason else ""
     t = today()
     if stay.status == Stay.Status.CHECKED_IN and stay.check_in < t:

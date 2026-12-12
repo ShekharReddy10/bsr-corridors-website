@@ -489,14 +489,16 @@
         slot.picked.forEach((f) => dt.items.add(f));
         slot.input.files = dt.files;
         slot.list.hidden = slot.picked.length === 0;
+        slot.list.querySelectorAll("a[href^='blob:']").forEach((a) => URL.revokeObjectURL(a.href));
         slot.list.innerHTML = "";
         slot.picked.forEach((f, i) => {
           count += 1; total += f.size; tooBig = tooBig || f.size > MAX_FILE;
           const row = document.createElement("div");
           row.className = "stage-item" + (f.size > MAX_FILE ? " is-bad" : "");
-          const icon = f.type.startsWith("image/") ? "🖼" : f.type === "application/pdf" ? "📄" : f.type.startsWith("video/") ? "🎬" : "📎";
-          row.innerHTML = `<span class="stage-icon" aria-hidden="true">${icon}</span><span class="stage-name"></span>
+          row.innerHTML = `<span class="stage-icon"></span><span class="stage-name"></span>
             <small class="muted"></small><button type="button" class="btn btn-ghost btn-sm" aria-label="Remove">×</button>`;
+          // the photo itself (tap: see it large) — check it's the right file before Upload all
+          if (window.appPickTile) row.querySelector(".stage-icon").append(window.appPickTile(f, "stage"));
           row.querySelector(".stage-name").textContent = f.name;
           row.querySelector("small").textContent = fmtSize(f.size) + (f.size > MAX_FILE ? " — over 25 MB" : "");
           row.querySelector("button").addEventListener("click", () => { slot.picked.splice(i, 1); render(); });
@@ -1049,11 +1051,6 @@ document.addEventListener("click", (e) => {
   document.addEventListener("click", (e) => {
     document.querySelectorAll(".tk-more-filters[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
   });
-  // Notes: show the attached files' names
-  document.querySelectorAll(".tk-attach input[type=file]").forEach((input) => input.addEventListener("change", () => {
-    const names = input.closest("form").querySelector(".tk-attach-names");
-    if (names) names.textContent = Array.from(input.files).map((f) => f.name).join(", ");
-  }));
 
   // "Waiting for you" pop-up: close with the button, Esc, or a tap outside. It comes back in 4 hours.
   const closePopup = (pop) => { pop.classList.add("closing"); setTimeout(() => pop.remove(), 200); };
@@ -1549,5 +1546,80 @@ document.addEventListener("submit", (e) => {
     if (mobile) location.href = "whatsapp://send?" + q;
     else window.open("https://web.whatsapp.com/send?" + q, "whatsapp");
     sheet.close();
+  });
+})();
+
+// Picked files: a preview under the picker before anything is sent — photos as thumbnails, PDFs and videos as tiles.
+// Tap one to see it large (the file viewer) and check it's the right file; × takes a wrong one out again.
+// Pickers marked data-confirm-upload get an Upload button instead of sending as soon as files are picked.
+(() => {
+  const kindOf = (f) => (f.type.startsWith("image/") ? "image" : f.type === "application/pdf" ? "pdf"
+    : f.type.startsWith("video/") ? "video" : "file");
+  const ICON = { pdf: "📄", video: "🎬", file: "📎" };
+  let groups = 0;
+  const tile = (f, group) => {
+    const k = kindOf(f), a = document.createElement("a");
+    a.className = "pick-thumb k-" + k;
+    a.href = URL.createObjectURL(f);
+    a.dataset.viewer = group;
+    a.dataset.kind = k;
+    a.title = f.name;
+    if (k === "image") { const img = document.createElement("img"); img.alt = ""; img.src = a.href; a.append(img); }
+    else { const s = document.createElement("span"); s.textContent = ICON[k]; a.append(s); }
+    return a;
+  };
+  window.appPickTile = tile;  // the ID file list uses it too
+  const render = (input) => {
+    let box = input._pickBox;
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "pick-preview";
+      (input.closest("label") || input).after(box);
+      input._pickBox = box;
+      input._pickGroup = "pick-" + (++groups);
+    }
+    box.querySelectorAll("a[href^='blob:']").forEach((a) => URL.revokeObjectURL(a.href));
+    box.innerHTML = "";
+    const files = Array.from(input.files || []);
+    box.hidden = !files.length;
+    if (!files.length) return;
+    files.forEach((f, i) => {
+      const cell = document.createElement("div");
+      cell.className = "pick-cell";
+      cell.append(tile(f, input._pickGroup));
+      const name = document.createElement("small");
+      name.textContent = f.name;
+      const drop = document.createElement("button");
+      drop.type = "button";
+      drop.className = "pick-drop";
+      drop.setAttribute("aria-label", "Take out " + f.name);
+      drop.textContent = "×";
+      drop.addEventListener("click", () => {
+        if (typeof DataTransfer === "undefined") { input.value = ""; render(input); return; }
+        const dt = new DataTransfer();
+        files.forEach((g, j) => { if (j !== i) dt.items.add(g); });
+        input.files = dt.files;
+        render(input);
+      });
+      cell.append(name, drop);
+      box.append(cell);
+    });
+    const hint = document.createElement("p");
+    hint.className = "pick-hint";
+    hint.textContent = files.length > 1 ? "Tap a file to check it before saving." : "Tap to check it before saving.";
+    box.append(hint);
+    if (input.hasAttribute("data-confirm-upload")) {
+      const bar = document.createElement("div");
+      bar.className = "pick-bar";
+      bar.innerHTML = '<button class="btn btn-primary btn-sm"></button><button type="button" class="btn btn-ghost btn-sm">Cancel</button>';
+      bar.firstChild.textContent = `Upload ${files.length} file${files.length > 1 ? "s" : ""}`;
+      bar.lastChild.addEventListener("click", () => { input.value = ""; render(input); });
+      box.append(bar);
+    }
+  };
+  document.addEventListener("change", (e) => {
+    const input = e.target;
+    if (!input.matches || !input.matches('input[type="file"]') || input.matches("[data-stage-input]")) return;
+    render(input);
   });
 })();

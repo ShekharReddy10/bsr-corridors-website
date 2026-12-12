@@ -1,7 +1,7 @@
 from django.contrib.auth.views import LogoutView
 from django.urls import path, register_converter
 
-from .views import (auth, care, calendar, dashboard, dayclose, data, expenses, guests, invoices, money, pay, photos, revenue, rooms, selfcheckin, stays,
+from .views import (auth, care, calendar, dashboard, dayclose, data, dues, expenses, guests, invoices, money, pay, photos, revenue, rooms, selfcheckin, stays,
                     users, whatsapp)
 
 
@@ -70,6 +70,7 @@ urlpatterns = [
     path("housekeeping/<int:pk>/told/", care.told, name="housekeeping_told"),
     path("housekeeping/<int:pk>/photo/", care.photo, name="housekeeping_photo"),
     path("housekeeping/money/", care.advances, name="staff_advances"),
+    path("dues/", dues.dues_page, name="property_dues"),
     path("ical/<str:token>", rooms.ical_feed, name="room_ical"),
     path("rooms/log/<int:pk>/done/", rooms.log_done, name="maintenance_done"),
     path("rooms/log/<int:pk>/delete/", rooms.log_delete, name="maintenance_delete"),

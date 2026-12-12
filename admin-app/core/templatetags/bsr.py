@@ -112,3 +112,12 @@ def hide_money(text):
 def money_shown():
     """In templates: {% money_shown as shown %} — True when amounts are shown."""
     return not _hidden()
+
+
+@register.filter
+def neg(value):
+    """-x (an amount owed to us, shown as a positive number)."""
+    try:
+        return -value
+    except TypeError:
+        return value

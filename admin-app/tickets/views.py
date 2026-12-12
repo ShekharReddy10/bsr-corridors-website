@@ -214,10 +214,10 @@ def _store_files(request, t, uploads):
     except files.BadFile as exc:
         messages.error(request, str(exc))
         return
-    for i, up in enumerate(uploads, 1):
-        file_id, kind, full = store(request, up, "tickets", f"{t.number} {t.title} {timezone.localtime():%Y-%m-%d %H%M} {i}")
-        if file_id:
-            services.add_note(t, request.user, file=(file_id, kind, full))
+    for i, up in enumerate(uploads, 1):  # each goes to Drive in the background
+        store(request, up, "tickets", f"{t.number} {t.title} {timezone.localtime():%Y-%m-%d %H%M} {i}",
+              "tickets.Note.file_id",
+              lambda file_id, kind, full: services.add_note(t, request.user, file=(file_id, kind, full)))
 
 
 def ticket_detail(request, pk):

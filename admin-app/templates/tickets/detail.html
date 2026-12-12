@@ -62,14 +62,14 @@
   <form method="post" enctype="multipart/form-data" class="tk-reply">{% csrf_token %}<input type="hidden" name="action" value="note">
     <textarea name="text" rows="2" placeholder="Add a note — {% if user == t.assigned_to %}{{ t.created_by.get_full_name|default:t.created_by.username|default:'they' }}{% else %}{{ who|default:'they' }}{% endif %} will be told" aria-label="Add a note"></textarea>
     <div class="tk-reply-row"><button class="btn btn-primary btn-sm">Add note</button>
-      <label class="btn btn-outline btn-sm tk-attach">Attach<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden></label><small class="muted tk-attach-names"></small></div>
+      <label class="btn btn-outline btn-sm tk-attach">Attach<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden></label></div>
   </form>
 </section>
 <section class="card"><h2>Photos &amp; files</h2>
   {% if files %}<div class="tk-files">{% for f in files %}<a class="tk-file k-{{ f.file_kind }}" href="{% url 'ticket_file' t.pk f.pk %}" target="_blank" rel="noopener" data-viewer="ticket" data-kind="{{ f.file_kind }}" title="{{ f.file_name }} · {{ f.by.get_full_name|default:f.by.username }} {{ f.at|date:'d-m' }}">{% if f.file_kind == 'image' %}<img src="{% url 'ticket_file' t.pk f.pk %}" alt="" loading="lazy">{% else %}<span>{{ f.file_kind|upper }}</span>{% endif %}</a>{% endfor %}</div>
   {% else %}<p class="muted">No photos or files yet.</p>{% endif %}
   <form method="post" enctype="multipart/form-data" class="tk-upload">{% csrf_token %}<input type="hidden" name="action" value="note">
-    <label class="btn btn-outline btn-sm">Upload<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden onchange="this.form.requestSubmit()"></label>
+    <label class="btn btn-outline btn-sm">Upload<input type="file" name="files" multiple accept="image/*,application/pdf,video/*" hidden data-confirm-upload></label>
     <small class="muted">Saved in the property’s Google Drive.</small></form>
 </section>
 </div>

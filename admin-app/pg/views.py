@@ -406,15 +406,19 @@ def _upload(request, obj, what: str) -> None:
         prepared = files.prepare(f)  # photos made smaller, as for guest IDs; PDFs and videos kept as they are
     except files.BadFile as exc:
         raise ValidationError(str(exc)) from exc
+    from core import drivequeue
     stem = (f.name.rsplit(".", 1)[0] if "." in f.name else f.name)[:80]
-    file_id = gdrive.upload_file(prepared.data, f"{what}-{obj.pk}-{stem}.{prepared.ext}", prepared.mime, "pg")
-    if what == "agreement":
-        obj.agreement, obj.agreement_kind = file_id, prepared.kind
-        obj.save(update_fields=["agreement", "agreement_kind"])
-    else:
-        obj.id_photo, obj.id_kind = file_id, prepared.kind
-        obj.save(update_fields=["id_photo", "id_kind"])
-    messages.success(request, "Saved in Google Drive.")
+    field = "agreement" if what == "agreement" else "id_photo"
+    old = getattr(obj, field)
+    file_id = drivequeue.queue(prepared.data, prepared.mime, f"{what}-{obj.pk}-{stem}.{prepared.ext}", "pg",
+                               f"pg.{type(obj).__name__}.{field}")
+    setattr(obj, field, file_id)
+    setattr(obj, "agreement_kind" if what == "agreement" else "id_kind", prepared.kind)
+    obj.save(update_fields=[field, "agreement_kind" if what == "agreement" else "id_kind"])
+    if old:
+        gdrive.delete_file(old)  # the one it replaces
+    drivequeue.schedule()  # to Drive in the background
+    messages.success(request, "Saved — it goes to Google Drive in the background.")
 
 
 def file(request, what, pk):

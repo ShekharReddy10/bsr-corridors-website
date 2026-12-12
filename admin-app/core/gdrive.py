@@ -240,6 +240,12 @@ def upload_file(data: bytes, name: str, mimetype: str, kind: str) -> str:
 
 def fetch(file_id: str) -> bytes:
     from googleapiclient.http import MediaIoBaseDownload
+    if file_id.startswith("pending:"):  # still waiting for the background upload (core/drivequeue.py)
+        from . import drivequeue
+        data = drivequeue.pending_bytes(file_id)
+        if data is None:
+            raise FileNotFoundError("This file has just gone to Google Drive — open it again.")
+        return data
     if file_id.startswith("local-") and (local := _local_dir()) is not None:
         return (local / file_id).read_bytes()
 
@@ -252,6 +258,10 @@ def fetch(file_id: str) -> bytes:
 
 
 def delete_file(file_id: str) -> None:
+    if file_id.startswith("pending:"):
+        from . import drivequeue
+        drivequeue.drop_pending(file_id)
+        return
     if file_id.startswith("local-") and (local := _local_dir()) is not None:
         (local / file_id).unlink(missing_ok=True)
         return

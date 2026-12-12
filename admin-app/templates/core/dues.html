@@ -1,0 +1,86 @@
+{% extends "base.html" %}{% load bsr %}
+{% block title %}Transfers &amp; dues{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Transfers &amp; dues</h1>
+  <p class="muted">Money {{ item.name }} and our other properties owe each other — guests transferred after paying here, expenses paid for another property, anything else — and the guests sent between our hotels.</p></div>
+</div>
+
+<section class="due-top">
+  <div class="card due-tile due-owe"><small>We owe</small><b class="money-big">{{ we_owe|inr }}</b></div>
+  <div class="card due-tile due-owed"><small>Owed to us</small><b class="money-big">{{ owed_to_us|inr }}</b></div>
+</section>
+
+{% if rows %}<section class="card">
+  <h2>By property</h2>
+  {% for r in rows %}
+  <div class="due-row">
+    <div class="due-who"><b>{{ r.other.name }}</b>
+      <span class="small {% if r.balance > 0 %}warn{% elif r.balance < 0 %}due-good{% else %}muted{% endif %}">{% if r.balance > 0 %}We owe them {{ r.balance|inr }}{% elif r.balance < 0 %}They owe us {{ r.balance|neg|inr }}{% else %}Nothing left — tap Settle to close the entries{% endif %}</span>
+      <small class="muted">{{ r.count }} open entr{{ r.count|pluralize:"y,ies" }}</small></div>
+    <div class="due-actions">
+      <form method="post" data-confirm="Settle with {{ r.other.name }}? {% if r.balance > 0 %}{{ item.name }} pays {{ r.balance|inr }}.{% elif r.balance < 0 %}{{ r.other.name }} pays {{ r.balance|neg|inr }}.{% endif %} The open entries are closed and kept below as history.">{% csrf_token %}<input type="hidden" name="action" value="settle"><input type="hidden" name="other" value="{{ r.other.code }}"><button class="btn btn-primary btn-sm">Settle</button></form>
+      <details class="due-pay"><summary class="btn btn-outline btn-sm">Part payment</summary>
+        <form method="post" class="due-pay-form">{% csrf_token %}<input type="hidden" name="action" value="pay"><input type="hidden" name="other" value="{{ r.other.code }}">
+          <select name="direction" aria-label="Who paid"><option value="we_paid"{% if r.balance > 0 %} selected{% endif %}>We paid them</option><option value="they_paid"{% if r.balance < 0 %} selected{% endif %}>They paid us</option></select>
+          <input name="amount" inputmode="decimal" required placeholder="₹" aria-label="Amount paid">
+          <input name="reason" maxlength="200" placeholder="How, e.g. UPI ref" aria-label="Note">
+          <button class="btn btn-primary btn-sm">Save</button></form>
+      </details>
+    </div>
+  </div>
+  {% endfor %}
+</section>{% endif %}
+
+<form method="post" class="card" novalidate>{% csrf_token %}<input type="hidden" name="action" value="add">
+  <h2>Add money owed</h2>
+  {% if others %}
+  <div class="form-grid">
+    <div class="field"><label for="due-dir">Who owes</label>
+      <select id="due-dir" name="direction"><option value="we_owe">We owe them</option><option value="they_owe">They owe us</option></select></div>
+    <div class="field"><label for="due-other">Property</label>
+      <select id="due-other" name="other">{% for o in others %}<option value="{{ o.code }}">{{ o.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="due-amount">Amount (₹)</label><input id="due-amount" name="amount" inputmode="decimal" required placeholder="2000"></div>
+    <div class="field"><label for="due-kind">For</label>
+      <select id="due-kind" name="kind">{% for k, label in kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="due-day">Date</label><input id="due-day" type="date" name="day" value="{% now 'Y-m-d' %}"></div>
+    <div class="field due-reason"><label for="due-reason">What it is for</label><input id="due-reason" name="reason" maxlength="200" required placeholder="e.g. bedsheets bought for them, guest paid us for their room"></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">Save</button></div>
+  <p class="muted small">The other property’s owners and managers get an alert. A guest transferred to one of our hotels is added here by itself (what the guest paid us, owed to that hotel).</p>
+  {% else %}<p class="muted">There are no other properties in the group yet.</p>{% endif %}
+</form>
+
+<section class="card">
+  <h2>Open entries</h2>
+  {% if open %}<ul class="due-list">{% for d in open %}
+    <li>
+      <span class="muted">{{ d.day|date:'j M' }}</span>
+      <span><b>{% include "partials/due_who.html" %}</b><br>
+        <small class="muted">{% include "partials/due_what.html" %}{% if d.stay_url and d.stay_item_id == item.pk %} · <a href="{{ d.stay_url }}">stay</a>{% endif %} · by {{ d.by|default:"—" }} at {{ d.added_at.name }}</small></span>
+      <b class="num{% if d.kind == 'payment' %} due-good{% endif %}">{{ d.amount|inr }}</b>
+      {% if can_delete and d.added_at_id == item.pk %}<form method="post" data-confirm="Delete this entry ({{ d.amount|inr }}, {{ d.day|date:'j M' }})?">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ d.pk }}"><button class="btn btn-ghost btn-sm">Delete</button></form>{% else %}<span></span>{% endif %}
+    </li>{% endfor %}</ul>
+  {% else %}<p class="muted">Nothing owed between {{ item.name }} and the other properties.</p>{% endif %}
+</section>
+
+{% if item.kind == 'hotel' %}<section class="card">
+  <h2>Guests transferred</h2>
+  <div class="due-transfers">
+    <div><h3>Sent from here</h3>
+      {% for s in sent %}<p><a href="{% url 'stay_detail' s.pk %}"><b>{{ s.guest.name }}</b></a> → {{ s.to_item.name|default:s.transferred_to }}<br><small class="muted">{{ s.check_in|date:'j M' }}{% if s.check_out %} – {{ s.check_out|date:'j M' }}{% endif %}{% if s.transfer_reason %} · {{ s.transfer_reason }}{% endif %}</small></p>
+      {% empty %}<p class="muted small">None yet.</p>{% endfor %}</div>
+    <div><h3>Sent to us</h3>
+      {% for s in came %}<p><b>{{ s.guest.name }}</b> ← {{ s.from_item.name }}<br><small class="muted">{{ s.check_in|date:'j M' }}{% if s.check_out %} – {{ s.check_out|date:'j M' }}{% endif %} · {{ s.guest.phone|default:"no phone" }}{% if s.transfer_reason %} · {{ s.transfer_reason }}{% endif %}</small></p>
+      {% empty %}<p class="muted small">None yet.</p>{% endfor %}</div>
+  </div>
+</section>{% endif %}
+
+{% if settled %}<details class="card">
+  <summary><h2>Settled</h2></summary>
+  <ul class="due-list">{% for d in settled %}
+    <li><span class="muted">{{ d.day|date:'j M' }}</span>
+      <span>{% include "partials/due_who.html" %}<br><small class="muted">{% include "partials/due_what.html" %} · settled {{ d.settled_at|date:'j M Y' }}{% if d.settled_by %} by {{ d.settled_by }}{% endif %}</small></span>
+      <b class="num">{{ d.amount|inr }}</b><span></span></li>{% endfor %}</ul>
+</details>{% endif %}
+{% endblock %}

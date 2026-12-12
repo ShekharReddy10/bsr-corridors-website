@@ -1,0 +1,1 @@
+{% if d.kind == 'transfer' or d.kind == 'payment' %}{{ d.reason|default:d.get_kind_display }}{% else %}{{ d.get_kind_display }}{% if d.reason %} — {{ d.reason }}{% endif %}{% endif %}

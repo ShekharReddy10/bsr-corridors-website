@@ -2023,10 +2023,43 @@ class PhotoTests(TestCase):
         self.assertEqual(e.receipt_id, "drive-r1")
         self.assertContains(self.client.get("/expenses/"), f"/expenses/{e.pk}/receipt/")
         # Drive not connected: the expense is still saved, with a message.
-        r = self.client.post("/expenses/new/", {"date": T.isoformat(), "category": "repairs", "reason": "Fan",
-                                                "amount": "500", "payment_mode": "cash", "receipt": self._jpeg()}, follow=True)
+        with mock.patch("core.gdrive.is_configured", return_value=False):
+            r = self.client.post("/expenses/new/", {"date": T.isoformat(), "category": "repairs", "reason": "Fan",
+                                                    "amount": "500", "payment_mode": "cash", "receipt": self._jpeg()},
+                                 follow=True)
         self.assertContains(r, "isn’t connected yet")
         self.assertEqual(Expense.objects.get(reason="Fan").receipt_id, "")
+
+    def test_files_go_to_drive_in_the_background(self):
+        """A receipt is saved at once ("pending:…", viewable) and moved to Drive afterwards; letting go of it before
+        that means it never goes."""
+        from unittest import mock
+        from core import drivequeue
+        from core.models import PendingUpload
+        open_money(self.client)
+        with self.settings(DRIVE_INLINE=False), mock.patch("core.drivequeue.schedule"):
+            self.client.post("/expenses/new/", {"date": T.isoformat(), "category": "repairs", "reason": "AC repair",
+                                                "amount": "2500", "payment_mode": "upi", "receipt": self._jpeg()})
+        e = Expense.objects.get()
+        self.assertTrue(drivequeue.is_pending(e.receipt_id))
+        self.assertEqual(self.client.get(f"/expenses/{e.pk}/receipt/").status_code, 200)  # viewable meanwhile
+        with mock.patch("core.gdrive.upload_file", return_value="drive-r2") as up:
+            drivequeue.drain()
+        up.assert_called_once()
+        e.refresh_from_db()
+        self.assertEqual(e.receipt_id, "drive-r2")
+        self.assertFalse(PendingUpload.objects.exists())
+        # removed before it went up: never sent
+        with self.settings(DRIVE_INLINE=False), mock.patch("core.drivequeue.schedule"):
+            self.client.post(f"/expenses/{e.pk}/", {"date": T.isoformat(), "category": "repairs", "reason": "AC repair",
+                                                    "amount": "2500", "payment_mode": "upi", "receipt": self._jpeg()})
+        e.refresh_from_db()
+        with mock.patch("core.gdrive.delete_file"):
+            self.client.post(f"/expenses/{e.pk}/receipt/delete/")
+        with mock.patch("core.gdrive.upload_file") as up:
+            drivequeue.drain()
+        up.assert_not_called()
+        self.assertFalse(PendingUpload.objects.exists())
 
 
 class MonthlyReportTests(TestCase):

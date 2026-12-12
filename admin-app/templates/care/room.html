@@ -33,6 +33,7 @@
     <span class="c-grow"><span class="c-strong">{{ t.photo }}</span> <span class="c-dim">{{ t.photo_opt }}</span><span class="c-note" data-photo-name></span></span>
     <input type="file" name="photo" accept="image/*" capture="environment" data-photo>
   </label>
+  <div class="c-photo-preview" data-photo-preview data-again="{{ t.photo_again }}" hidden></div>
   <button class="c-save">{{ t.save }}</button>
 </form>
 {% endblock %}

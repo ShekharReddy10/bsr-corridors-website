@@ -1488,3 +1488,53 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
 .btn.btn-wa .wa-ico, .line-actions .btn-wa .wa-ico { color: #fff; }
 .action-bar .btn-wa { display: inline-flex; align-items: center; gap: 6px; }
 .wa-buttons > .btn.btn-wa::before { background: #fff; }
+
+/* Transfers & dues */
+.due-top { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.due-tile { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.due-tile small { opacity: .75; }
+.due-owe .money-big { color: #e0605a; }
+.due-owed .money-big, .due-good { color: #2fae66; }
+.due-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.due-row:first-of-type { border-top: 0; }
+.due-who { display: flex; flex-direction: column; gap: 2px; }
+.due-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.due-actions form { margin: 0; }
+.due-pay > summary { list-style: none; cursor: pointer; }
+.due-pay > summary::-webkit-details-marker { display: none; }
+.due-pay-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.due-pay-form input[name=amount] { width: 110px; }
+.due-reason { grid-column: 1 / -1; }
+.due-list { list-style: none; margin: 0; padding: 0; }
+.due-list li { display: grid; grid-template-columns: 56px 1fr auto auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.due-list li:first-child { border-top: 0; }
+.due-list form { margin: 0; }
+.due-transfers { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.due-transfers h3 { font-size: .95rem; margin: 0 0 8px; }
+.due-transfers p { margin: 0 0 10px; }
+@media (max-width: 640px) {
+  .due-transfers { grid-template-columns: 1fr; }
+  .due-list li { grid-template-columns: 48px 1fr auto; }
+  .due-list li > :last-child { grid-column: 2 / -1; justify-self: start; }
+}
+.transfer-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 12px; align-items: end; margin-top: 10px; }
+.transfer-form > [data-transfer-ours] { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
+.transfer-form > [data-transfer-ours] p { flex: 1 1 260px; margin: 0; }
+.transfer-form > div:last-child { grid-column: 1 / -1; }
+.transfer-form [hidden] { display: none !important; }
+.transfer-form > [data-transfer-ours] > .field { flex: 0 1 260px; }
+
+/* Picked files: preview before upload */
+.pick-preview { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; margin: 10px 0 4px; width: 100%; }
+.pick-preview[hidden] { display: none; }
+.pick-cell { position: relative; width: 84px; display: flex; flex-direction: column; gap: 4px; }
+.pick-cell small { font-size: .72rem; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-thumb { display: flex; align-items: center; justify-content: center; width: 84px; height: 84px; border-radius: 12px;
+  overflow: hidden; border: 1px solid var(--line); background: rgba(127, 127, 127, .12); font-size: 1.8rem; text-decoration: none; }
+.pick-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pick-drop { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; border: 0;
+  background: #e0605a; color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.pick-hint { flex-basis: 100%; margin: 0; font-size: .8rem; opacity: .7; }
+.pick-bar { flex-basis: 100%; display: flex; gap: 8px; }
+.stage-icon .pick-thumb { width: 48px; height: 48px; border-radius: 8px; font-size: 1.3rem; }
+.stage-item { grid-template-columns: 48px minmax(0, 1fr) auto auto; }

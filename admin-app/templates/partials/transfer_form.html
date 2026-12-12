@@ -1,11 +1,39 @@
-{% if stay.is_active %}
+{% load bsr %}{% if stay.is_active %}
 <details class="card transfer-card">
   <summary>Transfer to another hotel</summary>
-  <p class="muted small">E.g. booked non-AC but wants AC and none is free. {{ stay.room }} becomes free{% if stay.status == 'checked_in' and stay.check_in < today %} from today (nights already stayed are kept){% endif %}.</p>
-  <form method="post" action="{% url 'stay_action' stay.pk 'transfer' %}" class="inline-form" data-confirm="Transfer {{ stay.guest.name }} to another hotel? {{ stay.room }} becomes free.">{% csrf_token %}
-    <input name="hotel" required maxlength="120" placeholder="Other hotel’s name" aria-label="Other hotel’s name">
-    <input name="reason" maxlength="200" placeholder="Reason, e.g. wanted AC room" aria-label="Reason for transfer">
-    <button class="btn btn-outline btn-sm">Transfer guest</button>
+  <p class="muted small">E.g. overbooked, or booked non-AC but wants AC and none is free. {{ stay.room }} becomes free{% if stay.status == 'checked_in' and stay.check_in < today %} from today (nights already stayed are kept){% endif %}.</p>
+  <form method="post" action="{% url 'stay_action' stay.pk 'transfer' %}" class="transfer-form" data-transfer data-confirm="Transfer {{ stay.guest.name }}? {{ stay.room }} becomes free.">{% csrf_token %}
+    <label class="field"><span class="label">Transfer to</span>
+      <select name="to" data-transfer-to>
+        {% for i in transfer_targets %}<option value="{{ i.code }}">{{ i.name }}</option>{% endfor %}
+        <option value="other"{% if not transfer_targets %} selected{% endif %}>Another hotel (not ours)…</option>
+      </select></label>
+    <label class="field" data-transfer-other{% if transfer_targets %} hidden{% endif %}><span class="label">Hotel’s name</span>
+      <input name="hotel" maxlength="120" placeholder="Other hotel’s name" aria-label="Other hotel’s name"{% if not transfer_targets %} required{% endif %}></label>
+    <label class="field"><span class="label">Reason</span>
+      <input name="reason" maxlength="200" placeholder="e.g. overbooked, wanted AC room" aria-label="Reason for transfer"></label>
+    {% if transfer_targets %}
+    <div data-transfer-ours>
+      {% if can_pass_on %}<label class="field"><span class="label">Paid here — owed to that hotel (₹)</span>
+        <input name="pass_on" inputmode="decimal" value="{% if stay.status != 'checked_in' or stay.check_in >= today %}{{ stay.amount_paid|amt }}{% else %}0{% endif %}" aria-label="Amount owed to the other hotel"></label>
+      {% endif %}
+      <p class="muted small">The owners and managers of both hotels get an alert{% if can_pass_on %}{% else %}, and what the guest paid here is noted as owed to that hotel{% endif %} (Transfers &amp; dues). The other hotel’s alert opens a new booking filled in for {{ stay.guest.name }}.</p>
+    </div>
+    {% endif %}
+    <div><button class="btn btn-primary btn-sm">Confirm transfer</button></div>
   </form>
 </details>
+<script>
+(function () {
+  var f = document.querySelector("[data-transfer]"); if (!f) return;
+  var to = f.querySelector("[data-transfer-to]"), other = f.querySelector("[data-transfer-other]"), ours = f.querySelector("[data-transfer-ours]");
+  var sync = function () {
+    var out = to.value === "other";
+    other.hidden = !out; other.querySelector("input").required = out;
+    if (ours) ours.hidden = out;
+    f.dataset.confirm = "Transfer {{ stay.guest.name|escapejs }} to " + (out ? "another hotel" : to.options[to.selectedIndex].text) + "? {{ stay.room|escapejs }} becomes free.";
+  };
+  to.addEventListener("change", sync); sync();
+})();
+</script>
 {% endif %}

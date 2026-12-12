@@ -1,0 +1,1 @@
+{% if d.kind == 'payment' %}{% if d.creditor_id == item.pk %}We paid {{ d.debtor.name }}{% else %}{{ d.creditor.name }} paid us{% endif %}{% elif d.debtor_id == item.pk %}We owe {{ d.creditor.name }}{% else %}{{ d.debtor.name }} owes us{% endif %}

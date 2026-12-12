@@ -178,3 +178,12 @@ button,input,textarea{font:inherit;color:inherit}
 .c-check{width:28px;height:28px;flex:none;accent-color:#ff8cbe}
 .c-form:has(input[name=kind][value=declined]:checked) [data-linen],
 .c-form:has(input[name=kind][value=later]:checked) [data-linen]{display:none}
+
+/* the photo just taken: check it before saving */
+.c-photo-preview { display: flex; align-items: center; gap: 14px; margin: -4px 0 14px; }
+.c-photo-preview[hidden] { display: none; }
+.c-photo-preview .c-thumb, .c-shots .c-thumb { cursor: zoom-in; }
+.c-again { border: 1px solid rgba(255,255,255,.25); background: transparent; color: inherit; border-radius: 999px; padding: 10px 16px; font: inherit; font-weight: 700; }
+.c-zoom { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.94); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.c-zoom img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
+.c-zoom-remove { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: #e0605a; color: #fff; border: 0; border-radius: 999px; padding: 14px 28px; font: inherit; font-weight: 800; }

@@ -294,3 +294,41 @@ class MoneyAuth(models.Model):
     @property
     def ready(self) -> bool:
         return bool(self.secret and self.confirmed_at)
+
+
+class Due(models.Model):
+    """Money one property owes another (decided with the user, 2026-12-12): a guest transferred to another of our
+    properties after paying here (this one owes the other what the guest paid), an expense one paid for the other, or
+    anything else. Both properties see it on their "Transfers & dues" page; a payment between them is an entry the other
+    way round; once nothing is left between the two, Settle closes their open entries."""
+
+    class Kind(models.TextChoices):
+        TRANSFER = "transfer", "Guest transfer"
+        EXPENSE = "expense", "Expense paid for them"
+        PAYMENT = "payment", "Payment made"
+        OTHER = "other", "Other"
+
+    debtor = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="dues_owed", verbose_name="Owes")
+    creditor = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="dues_owed_to", verbose_name="To")
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    day = models.DateField()
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.OTHER)
+    reason = models.CharField(max_length=200, blank=True)
+    # A guest transfer: the stay it came from (in that property's own data)
+    stay_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    stay_id = models.PositiveIntegerField(null=True, blank=True)
+    added_at = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="+", help_text="Recorded at this property")
+    by = models.CharField(max_length=60, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+    settled_by = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        db_table = "cluster_dues"
+        ordering = ["-day", "-pk"]
+
+    def __str__(self):
+        return f"{self.debtor} owes {self.creditor} ₹{self.amount:,.0f}"
+
+    def stay_url(self) -> str:
+        return f"{self.stay_item.prefix}stays/{self.stay_id}/" if self.stay_item_id and self.stay_id else ""

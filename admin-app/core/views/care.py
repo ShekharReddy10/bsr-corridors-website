@@ -235,14 +235,15 @@ def room(request, pk):
         if reason not in REASONS:
             reason = "no" if kind == K.DECLINED else ""
         at = _when(request.POST.get("time", ""))
-        photo_id = ""
-        if request.FILES.get("photo"):
-            from .photos import store
-            photo_id = store(request, request.FILES["photo"], "cleaning", f"Room {r.number} cleaned {at:%Y-%m-%d %H%M}")[0]
         linen = kind == K.CLEANED and stay is not None and bool(request.POST.get("linen"))
-        Cleaning.objects.create(room=r, stay=stay, kind=kind, reason=reason, at=at, by_id=request.user.pk,
-                                by=_name(request.user)[:60], photo_id=photo_id, linen=linen,
-                                note=request.POST.get("note", "").strip()[:200])
+        c = Cleaning.objects.create(room=r, stay=stay, kind=kind, reason=reason, at=at, by_id=request.user.pk,
+                                    by=_name(request.user)[:60], linen=linen,
+                                    note=request.POST.get("note", "").strip()[:200])
+        if request.FILES.get("photo"):  # goes to Drive in the background: the caretaker doesn't wait
+            from .photos import store
+            store(request, request.FILES["photo"], "cleaning", f"Room {r.number} cleaned {at:%Y-%m-%d %H%M}",
+                  "core.Cleaning.photo_id",
+                  lambda file_id, *_: Cleaning.objects.filter(pk=c.pk).update(photo_id=file_id))
         if kind == K.CLEANED:
             Room.objects.filter(pk=r.pk).update(needs_cleaning=False)
         if linen:

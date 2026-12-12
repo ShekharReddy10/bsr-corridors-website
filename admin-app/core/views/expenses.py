@@ -75,13 +75,13 @@ def expense_form(request, pk=None):
     if request.method == "POST" and form.is_valid():
         saved = form.save()
         if upload := request.FILES.get("receipt"):
-            file_id, kind, _ = photos.store(request, upload, "receipts",
-                                            f"{saved.date:%Y-%m-%d} {saved.reason[:60]} — {saved.pk}")
-            if file_id:
+            def attach(file_id, kind, _name):
                 if saved.receipt_id:
                     gdrive.delete_file(saved.receipt_id)
                 saved.receipt_id, saved.receipt_kind = file_id, kind
                 saved.save(update_fields=["receipt_id", "receipt_kind"])
+            photos.store(request, upload, "receipts", f"{saved.date:%Y-%m-%d} {saved.reason[:60]} — {saved.pk}",
+                         "core.Expense.receipt_id", attach)
         AuditLog.record("expense", f"{'Updated' if obj else 'Added'} expense: {saved} — {saved.reason}")
         messages.success(request, f"Expense of ₹{saved.amount:,.0f} saved.")
         if "add_another" in request.POST:

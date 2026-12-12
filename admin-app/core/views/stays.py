@@ -13,6 +13,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from cluster.current import local
+from cluster.models import Item
 
 from ..db import atomic
 from .. import gdrive, invoice, checks, payments, services, whatsapp
@@ -189,11 +190,21 @@ def stay_form(request, pk=None):
         if not stay:
             room = Room.objects.filter(pk=request.GET.get("room") or 0).select_related("room_type").first()
             check_in = parse_date(request.GET.get("check_in") or "") or services.today()
-            initial = {"check_in": check_in, "check_out": check_in + timedelta(days=1), "num_guests": 1}
+            check_out = parse_date(request.GET.get("check_out") or "")
+            guests = request.GET.get("guests", "")
+            initial = {"check_in": check_in, "check_out": check_out if check_out and check_out > check_in
+                       else check_in + timedelta(days=1), "num_guests": int(guests) if guests.isdigit() and 0 < int(guests) < 20 else 1}
             if room:
                 initial["room"] = room
+            # A guest transferred here from another of our hotels (the alert's link): their details filled in
+            src = Item.objects.filter(code=request.GET.get("from", "")).first() if request.GET.get("from") else None
+            if src is not None:
+                initial["notes"] = f"Transferred from {src.name}"
         guest = stay.guest if stay else Guest.objects.filter(pk=request.GET.get("guest") or 0).first()
-        gform = GuestForm(instance=guest, prefix="g", require_contact=require_contact)
+        if guest is None and not stay and request.GET.get("phone"):
+            guest = Guest.objects.filter(phone_key=Guest.key_for(request.GET["phone"])).first()  # been here before
+        g_initial = {} if guest else {k: request.GET[k][:120] for k in ("name", "phone") if request.GET.get(k)}
+        gform = GuestForm(instance=guest, initial=g_initial, prefix="g", require_contact=require_contact)
         sform = StayForm(instance=stay, initial=initial, prefix="s")
         others = other_guests_formset(stay or Stay())
     # Rates per room (from its type) — the page fills in the total of a new booking: nights × rate (+ extra guests)
@@ -286,6 +297,8 @@ def stay_detail(request, pk):
         "collector": request.user.first_name if request.user.first_name in services.host_names() else stay.host,
         "shorten_form": ShortenForm(initial={"new_check_out": services.today()}),
         "today": services.today(),
+        "transfer_targets": _transfer_targets(request) if stay.is_active else [],
+        "can_pass_on": _money_visible(request),
         "swap_with": list(services.swap_candidates(stay)),
         "pay_ready": payments.configured(),
         "pay_requests": list(stay.payment_requests.all()[:5]),
@@ -439,14 +452,15 @@ def stay_action(request, pk, action):
             services.undo_check_in(stay)
             messages.success(request, "Check-in undone. The stay is upcoming again.")
         elif action == "transfer":
-            room = stay.room
-            services.transfer_out(stay, request.POST.get("hotel", ""), request.POST.get("reason", ""))
-            invoice.remove_from_drive(stay)
-            messages.success(request, f"{stay.guest.name} transferred to {stay.transferred_to}. {room} is free again.")
+            _transfer(request, stay)
         elif action == "undo-cancel":
             was = "Transferred" if stay.status == Stay.Status.TRANSFERRED else "Cancelled"
+            if stay.transfer_item:  # to one of our hotels: what it was owed for this guest goes too (unless settled)
+                from cluster.models import Due
+                Due.objects.filter(stay_item=request.item, stay_id=stay.pk, kind=Due.Kind.TRANSFER,
+                                   settled_at__isnull=True).delete()
             stay.status = Stay.Status.UPCOMING
-            stay.transferred_to = stay.transfer_reason = ""
+            stay.transferred_to = stay.transfer_reason = stay.transfer_item = ""
             services.save_stay(stay, action="restore", summary=f"{was} stay restored")
             messages.success(request, "Stay restored.")
         elif action == "form-c":
@@ -570,6 +584,61 @@ def reveal_id(request, pk):
         raise Http404
     AuditLog.record("reveal_id", f"Viewed full {field.replace('_', ' ')} of {stay.guest.name}", stay)
     return HttpResponse(f'<span class="id-full">{escape(getattr(stay.guest, field))}</span>')
+
+
+def _transfer_targets(request) -> list:
+    from cluster import dues
+    return dues.transfer_targets(request.item) if getattr(request, "item", None) is not None else []
+
+
+def _money_visible(request) -> bool:
+    from cluster import money
+    return "money" in getattr(request, "caps", set()) and money.unlocked(request)
+
+
+def _transfer(request, stay: Stay) -> None:
+    """Transfer the guest: to one of our other hotels (chosen from the list — same type only) or to a hotel outside the
+    group. To one of ours: what the guest paid here is owed to that hotel (Transfers & dues), and the owners and
+    managers of both hotels get an alert; the other hotel's opens a new booking filled in for the guest."""
+    from urllib.parse import urlencode
+    from cluster import dues, money
+    from cluster.models import Due
+    from tickets.services import tell_owners_and_managers
+    from ..middleware import user_name
+    here, code = request.item, request.POST.get("to", "other")
+    target = None
+    if code != "other":
+        target = next((i for i in dues.transfer_targets(here) if i.code == code), None)
+        if target is None:
+            raise ValueError("Choose one of our hotels from the list.")
+    room, guest, paid = stay.room, stay.guest, stay.amount_paid
+    whole = not (stay.status == Stay.Status.CHECKED_IN and stay.check_in < services.today())  # no nights stayed here
+    dates = stay.dates_label
+    check_in, check_out, guests = max(stay.check_in, services.today()), stay.check_out, stay.num_guests
+    services.transfer_out(stay, request.POST.get("hotel", ""), request.POST.get("reason", ""), item=target)
+    invoice.remove_from_drive(stay)
+    messages.success(request, f"{guest.name} transferred to {stay.transferred_to}. {room} is free again.")
+    if target is None:
+        return
+    who = user_name(request.user)
+    # Money: typed in by someone who can see it; otherwise what the guest paid here (nothing if nights were stayed —
+    # then it's added on Transfers & dues by hand)
+    if "money" in request.caps and money.unlocked(request) and "pass_on" in request.POST:
+        owed = _money_in(request.POST.get("pass_on"), 0)
+    else:
+        owed = paid if whole else 0
+    if owed > 0:
+        dues.add(debtor=here, creditor=target, amount=owed, kind=Due.Kind.TRANSFER,
+                 reason=f"Guest transfer: {guest.name} ({dates})", at=here, by=who, stay_item=here, stay_id=stay.pk)
+        AuditLog.record("dues", f"{here} owes {target} ₹{owed:,.0f} — guest transfer", stay=stay)
+        messages.info(request, f"₹{owed:,.0f} the guest paid here is noted as owed to {target.name} (Transfers & dues).")
+    why = f" · {stay.transfer_reason}" if stay.transfer_reason else ""
+    text = f"↪ {guest.name} transferred from {here.name} to {target.name} · {dates}{why}"
+    tell_owners_and_managers(here, request.user, text, f"{here.prefix}stays/{stay.pk}/")
+    book = urlencode({k: v for k, v in {
+        "name": guest.name[:40], "phone": guest.phone, "check_in": f"{check_in:%Y-%m-%d}",
+        "check_out": f"{check_out:%Y-%m-%d}" if check_out else "", "guests": guests, "from": here.code}.items() if v})
+    tell_owners_and_managers(target, request.user, text + " — tap to book them", f"{target.prefix}stays/new/?{book}")
 
 
 def _money_in(value, default):

@@ -41,6 +41,7 @@
       <a href="{% url 'pg_vacancy' %}" {% if url == 'pg_vacancy' %}aria-current="page"{% endif %}>Vacancies</a>
       {% if 'money' in caps %}<a href="{% url 'pg_revenue' %}" {% if url == 'pg_revenue' %}aria-current="page"{% endif %}>Money</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
+      {% if 'money' in caps %}<a href="{% url 'property_dues' %}" {% if url == 'property_dues' %}aria-current="page"{% endif %}>Transfers &amp; dues</a>{% endif %}
       <a href="{% url 'pg_messages' %}" {% if 'pg_message' in url %}aria-current="page"{% endif %}>WhatsApp</a>
       <a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>
       {% if user.is_superuser %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>{% endif %}
@@ -59,6 +60,7 @@
       {% if 'money' in caps %}<a href="{% url 'revenue' %}" {% if url == 'revenue' %}aria-current="page"{% endif %}>Revenue</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'day_close' %}" {% if url == 'day_close' %}aria-current="page"{% endif %}>Day close</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
+      {% if 'money' in caps %}<a href="{% url 'property_dues' %}" {% if url == 'property_dues' %}aria-current="page"{% endif %}>Transfers &amp; dues</a>{% endif %}
       <a href="{% url 'whatsapp' %}" {% if url == 'whatsapp' or 'wa_' in url %}aria-current="page"{% endif %}>WhatsApp</a>
       {% if 'export' in caps %}<a href="{% url 'export' %}" {% if url == 'export' %}aria-current="page"{% endif %}>Export</a>{% endif %}
       <a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>
@@ -139,6 +141,7 @@
         <a href="{% url 'pg_vacancy' %}">Vacancies</a>
         {% if 'money' in caps %}<a href="{% url 'pg_revenue' %}">Money</a>{% endif %}
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
+        {% if 'money' in caps %}<a href="{% url 'property_dues' %}">Transfers &amp; dues</a>{% endif %}
         <a href="{% url 'pg_messages' %}">WhatsApp messages</a>
         <a href="{% url 'backups' %}">Backups</a>
         {% if user.is_superuser %}<a href="{% url 'settings' %}">Settings &amp; log</a>{% endif %}
@@ -164,6 +167,7 @@
         <a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>
         {% if 'money' in caps %}<a href="{% url 'revenue' %}">Revenue</a>{% endif %}
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
+        {% if 'money' in caps %}<a href="{% url 'property_dues' %}">Transfers &amp; dues</a>{% endif %}
         <a href="{% url 'whatsapp' %}">WhatsApp messages</a>
         {% if 'export' in caps %}<a href="{% url 'export' %}">Export</a>{% endif %}
         <a href="{% url 'backups' %}">Backups</a>

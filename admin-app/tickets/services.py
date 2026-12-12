@@ -82,6 +82,19 @@ def tell_owners(item: Item, actor, text: str, url: str) -> int:
     return len(people)
 
 
+def tell_owners_and_managers(item: Item, actor, text: str, url: str) -> int:
+    """A guest transfer / money between properties: a notice to the property's owners, its managers (Manager role and
+    the person it's managed by) and the main admin — not the one who did it."""
+    U = get_user_model()
+    people = [u for u in U.objects.filter(is_active=True).filter(
+        Q(memberships__item=item, memberships__role__in=[Membership.Role.OWNER, Membership.Role.MANAGER])
+        | Q(pk=item.managed_by_id or 0) | Q(is_superuser=True)).distinct() if u != actor]
+    made = Notice.objects.bulk_create([Notice(user=u, item=item, url=url[:200], text=text[:200]) for u in people])
+    from . import push
+    push.send(made)
+    return len(people)
+
+
 def event(ticket: Ticket, actor, text: str) -> Note:
     return Note.objects.create(ticket=ticket, by=actor, text=text, event=True)
 

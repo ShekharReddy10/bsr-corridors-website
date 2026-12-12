@@ -20,21 +20,23 @@ from .revenue import revenue_unlocked
 log = logging.getLogger(__name__)
 
 
-def store(request, upload, kind: str, name: str) -> tuple[str, str, str]:
-    """Upload a photo, PDF, video or any other file to Drive. `name` is without its extension (added from what the
-    file really is). Returns (file ID, kind, file name), or ("", "", "") after telling the user what went wrong."""
+def store(request, upload, kind: str, name: str, target: str, attach) -> bool:
+    """Save a photo, PDF, video or any other file for Google Drive — in the background, so nobody waits for Drive.
+    `name` is without its extension (added from what the file really is). attach(file_id, kind, file_name) puts it
+    in its record (target "app.Model.field" names where): a "pending:<n>" ID until the background upload swaps in the
+    Drive one. False after telling the user what went wrong."""
+    if not gdrive.is_configured():
+        messages.error(request, "Files are kept in Google Drive, which isn’t connected yet (see Backups).")
+        return False
     try:
         f = files.prepare(upload)
-        full = f"{name}.{f.ext}"
-        return gdrive.upload_file(f.data, full, f.mime, kind), f.kind, full
     except files.BadFile as exc:
         messages.error(request, str(exc))
-    except gdrive.DriveNotConfigured:
-        messages.error(request, "Files are kept in Google Drive, which isn’t connected yet (see Backups).")
-    except Exception:
-        log.exception("File upload failed")
-        messages.error(request, f"Couldn’t save {upload.name} to Google Drive. Please try again.")
-    return "", "", ""
+        return False
+    full = f"{name}.{f.ext}"
+    attach(drivequeue.queue(f.data, f.mime, full, kind, target), f.kind, full)
+    drivequeue.schedule()
+    return True
 
 
 def save_id(request, upload, stay, person: str, name: str, sha: str, sent: bool = True, **extra) -> IdPhoto | None:

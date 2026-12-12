@@ -2,6 +2,26 @@
 (function () {
   "use strict";
 
+  // A photo just taken, full screen: tap anywhere to close; "Remove" when the page allows taking it out.
+  function showBig(src, onRemove) {
+    var box = document.createElement("div");
+    box.className = "c-zoom";
+    var img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    box.appendChild(img);
+    if (onRemove) {
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "c-zoom-remove";
+      rm.textContent = document.documentElement.lang === "hi" ? "हटाएँ" : "Remove";
+      rm.addEventListener("click", function (e) { e.stopPropagation(); onRemove(); box.remove(); });
+      box.appendChild(rm);
+    }
+    box.addEventListener("click", function () { box.remove(); });
+    document.body.appendChild(box);
+  }
+
   // ── One room: "Change" the time; the photo's name once taken ──
   var roomForm = document.querySelector("[data-care-room]");
   if (roomForm) {
@@ -19,9 +39,27 @@
     }
     var photo = roomForm.querySelector("[data-photo]");
     var photoName = roomForm.querySelector("[data-photo-name]");
+    var photoBox = roomForm.querySelector("[data-photo-preview]");
     if (photo && photoName) {
       photo.addEventListener("change", function () {
         photoName.textContent = photo.files.length ? "✓ " + photo.files[0].name : "";
+        if (!photoBox) { return; }
+        photoBox.innerHTML = "";
+        photoBox.hidden = !photo.files.length;
+        if (!photo.files.length) { return; }
+        // the photo just taken: tap to see it large; "Take again" if it's blurred or the wrong room
+        var img = document.createElement("img");
+        img.className = "c-thumb";
+        img.alt = "";
+        img.src = URL.createObjectURL(photo.files[0]);
+        img.addEventListener("click", function () { showBig(img.src); });
+        var again = document.createElement("button");
+        again.type = "button";
+        again.className = "c-again";
+        again.textContent = photoBox.dataset.again || "Take again";
+        again.addEventListener("click", function () { photo.value = ""; photo.dispatchEvent(new Event("change")); photo.click(); });
+        photoBox.appendChild(img);
+        photoBox.appendChild(again);
       });
     }
     roomForm.addEventListener("submit", function () {
@@ -43,6 +81,13 @@
     img.className = "c-thumb";
     img.alt = "";
     img.src = URL.createObjectURL(file);
+    img.addEventListener("click", function () {  // see it large; a wrong one can be taken out there
+      showBig(img.src, function () {
+        var i = Array.prototype.indexOf.call(shots.querySelectorAll(".c-thumb"), img);
+        if (i >= 0) { photos.splice(i, 1); }
+        img.remove();
+      });
+    });
     shots.appendChild(img);
   }
   if (shotsInput) {

@@ -182,6 +182,8 @@ class Stay(models.Model):
     # Guest sent to another hotel (e.g. booked non-AC, wanted AC and none was free).
     transferred_to = models.CharField("Transferred to (hotel)", max_length=120, blank=True)
     transfer_reason = models.CharField("Reason for transfer", max_length=200, blank=True)
+    # Transferred to another of our properties: its code (empty for a hotel outside the group)
+    transfer_item = models.CharField(max_length=12, blank=True, editable=False)
     form_c_filed = models.BooleanField("Form C filed", default=False)
     bill_company = models.CharField("Bill to company", max_length=120, blank=True,
                                     help_text="Corporate guest: the company name printed on the invoice")
@@ -428,6 +430,30 @@ class PendingFile(models.Model):
     class Meta:
         db_table = "pending_files"
         ordering = ["pk"]
+
+
+class PendingUpload(models.Model):
+    """Any other file — an expense receipt, a cleaning photo, a ticket's file, a PG resident's ID or agreement — checked
+    and saved here, waiting for the background upload to Google Drive (core/drivequeue.py), so nobody waits for Drive.
+    Until it's in Drive, the record it belongs to holds "pending:<this pk>" (target: app.Model.field); the file can be
+    viewed and deleted meanwhile."""
+
+    data = models.BinaryField()
+    mime = models.CharField(max_length=100)
+    name = models.CharField(max_length=200)
+    folder = models.CharField(max_length=20)  # receipts · cleaning · tickets · pg
+    target = models.CharField(max_length=80)
+    tries = models.PositiveSmallIntegerField(default=0)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "pending_uploads"
+        ordering = ["pk"]
+
+    @property
+    def placeholder(self) -> str:
+        return f"pending:{self.pk}"
 
 
 class StayIdPhoto(models.Model):
