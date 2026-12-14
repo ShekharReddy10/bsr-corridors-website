@@ -191,8 +191,17 @@ class Permission(models.Model):
     """Something a person may do at a property on top of their role (see money, see full ID numbers, delete, …).
     New ones are added as rows; the main admin gives them to people in Users & access."""
 
+    class Kind(models.TextChoices):
+        ACTION = "action", "What they may do"
+        PAGE = "page", "A page of the property (its side-menu item)"
+        GROUP = "group", "A page of the group (not of one property) — given to the person, not per property"
+
     code = models.SlugField(max_length=30, unique=True, help_text="What the app checks, e.g. money")
     name = models.CharField(max_length=60)
+    kind = models.CharField(max_length=6, choices=Kind.choices, default=Kind.ACTION)
+    # Group pages (kind "group"): who has them (the main admin always does).
+    users = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="group_permissions",
+                                   db_table="cluster_user_permissions")
     description = models.CharField(max_length=200, blank=True)
     owner_controlled = models.BooleanField(default=False, help_text="Once the property's owner has an authenticator, "
                                            "only its owners give this (on its Money access page)")

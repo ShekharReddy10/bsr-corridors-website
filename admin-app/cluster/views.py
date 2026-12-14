@@ -25,6 +25,20 @@ def admin_only(view):
     return wrapper
 
 
+def group_page(code: str):
+    """A group page (Overview, Config…): the main admin, or someone given its permission (Users & access)."""
+    def deco(view):
+        @wraps(view)
+        def wrapper(request, *args, **kwargs):
+            from .access import group_caps
+            if code not in group_caps(request.user):
+                messages.error(request, "You don't have access to that page — ask the main admin.")
+                return redirect("cluster_home")
+            return view(request, *args, **kwargs)
+        return wrapper
+    return deco
+
+
 def theme_list():
     return [(k, *v) for k, v in THEMES.items()]
 
@@ -438,7 +452,7 @@ def _last_backup(item):
         return None
 
 
-@admin_only
+@group_page("group_overview")
 def overview(request):
     """Each property's occupancy, vacancies, things needing attention, backups and space — no money (D6)."""
     from django.db.models import Count
@@ -471,7 +485,7 @@ def _digits(q: str) -> str:
     return "".join(c for c in q if c.isdigit())
 
 
-@admin_only
+@group_page("group_find")
 def search(request):
     """Find a guest or resident by phone (or name) in every property (S20)."""
     from core.models import Guest
@@ -532,7 +546,7 @@ def _search_item(item, q, digits, Guest) -> list[dict]:
     return out
 
 
-@admin_only
+@group_page("group_activity")
 def activity(request):
     from django.core.paginator import Paginator
     qs = Activity.objects.select_related("item")
@@ -551,7 +565,7 @@ def activity(request):
 # ── The archive database (admin): connect, move old records, read them back ──
 
 
-@admin_only
+@group_page("group_archive")
 def archive_page(request):
     from datetime import date as d_, timedelta as td
     from django.utils.dateparse import parse_date
@@ -596,7 +610,7 @@ def archive_page(request):
     })
 
 
-@admin_only
+@group_page("group_archive")
 def archive_person(request, rid):
     from django.http import Http404
     from . import archive
@@ -649,7 +663,7 @@ def archive_person(request, rid):
         money.reset_visible(token)
 
 
-@admin_only
+@group_page("group_config")
 def config_page(request):
     """Live settings (Properties → Config): defined in cluster/live_config.py with a type and a default; changed here,
     used at once — no release."""

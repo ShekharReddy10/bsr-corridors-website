@@ -33,39 +33,39 @@
     {% if item.kind != 'hotel' %}
     {% if 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-side" %}{% endif %}
     <nav>
-      <a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}>Today</a>
-      <a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' or url == 'pg_move_out' %}aria-current="page"{% endif %}>Residents</a>
-      <a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}>Floors &amp; rooms</a>
-      <a href="{% url 'pg_complaints' %}" {% if 'pg_complaint' in url %}aria-current="page"{% endif %}>Complaints{% if open_complaints %} <span class="nav-count">{{ open_complaints }}</span>{% endif %}</a>
-      <a href="{% url 'ticket_list' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_here %} <span class="nav-count">{{ my_tickets_here }}</span>{% endif %}</a>
-      <a href="{% url 'pg_vacancy' %}" {% if url == 'pg_vacancy' %}aria-current="page"{% endif %}>Vacancies</a>
+      {% if 'today' in caps %}<a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}>Today</a>{% endif %}
+      {% if 'residents' in caps %}<a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' or url == 'pg_move_out' %}aria-current="page"{% endif %}>Residents</a>{% endif %}
+      {% if 'floors' in caps %}<a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}>Floors &amp; rooms</a>{% endif %}
+      {% if 'complaints' in caps %}<a href="{% url 'pg_complaints' %}" {% if 'pg_complaint' in url %}aria-current="page"{% endif %}>Complaints{% if open_complaints %} <span class="nav-count">{{ open_complaints }}</span>{% endif %}</a>{% endif %}
+      {% if 'tickets' in caps %}<a href="{% url 'ticket_list' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_here %} <span class="nav-count">{{ my_tickets_here }}</span>{% endif %}</a>{% endif %}
+      {% if 'vacancies' in caps %}<a href="{% url 'pg_vacancy' %}" {% if url == 'pg_vacancy' %}aria-current="page"{% endif %}>Vacancies</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'pg_revenue' %}" {% if url == 'pg_revenue' %}aria-current="page"{% endif %}>Money</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'property_dues' %}" {% if url == 'property_dues' %}aria-current="page"{% endif %}>Transfers &amp; dues</a>{% endif %}
-      <a href="{% url 'pg_messages' %}" {% if 'pg_message' in url %}aria-current="page"{% endif %}>WhatsApp</a>
-      <a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>
-      {% if user.is_superuser %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>{% endif %}
+      {% if 'whatsapp' in caps %}<a href="{% url 'pg_messages' %}" {% if 'pg_message' in url %}aria-current="page"{% endif %}>WhatsApp</a>{% endif %}
+      {% if 'backups' in caps %}<a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>{% endif %}
+      {% if 'settings' in caps %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>{% endif %}
     </nav>
     {% else %}
     {% if 'money' in caps and url != 'money_unlock' %}{% include "partials/money_button.html" with where="money-side" %}{% endif %}
     <nav>
-      <a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}>Today</a>
-      <a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}>Calendar</a>
-      <a href="{% url 'upcoming' %}" {% if url == 'upcoming' %}aria-current="page"{% endif %}>Upcoming</a>
-      <a href="{% url 'stay_list' %}" {% if 'stay' in url %}aria-current="page"{% endif %}>Stays</a>
-      <a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}>Guests</a>
-      <a href="{% url 'rooms' %}" {% if 'room' in url and url != 'room_month' %}aria-current="page"{% endif %}>Rooms</a>
-      <a href="{% url 'housekeeping' %}" {% if 'housekeeping' in url %}aria-current="page"{% endif %}>Housekeeping</a>
-      <a href="{% url 'ticket_list' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_here %} <span class="nav-count">{{ my_tickets_here }}</span>{% endif %}</a>
+      {% if 'today' in caps %}<a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}>Today</a>{% endif %}
+      {% if 'calendar' in caps %}<a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}>Calendar</a>{% endif %}
+      {% if 'upcoming' in caps %}<a href="{% url 'upcoming' %}" {% if url == 'upcoming' %}aria-current="page"{% endif %}>Upcoming</a>{% endif %}
+      {% if 'stays' in caps %}<a href="{% url 'stay_list' %}" {% if 'stay' in url %}aria-current="page"{% endif %}>Stays</a>{% endif %}
+      {% if 'guests' in caps %}<a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}>Guests</a>{% endif %}
+      {% if 'rooms' in caps %}<a href="{% url 'rooms' %}" {% if 'room' in url and url != 'room_month' %}aria-current="page"{% endif %}>Rooms</a>{% endif %}
+      {% if 'housekeeping' in caps %}<a href="{% url 'housekeeping' %}" {% if 'housekeeping' in url %}aria-current="page"{% endif %}>Housekeeping</a>{% endif %}
+      {% if 'tickets' in caps %}<a href="{% url 'ticket_list' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_here %} <span class="nav-count">{{ my_tickets_here }}</span>{% endif %}</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'revenue' %}" {% if url == 'revenue' %}aria-current="page"{% endif %}>Revenue</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'day_close' %}" {% if url == 'day_close' %}aria-current="page"{% endif %}>Day close</a>{% endif %}
       {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}" {% if 'expense' in url %}aria-current="page"{% endif %}>Expenses</a>{% endif %}
       {% if 'money' in caps %}<a href="{% url 'property_dues' %}" {% if url == 'property_dues' %}aria-current="page"{% endif %}>Transfers &amp; dues</a>{% endif %}
-      <a href="{% url 'whatsapp' %}" {% if url == 'whatsapp' or 'wa_' in url %}aria-current="page"{% endif %}>WhatsApp</a>
+      {% if 'whatsapp' in caps %}<a href="{% url 'whatsapp' %}" {% if url == 'whatsapp' or 'wa_' in url %}aria-current="page"{% endif %}>WhatsApp</a>{% endif %}
       {% if 'export' in caps %}<a href="{% url 'export' %}" {% if url == 'export' %}aria-current="page"{% endif %}>Export</a>{% endif %}
-      <a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>
-      {% if user.is_superuser %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>
-      <a href="{% url 'testing' %}" {% if url == 'testing' %}aria-current="page"{% endif %}>Testing</a>{% endif %}
+      {% if 'backups' in caps %}<a href="{% url 'backups' %}" {% if url == 'backups' %}aria-current="page"{% endif %}>Backups</a>{% endif %}
+      {% if 'settings' in caps %}<a href="{% url 'settings' %}" {% if url == 'settings' %}aria-current="page"{% endif %}>Settings &amp; log</a>{% endif %}
+      {% if 'testing' in caps %}<a href="{% url 'testing' %}" {% if url == 'testing' %}aria-current="page"{% endif %}>Testing</a>{% endif %}
     </nav>
     {% endif %}
     <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">My name &amp; password</a><button class="btn btn-ghost">Sign out</button></form>
@@ -78,14 +78,12 @@
     <nav>
       <a href="{% url 'cluster_home' %}" {% if url == 'cluster_home' %}aria-current="page"{% endif %}>Properties</a>
       <a href="{% url 'all_tickets' %}" {% if 'ticket' in url %}aria-current="page"{% endif %}>Tickets{% if my_tickets_all %} <span class="nav-count">{{ my_tickets_all }}</span>{% endif %}</a>
-      {% if user.is_superuser %}
-      <a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}>Overview</a>
-      <a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}>Find a person</a>
-      <a href="{% url 'users' %}" {% if url == 'users' or url == 'user_detail' or url == 'roles' or url == 'role_edit' %}aria-current="page"{% endif %}>Users &amp; access</a>
-      <a href="{% url 'cluster_config' %}" {% if url == 'cluster_config' %}aria-current="page"{% endif %}>Config</a>
-      <a href="{% url 'cluster_archive' %}" {% if 'cluster_archive' in url %}aria-current="page"{% endif %}>Archive</a>
-      <a href="{% url 'cluster_activity' %}" {% if url == 'cluster_activity' %}aria-current="page"{% endif %}>Activity log</a>
-      {% endif %}
+      {% if 'group_overview' in group_caps %}<a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}>Overview</a>{% endif %}
+      {% if 'group_find' in group_caps %}<a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}>Find a person</a>{% endif %}
+      {% if 'group_users' in group_caps %}<a href="{% url 'users' %}" {% if url == 'users' or url == 'user_detail' or url == 'roles' or url == 'role_edit' %}aria-current="page"{% endif %}>Users &amp; access</a>{% endif %}
+      {% if 'group_config' in group_caps %}<a href="{% url 'cluster_config' %}" {% if url == 'cluster_config' %}aria-current="page"{% endif %}>Config</a>{% endif %}
+      {% if 'group_archive' in group_caps %}<a href="{% url 'cluster_archive' %}" {% if 'cluster_archive' in url %}aria-current="page"{% endif %}>Archive</a>{% endif %}
+      {% if 'group_activity' in group_caps %}<a href="{% url 'cluster_activity' %}" {% if url == 'cluster_activity' %}aria-current="page"{% endif %}>Activity log</a>{% endif %}
     </nav>
     <form method="post" action="{% url 'logout' %}" class="sidebar-logout">{% csrf_token %}<small class="muted">{{ user.get_full_name|default:user.username }}</small><a class="side-pass" href="{% url 'my_password' %}">My name &amp; password</a><button class="btn btn-ghost">Sign out</button></form>
   </aside>
@@ -114,7 +112,7 @@
       <div class="hdr-actions">
         {% if item and item.kind == 'hotel' %}<form class="hdr-search" action="{% url 'stay_list' %}" role="search"><input type="search" name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search guest or room" aria-label="Search guests, phone numbers, rooms, booking refs"></form>{% endif %}
         <a class="btn btn-outline hdr-btn" href="{% if item %}{% url 'ticket_new' %}{% else %}{% url 'all_ticket_new' %}{% endif %}"><span class="t-long">+ New ticket</span><span class="t-short">+ Ticket</span></a>
-        {% if item and 'work' in caps %}{% if item.kind == 'hotel' %}<a class="btn btn-primary hdr-btn" href="{% url 'stay_new' %}"><span class="t-long">+ New stay</span><span class="t-short">+ Stay</span></a>{% else %}<a class="btn btn-primary hdr-btn" href="{% url 'pg_home' %}#vacant">+ Move in</a>{% endif %}{% endif %}
+        {% if item and 'work' in caps %}{% if item.kind == 'hotel' %}{% if 'stays' in caps %}<a class="btn btn-primary hdr-btn" href="{% url 'stay_new' %}"><span class="t-long">+ New stay</span><span class="t-short">+ Stay</span></a>{% endif %}{% else %}<a class="btn btn-primary hdr-btn" href="{% url 'pg_home' %}#vacant">+ Move in</a>{% endif %}{% endif %}
       </div>
       {% endif %}
       {% block actions %}{% endblock %}
@@ -130,22 +128,22 @@
 
 {% if item and item.kind != 'hotel' %}
   <nav class="tabbar" aria-label="Main navigation">
-    <a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="home" %}Today</a>
-    <a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}><span class="ti">▦</span>{% include "partials/icon.html" with i="grid" %}Rooms</a>
-    {% if 'work' in caps %}<a href="{% url 'pg_home' %}#vacant" class="tab-new"><span class="ti">＋</span>{% include "partials/icon.html" with i="plus" %}Move in</a>{% endif %}
-    <a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' %}aria-current="page"{% endif %}><span class="ti">☺</span>{% include "partials/icon.html" with i="user" %}Residents</a>
+    {% if 'today' in caps %}<a href="{% url 'pg_home' %}" {% if url == 'pg_home' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="home" %}Today</a>{% endif %}
+    {% if 'floors' in caps %}<a href="{% url 'pg_setup' %}" {% if 'pg_setup' in url or url == 'pg_floor' or url == 'pg_room' or 'pg_bed' in url %}aria-current="page"{% endif %}><span class="ti">▦</span>{% include "partials/icon.html" with i="grid" %}Rooms</a>{% endif %}
+    {% if 'work' in caps and 'today' in caps %}<a href="{% url 'pg_home' %}#vacant" class="tab-new"><span class="ti">＋</span>{% include "partials/icon.html" with i="plus" %}Move in</a>{% endif %}
+    {% if 'residents' in caps %}<a href="{% url 'pg_residents' %}" {% if 'pg_resident' in url or url == 'pg_tenancy' %}aria-current="page"{% endif %}><span class="ti">☺</span>{% include "partials/icon.html" with i="user" %}Residents</a>{% endif %}
     <details class="tab-more">
       <summary><span class="ti">⋯</span>{% include "partials/icon.html" with i="more" %}More</summary>
       <div class="more-sheet">
-        <a href="{% url 'pg_complaints' %}">Complaints{% if open_complaints %} ({{ open_complaints }}){% endif %}</a>
-        <a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>
-        <a href="{% url 'pg_vacancy' %}">Vacancies</a>
+        {% if 'complaints' in caps %}<a href="{% url 'pg_complaints' %}">Complaints{% if open_complaints %} ({{ open_complaints }}){% endif %}</a>{% endif %}
+        {% if 'tickets' in caps %}<a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>{% endif %}
+        {% if 'vacancies' in caps %}<a href="{% url 'pg_vacancy' %}">Vacancies</a>{% endif %}
         {% if 'money' in caps %}<a href="{% url 'pg_revenue' %}">Money</a>{% endif %}
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
         {% if 'money' in caps %}<a href="{% url 'property_dues' %}">Transfers &amp; dues</a>{% endif %}
-        <a href="{% url 'pg_messages' %}">WhatsApp messages</a>
-        <a href="{% url 'backups' %}">Backups</a>
-        {% if user.is_superuser %}<a href="{% url 'settings' %}">Settings &amp; log</a>{% endif %}
+        {% if 'whatsapp' in caps %}<a href="{% url 'pg_messages' %}">WhatsApp messages</a>{% endif %}
+        {% if 'backups' in caps %}<a href="{% url 'backups' %}">Backups</a>{% endif %}
+        {% if 'settings' in caps %}<a href="{% url 'settings' %}">Settings &amp; log</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
         <a href="{% url 'my_password' %}" class="sheet-full">My name &amp; password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
@@ -154,26 +152,26 @@
   </nav>
 {% elif item %}
   <nav class="tabbar" aria-label="Main navigation">
-    <a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="home" %}Today</a>
-    <a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}><span class="ti">▦</span>{% include "partials/icon.html" with i="calendar" %}Calendar</a>
-    {% if 'work' in caps %}<a href="{% url 'stay_new' %}" class="tab-new"><span class="ti">＋</span>{% include "partials/icon.html" with i="plus" %}New</a>{% else %}<a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}><span class="ti">☺</span>{% include "partials/icon.html" with i="user" %}Guests</a>{% endif %}
-    <a href="{% url 'stay_list' %}" {% if 'stay' in url and url != 'stay_new' %}aria-current="page"{% endif %}><span class="ti">☰</span>{% include "partials/icon.html" with i="list" %}Stays</a>
+    {% if 'today' in caps %}<a href="{% url 'dashboard' %}" {% if url == 'dashboard' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="home" %}Today</a>{% endif %}
+    {% if 'calendar' in caps %}<a href="{% url 'calendar' %}" {% if url == 'calendar' or url == 'room_month' %}aria-current="page"{% endif %}><span class="ti">▦</span>{% include "partials/icon.html" with i="calendar" %}Calendar</a>{% endif %}
+    {% if 'work' in caps and 'stays' in caps %}<a href="{% url 'stay_new' %}" class="tab-new"><span class="ti">＋</span>{% include "partials/icon.html" with i="plus" %}New</a>{% elif 'guests' in caps %}<a href="{% url 'guest_list' %}" {% if 'guest' in url %}aria-current="page"{% endif %}><span class="ti">☺</span>{% include "partials/icon.html" with i="user" %}Guests</a>{% endif %}
+    {% if 'stays' in caps %}<a href="{% url 'stay_list' %}" {% if 'stay' in url and url != 'stay_new' %}aria-current="page"{% endif %}><span class="ti">☰</span>{% include "partials/icon.html" with i="list" %}Stays</a>{% endif %}
     <details class="tab-more">
       <summary><span class="ti">⋯</span>{% include "partials/icon.html" with i="more" %}More</summary>
       <div class="more-sheet">
-        <a href="{% url 'upcoming' %}">Upcoming bookings</a>
-        <a href="{% url 'guest_list' %}">Guests (search by phone)</a>
-        <a href="{% url 'rooms' %}">Rooms</a>
-        <a href="{% url 'housekeeping' %}">Housekeeping</a>
-        <a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>
+        {% if 'upcoming' in caps %}<a href="{% url 'upcoming' %}">Upcoming bookings</a>{% endif %}
+        {% if 'guests' in caps %}<a href="{% url 'guest_list' %}">Guests (search by phone)</a>{% endif %}
+        {% if 'rooms' in caps %}<a href="{% url 'rooms' %}">Rooms</a>{% endif %}
+        {% if 'housekeeping' in caps %}<a href="{% url 'housekeeping' %}">Housekeeping</a>{% endif %}
+        {% if 'tickets' in caps %}<a href="{% url 'ticket_list' %}">Tickets{% if my_tickets_here %} ({{ my_tickets_here }}){% endif %}</a>{% endif %}
         {% if 'money' in caps %}<a href="{% url 'revenue' %}">Revenue</a>{% endif %}
         {% if 'expenses' in caps %}<a href="{% url 'expense_list' %}">Expenses</a>{% endif %}
         {% if 'money' in caps %}<a href="{% url 'property_dues' %}">Transfers &amp; dues</a>{% endif %}
-        <a href="{% url 'whatsapp' %}">WhatsApp messages</a>
+        {% if 'whatsapp' in caps %}<a href="{% url 'whatsapp' %}">WhatsApp messages</a>{% endif %}
         {% if 'export' in caps %}<a href="{% url 'export' %}">Export</a>{% endif %}
-        <a href="{% url 'backups' %}">Backups</a>
-        {% if user.is_superuser %}<a href="{% url 'settings' %}">Settings &amp; log</a>
-        <a href="{% url 'testing' %}">Testing</a>{% endif %}
+        {% if 'backups' in caps %}<a href="{% url 'backups' %}">Backups</a>{% endif %}
+        {% if 'settings' in caps %}<a href="{% url 'settings' %}">Settings &amp; log</a>{% endif %}
+        {% if 'testing' in caps %}<a href="{% url 'testing' %}">Testing</a>{% endif %}
         {% if user.is_superuser or my_items|length > 1 %}<a href="{% url 'cluster_home' %}?all">{{ CLUSTER_NAME }}</a>{% endif %}
         <a href="{% url 'my_password' %}" class="sheet-full">My name &amp; password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>
@@ -183,17 +181,17 @@
 {% else %}
   <nav class="tabbar tabbar-cluster" aria-label="Main navigation">
     <a href="{% url 'cluster_home' %}" {% if url == 'cluster_home' %}aria-current="page"{% endif %}><span class="ti">▣</span>{% include "partials/icon.html" with i="building" %}Properties</a>
-    {% if user.is_superuser %}
-    <a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="chart" %}Overview</a>
-    <a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}><span class="ti">⌕</span>{% include "partials/icon.html" with i="search" %}Find</a>
+    {% if group_caps %}
+    {% if 'group_overview' in group_caps %}<a href="{% url 'cluster_overview' %}" {% if url == 'cluster_overview' %}aria-current="page"{% endif %}><span class="ti">◉</span>{% include "partials/icon.html" with i="chart" %}Overview</a>{% endif %}
+    {% if 'group_find' in group_caps %}<a href="{% url 'cluster_search' %}" {% if url == 'cluster_search' %}aria-current="page"{% endif %}><span class="ti">⌕</span>{% include "partials/icon.html" with i="search" %}Find</a>{% endif %}
     <details class="tab-more">
       <summary><span class="ti">⋯</span>{% include "partials/icon.html" with i="more" %}More</summary>
       <div class="more-sheet">
-        <a href="{% url 'users' %}">Users &amp; access</a>
-        <a href="{% url 'cluster_config' %}">Config</a>
+        {% if 'group_users' in group_caps %}<a href="{% url 'users' %}">Users &amp; access</a>{% endif %}
+        {% if 'group_config' in group_caps %}<a href="{% url 'cluster_config' %}">Config</a>{% endif %}
         <a href="{% url 'all_tickets' %}">Tickets</a>
-        <a href="{% url 'cluster_archive' %}">Archive</a>
-        <a href="{% url 'cluster_activity' %}">Activity log</a>
+        {% if 'group_archive' in group_caps %}<a href="{% url 'cluster_archive' %}">Archive</a>{% endif %}
+        {% if 'group_activity' in group_caps %}<a href="{% url 'cluster_activity' %}">Activity log</a>{% endif %}
         <a href="{% url 'my_password' %}">My name &amp; password</a>
         <a href="{% url 'my_password' %}" class="sheet-full">My name &amp; password</a>
         <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>

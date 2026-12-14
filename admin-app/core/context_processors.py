@@ -64,11 +64,16 @@ def app(request):
         from tickets.views import popup_tickets
         return popup_tickets(request)
 
+    @cache
+    def group_caps():  # group pages the person may open (Overview, Config, Users & access…)
+        from cluster.access import group_caps as caps_of
+        return caps_of(request.user)
+
     back_to = None  # group pages (tickets, updates): back to the property page you came from
     if item is None and request.user.is_authenticated and hasattr(request, "session"):
         back_to = request.session.get("back_to")
     return {"back_to": back_to, "ticket_unread": ticket_unread, "my_tickets_here": my_tickets_here, "my_tickets_all": my_tickets_all,
             "ticket_popup": ticket_popup, "item_logo": logo_url(item), "money_until": money_until,"HOTEL_NAME": hotel_name(), "wa_welcome": wa_welcome, "wa_departure": wa_departure,
             "open_complaints": open_complaints if item is not None and item.kind != "hotel" else 0,
-            "wa_buttons": wa_buttons, "item": item, "caps": getattr(request, "caps", set()),
+            "wa_buttons": wa_buttons, "item": item, "caps": getattr(request, "caps", set()), "group_caps": group_caps,
             "theme": item.colors if item else None, "my_items": my_items, "CLUSTER_NAME": settings.CLUSTER_NAME}

@@ -2634,7 +2634,7 @@ class PermissionTableTests(TestCase):
     def test_a_new_permission_is_just_a_row(self):
         from cluster import access
         from cluster.models import Permission
-        self.assertEqual(list(Permission.objects.values_list("code", flat=True)),
+        self.assertEqual(list(Permission.objects.filter(kind="action").values_list("code", flat=True)),
                          ["view", "work", "pay", "clean", "manage", "expenses", "export", "ids", "delete", "money"])
         Permission.objects.create(code="reports", name="See reports", description="Monthly reports", sort_order=11)
         self.client.force_login(self.admin)
@@ -2652,14 +2652,14 @@ class PermissionTableTests(TestCase):
         self.assertEqual(self.m.perms(), set())
 
     def test_a_permission_works_without_a_role(self):
-        """Given only "Open the property", with no role: they can look, not change anything."""
+        """Given only the Stays page, with no role: they can look at stays, not change anything."""
         from cluster.models import Membership
         self.client.force_login(self.admin)
         url = f"/properties/users/{self.desk.pk}/"
         self.client.post(url, {"action": "access", f"role-{self.bsr.pk}": "none",
-                               "perms": [f"{self.bsr.pk}:view"]})
+                               "perms": [f"{self.bsr.pk}:stays"]})
         m = Membership.objects.get(user=self.desk, item=self.bsr)
-        self.assertEqual((m.role, m.own_perms()), ("", {"view"}))  # access with no role
+        self.assertEqual((m.role, m.own_perms()), ("", {"stays"}))  # access with no role
         self.client.force_login(self.desk)
         self.assertEqual(self.client.get("/stays/").status_code, 200)
         self.assertEqual(self.client.post("/stays/new/", {}).status_code, 403)  # no "daily work"
@@ -2673,12 +2673,13 @@ class PermissionTableTests(TestCase):
         from cluster.models import Activity, Membership, Role
         self.client.force_login(self.admin)
         desk = Role.objects.get(code="desk")
-        self.assertEqual(set(desk.permissions.values_list("code", flat=True)), {"view", "work", "pay", "clean"})
+        had = set(desk.permissions.values_list("code", flat=True))
+        self.assertTrue({"view", "work", "pay", "clean", "today", "stays", "calendar"} <= had)
+        self.assertFalse({"export", "settings", "testing", "money"} & had)
         self.assertNotIn("export", access.caps(self.desk, self.m))
         self.client.post(f"/properties/users/roles/{desk.pk}/", {"name": "Front desk",
-                                                                 "perms": ["view", "work", "pay", "clean", "export", "money"]})
-        self.assertEqual(set(desk.permissions.values_list("code", flat=True)),
-                         {"view", "work", "pay", "clean", "export"})  # money: never by a role
+                                                                 "perms": [*had, "export", "money", "group_config"]})
+        self.assertEqual(set(desk.permissions.values_list("code", flat=True)), had | {"export"})  # never money / group
         self.m.refresh_from_db()
         self.assertIn("export", access.caps(self.desk, self.m))
         self.assertTrue(Activity.objects.filter(summary__contains="Role “Front desk” (was Front desk / Host)").exists())
@@ -2705,11 +2706,65 @@ class PermissionTableTests(TestCase):
         self.m.refresh_from_db()
         self.assertEqual(self.m.role, "desk")
 
-    def test_only_the_main_admin_opens_users_roles_and_config(self):
+    def test_only_people_given_a_group_page_open_it(self):
+        from cluster.models import Permission
         self.client.force_login(self.desk)
         for url in ("/properties/users/", f"/properties/users/{self.desk.pk}/", "/properties/users/roles/",
-                    "/properties/config/"):
+                    "/properties/config/", "/properties/overview/", "/properties/activity/"):
             self.assertRedirects(self.client.get(url), "/properties/", fetch_redirect_response=False)
+        self.assertNotContains(self.client.get("/properties/?all"), 'href="/properties/config/"')
+        # The main admin gives them Config: it's in their menu and opens; the rest still doesn't.
+        self.client.force_login(self.admin)
+        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "desk",
+                                                               "group": ["group_config"]})
+        self.assertEqual(list(self.desk.group_permissions.values_list("code", flat=True)), ["group_config"])
+        self.client.force_login(self.desk)
+        self.assertContains(self.client.get("/properties/?all"), 'href="/properties/config/"')
+        self.assertEqual(self.client.get("/properties/config/").status_code, 200)
+        self.assertEqual(self.client.get("/properties/overview/").status_code, 302)
+        self.assertTrue(Permission.objects.filter(kind="group").count() >= 6)
+
+    def test_someone_given_users_and_access_cant_take_over(self):
+        from cluster.models import Permission
+        Permission.objects.get(code="group_users").users.add(self.desk)
+        self.client.force_login(self.desk)
+        self.assertEqual(self.client.get("/properties/users/").status_code, 200)
+        # Not the main admin's login…
+        self.client.post(f"/properties/users/{self.admin.pk}/", {"action": "reset", "password": "taken-over-pass-1",
+                                                                 "confirm": "taken-over-pass-1"})
+        self.client.post(f"/properties/users/{self.admin.pk}/", {"action": "toggle"})
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.check_password("boss-password-1") and self.admin.is_active)
+        # …not their own access, and no group pages.
+        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "owner",
+                                                               "group": ["group_config"]})
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.role, "desk")
+        other = get_user_model().objects.create_user("other", password="other-password-1")
+        self.client.post(f"/properties/users/{other.pk}/", {"action": "access", f"role-{self.bsr.pk}": "viewer",
+                                                           "group": ["group_users"]})
+        self.assertEqual(other.memberships.get().role, "viewer")  # property access: yes
+        self.assertFalse(other.group_permissions.exists())  # group pages: only the main admin gives them
+
+    def test_each_menu_page_is_a_permission(self):
+        """Take the Calendar page out of a role: gone from the menu and closed; give it back to one person."""
+        from cluster.models import Role
+        desk = Role.objects.get(code="desk")
+        desk.permissions.remove(*desk.permissions.filter(code="calendar"))
+        self.client.force_login(self.desk)
+        today = self.client.get("/").content.decode()
+        self.assertNotIn('href="/calendar/"', today)
+        self.assertIn('href="/stays/"', today)
+        self.assertEqual(self.client.get("/calendar/").status_code, 403)
+        self.m.grant("calendar")
+        self.assertEqual(self.client.get("/calendar/").status_code, 200)
+        # Without Today, the property opens on the first menu page they have.
+        desk.permissions.remove(*desk.permissions.filter(code="today"))
+        self.assertRedirects(self.client.get("/"), "/calendar/", fetch_redirect_response=False)
+        # Settings & log: no role has it; given on purpose, it opens.
+        self.assertEqual(self.client.get("/settings/").status_code, 403)
+        self.m.grant("settings")
+        self.assertEqual(self.client.get("/settings/").status_code, 200)
 
     def test_money_closes_after_6_hours_even_for_owners_and_button_only_for_money(self):
         import time

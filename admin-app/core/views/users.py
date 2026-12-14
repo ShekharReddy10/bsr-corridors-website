@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.shortcuts import get_object_or_404, redirect, render
 
 from cluster.models import Activity, Item, Membership, Permission, Role
+from cluster.views import group_page
 
 
 MIN_LENGTH = 10
@@ -43,7 +44,7 @@ def _role_label(m, names: dict | None = None) -> str:
     return (names or _role_names()).get(m.role, m.role)
 
 
-@admin_only
+@group_page("group_users")
 def users(request):
     """Every login, with where each can work; "Add a login" opens the new person's page to give access."""
     User = get_user_model()
@@ -79,7 +80,7 @@ def users(request):
                                                   "role_count": Role.objects.count()})
 
 
-@admin_only
+@group_page("group_users")
 def user_detail(request, pk):
     """One person: their details, the properties they can open with their role there, the permissions given to
     them (on top of the role — or with no role at all). A picker like Django admin's."""
@@ -89,6 +90,12 @@ def user_detail(request, pk):
     by = _name(request.user)
     if request.method == "POST":
         action = request.POST.get("action")
+        if u.is_superuser and not request.user.is_superuser:
+            messages.error(request, "Only the main admin can change the main admin’s login.")
+            return redirect("user_detail", pk=u.pk)
+        if action == "access" and u == request.user and not request.user.is_superuser:
+            messages.error(request, "You can’t change your own access — ask the main admin.")
+            return redirect("user_detail", pk=u.pk)
         if action == "details":
             name = " ".join(request.POST.get("first_name", "").split())[:150]
             email = request.POST.get("email", "").strip()[:254]
@@ -101,6 +108,8 @@ def user_detail(request, pk):
                 messages.success(request, "Details saved.")
         elif action == "access" and not u.is_superuser:
             _save_access(u, request.POST, by=by)
+            if request.user.is_superuser:
+                _save_group(u, request.POST.getlist("group"))
             messages.success(request, f"Access saved for {_name(u)}.")
         elif action in {"reset", "toggle"} and u != request.user:
             if action == "reset":
@@ -122,9 +131,11 @@ def user_detail(request, pk):
 
     items = list(Item.objects.order_by("archived", "sort_order", "name"))
     held = {m.item_id: m for m in Membership.objects.filter(user=u)}
-    perms = list(Permission.objects.all())
+    perms = list(Permission.objects.exclude(kind=Permission.Kind.GROUP))
     controlled = {i.pk for i in items if money.controlled(i)}
     roles = list(Role.objects.prefetch_related("permissions"))
+    mine = set(u.group_permissions.values_list("code", flat=True))
+    group = [(p, p.code in mine) for p in Permission.objects.filter(kind=Permission.Kind.GROUP)]
     gives = {r.code: [p.name for p in r.permissions.all()] for r in roles}
     rows, groups, fixed = [], [], []
     for i in items:
@@ -142,7 +153,8 @@ def user_detail(request, pk):
             options.append((f"{i.pk}:{p.code}", p.name, p.code in own))
         groups.append((i, options))
     return render(request, "cluster/user_detail.html", {
-        "u": u, "rows": rows, "roles": roles, "groups": groups, "fixed": fixed, "perms": perms,
+        "u": u, "rows": rows, "roles": roles, "groups": groups, "fixed": fixed, "perms": perms, "group": group,
+        "can_edit": request.user.is_superuser or (not u.is_superuser and u != request.user),
         "min_length": MIN_LENGTH})
 
 
@@ -166,7 +178,7 @@ def _save_access(user, data, by: str = "") -> None:
         pk, _, code = value.partition(":")
         if pk.isdigit():
             picked.setdefault(int(pk), set()).add(code)
-    perms = list(Permission.objects.all())
+    perms = list(Permission.objects.exclude(kind=Permission.Kind.GROUP))
     changes = []
     for item in Item.objects.all():
         choice = data.get(f"role-{item.pk}")
@@ -203,6 +215,19 @@ def _save_access(user, data, by: str = "") -> None:
         Activity.record("access", f"Access for {_name(user)} — {'; '.join(changes)}")
 
 
+def _save_group(user, picked: list[str]) -> None:
+    """The group pages (Overview, Config, Users & access…) given to the person — by the main admin only."""
+    before = set(user.group_permissions.values_list("code", flat=True))
+    wanted = Permission.objects.filter(kind=Permission.Kind.GROUP, code__in=picked)
+    after = set(wanted.values_list("code", flat=True))
+    if after != before:
+        for p in Permission.objects.filter(kind=Permission.Kind.GROUP):
+            (p.users.add if p.code in after else p.users.remove)(user)
+        names = dict(Permission.objects.filter(kind=Permission.Kind.GROUP).values_list("code", "name"))
+        listed = lambda codes: ", ".join(sorted(names[c] for c in codes)) or "none"  # noqa: E731
+        Activity.record("access", f"Group pages for {_name(user)}: {listed(before)} → {listed(after)}")
+
+
 def _new_code(name: str) -> str:
     """A code for a new role, from its name: "Night desk" → night_desk (unique, at most 12 characters)."""
     import re
@@ -214,7 +239,7 @@ def _new_code(name: str) -> str:
     return code
 
 
-@admin_only
+@group_page("group_users")
 def roles(request):
     """Roles: each a named set of permissions, given to a person at a property (Users & access → a person)."""
     if request.method == "POST":
@@ -239,7 +264,7 @@ def roles(request):
     return render(request, "cluster/roles.html", {"roles": rows})
 
 
-@admin_only
+@group_page("group_users")
 def role_edit(request, pk):
     r = get_object_or_404(Role, pk=pk)
     in_use = Membership.objects.filter(role=r.code).select_related("user", "item").order_by("item__name")
@@ -266,7 +291,8 @@ def role_edit(request, pk):
         before = (r.name, set(r.permissions.values_list("code", flat=True)))
         r.name, r.description = name, request.POST.get("description", "").strip()[:200]
         r.save()
-        r.permissions.set(Permission.objects.filter(owner_controlled=False, code__in=request.POST.getlist("perms")))
+        r.permissions.set(Permission.objects.filter(owner_controlled=False, code__in=request.POST.getlist("perms"))
+                          .exclude(kind=Permission.Kind.GROUP))
         after = (r.name, set(r.permissions.values_list("code", flat=True)))
         if after != before:
             was = f" (was {before[0]})" if before[0] != r.name else ""
@@ -276,7 +302,8 @@ def role_edit(request, pk):
     chosen = set(r.permissions.values_list("code", flat=True))
     return render(request, "cluster/role_edit.html", {
         "r": r, "in_use": in_use,
-        "perms": [(p, p.code in chosen) for p in Permission.objects.filter(owner_controlled=False)]})
+        "perms": [(p, p.code in chosen) for p in Permission.objects.filter(owner_controlled=False)
+                  .exclude(kind=Permission.Kind.GROUP)]})
 
 
 def my_password(request):

@@ -27,7 +27,7 @@ HOTEL_ONLY = {"dashboard", "confirm_check", "calendar", "room_month", "stay_list
 NO_CHECK = {"care_lang", "pg_pay_page", "pg_public_receipt", "login", "logout", "healthz", "backup_hook", "my_password", "guest_invoice", "pay_page", "short_link", "room_ical", "self_checkin", "self_checkin_file"}
 
 
-ADMIN_ONLY = {"settings", "testing"}  # Settings & log, Testing: the main admin only
+ADMIN_ONLY: set = set()  # Settings & log, Testing: now page permissions no role has (given only on purpose)
 CARETAKER_OK = {"cluster_home", "my_password"}  # property-less pages a caretaker may open
 
 
@@ -122,6 +122,10 @@ class ClusterMiddleware:
             return render(request, "cluster/no_access.html", {"item": request.item}, status=403)
         if name in ADMIN_ONLY and not request.user.is_superuser:  # main admin only — not owners or managers
             return render(request, "cluster/no_access.html", {"item": request.item, "page": True}, status=403)
+        if name in ("dashboard", "pg_home") and "today" not in request.caps and request.method == "GET":
+            first = access.first_page(request.caps, request.item.kind == Item.Kind.HOTEL)
+            if first and first != name:
+                return redirect(first)  # can't open Today: the first page of the menu they can open
         need = access.needed(request, match.url_name if match else "", view_kwargs)
         if "money" in need and "money" not in request.caps and request.method == "GET":
             from urllib.parse import quote

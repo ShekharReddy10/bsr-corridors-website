@@ -5,7 +5,7 @@
   <p class="muted">{{ u.username }}{% if u.is_superuser %} · main admin (everything at every property; money only where its owner gives it){% endif %}{% if not u.is_active %} · <span class="warn">switched off</span>{% endif %} · {% if u.last_login %}last signed in {{ u.last_login|date:"d-m-Y H:i" }}{% else %}never signed in{% endif %} · login made {{ u.date_joined|date:"d-m-Y" }}</p></div>
   <a class="btn btn-ghost" href="{% url 'users' %}">All users</a></div>
 
-<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="details">
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="details"><fieldset class="plain-fieldset"{% if u.is_superuser and not request.user.is_superuser %} disabled{% endif %}>
   <h2>Details</h2>
   <div class="form-grid">
     <div class="field"><label for="d-name">Name</label><input id="d-name" name="first_name" value="{{ u.get_full_name }}" required></div>
@@ -13,10 +13,11 @@
     <div class="field"><label>Username</label><input value="{{ u.username }}" disabled></div>
   </div>
   <div class="form-actions"><button class="btn btn-outline btn-sm">Save details</button></div>
-</form>
+</fieldset></form>
 
 {% if not u.is_superuser %}
-<form method="post" class="card access-form">{% csrf_token %}<input type="hidden" name="action" value="access">
+<form method="post" class="card access-form">{% csrf_token %}<input type="hidden" name="action" value="access"><fieldset class="plain-fieldset"{% if not can_edit %} disabled{% endif %}>
+  {% if not can_edit %}<p class="msg msg-info">You can’t change your own access — the main admin can.</p>{% endif %}
   <h2>Property access</h2>
   <p class="muted small">The properties they can open and their role there — a role is a set of permissions (<a href="{% url 'roles' %}">edit roles</a>). A permission given below works even with no role.</p>
   <div class="table-wrap"><table class="table access-table">
@@ -43,15 +44,25 @@
   </select>
   {% if fixed %}<p class="muted small">Given only by the property’s owner (its Money access page): {% for i, p, on in fixed %}<b>{{ i.name }} · {{ p.name }}</b> {% if on %}<span class="ok">✓ given</span>{% else %}— not given{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
 
+  <h3>Group pages <small class="muted">— not tied to one property</small></h3>
+  {% if request.user.is_superuser %}
+  <p class="muted small">Pages of the whole group they may open, on top of the properties above. <b>Users &amp; access</b> lets them give anyone access at any property — give it only to someone you trust.</p>
+  <select multiple name="group" size="6" data-dual="group pages" aria-label="Group pages">
+    {% for p, on in group %}<option value="{{ p.code }}" {% if on %}selected{% endif %} title="{{ p.description }}">{{ p.name }}</option>{% endfor %}
+  </select>
+  {% else %}
+  <p class="small">{% for p, on in group %}{% if on %}<span class="tag">{{ p.name }}</span> {% endif %}{% empty %}{% endfor %}<span class="muted">Only the main admin gives group pages.</span></p>
+  {% endif %}
+
   <div class="form-actions"><button class="btn btn-primary">Save access</button></div>
   <details class="role-help"><summary class="muted small">What each role and permission gives</summary>
     <ul class="small">{% for role in roles %}<li><b>{{ role.name }}</b>: {% for p in role.permissions.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</li>{% endfor %}</ul>
     <p class="muted small">Permissions: {% for p in perms %}<b>{{ p.name }}</b> — {{ p.description|lower }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>
   </details>
-</form>
+</fieldset></form>
 {% endif %}
 
-{% if u != request.user %}
+{% if u != request.user and not u.is_superuser or u != request.user and request.user.is_superuser %}
 <section class="card">
   <h2>Login</h2>
   <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="reset">

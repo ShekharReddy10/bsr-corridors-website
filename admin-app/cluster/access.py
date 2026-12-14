@@ -16,9 +16,59 @@ R = Membership.Role
 
 
 def all_caps() -> set:
-    """Everything the main admin may do (all but money)."""
+    """Everything the main admin may do at a property (all but money)."""
     from .models import Permission
-    return (set(Permission.objects.values_list("code", flat=True)) - {"money"}) | {"settings"}
+    return set(Permission.objects.exclude(kind=Permission.Kind.GROUP).values_list("code", flat=True)) - {"money"}
+
+
+# Side-menu pages: each is a permission (kind "page"); opening the page — or one of its own pages — needs it, in place
+# of "view". Changing anything there still needs the usual capability (work, pay, manage…). Pages the menu doesn't
+# list, and small helpers other pages use (guest lookup, free rooms…), only need "view".
+PAGES = {
+    "today": ["dashboard", "confirm_check", "pg_home"],
+    "calendar": ["calendar", "room_month"],
+    "upcoming": ["upcoming"],
+    "stays": ["stay_list", "stay_new", "stay_detail", "stay_edit", "stay_extend", "stay_shift", "stay_add_room",
+              "stay_reveal_id", "stay_whatsapp", "payment_delete", "stay_action", "stay_invoice", "stay_pay_link"],
+    "guests": ["guest_list", "guest_detail"],
+    "rooms": ["rooms", "roomtype_new", "roomtype_edit", "room_new", "room_edit", "room_log", "room_delete",
+              "room_blocks"],
+    "housekeeping": ["housekeeping", "housekeeping_told", "housekeeping_photo"],
+    "tickets": ["ticket_list", "ticket_new", "ticket_detail", "ticket_edit", "ticket_file"],
+    "whatsapp": ["whatsapp", "wa_in_house", "wa_template_new", "wa_template_edit", "wa_template_delete",
+                 "pg_messages", "pg_message_new", "pg_message_edit"],
+    "backups": ["backups"],
+    "settings": ["settings"],
+    "testing": ["testing"],
+    "residents": ["pg_residents", "pg_resident", "pg_tenancy", "pg_move_out", "pg_receipt", "pg_reveal_id"],
+    "floors": ["pg_setup", "pg_setup_new", "pg_setup_edit", "pg_floor", "pg_room", "pg_bed", "pg_bed_edit",
+               "pg_bed_action"],
+    "complaints": ["pg_complaints", "pg_complaint_new", "pg_complaint_action"],
+    "vacancies": ["pg_vacancy"],
+}
+PAGE_OF = {name: page for page, names in PAGES.items() for name in names}
+# Where someone lands when they can't open Today: the first page of the menu they can open.
+HOTEL_MENU = [("today", "dashboard"), ("calendar", "calendar"), ("upcoming", "upcoming"), ("stays", "stay_list"),
+              ("guests", "guest_list"), ("rooms", "rooms"), ("housekeeping", "housekeeping"),
+              ("tickets", "ticket_list"), ("whatsapp", "whatsapp"), ("backups", "backups")]
+PG_MENU = [("today", "pg_home"), ("residents", "pg_residents"), ("floors", "pg_setup"),
+           ("complaints", "pg_complaints"), ("tickets", "ticket_list"), ("vacancies", "pg_vacancy"),
+           ("whatsapp", "pg_messages"), ("backups", "backups")]
+
+
+def first_page(caps: set, hotel: bool) -> str | None:
+    return next((name for page, name in (HOTEL_MENU if hotel else PG_MENU) if page in caps), None)
+
+
+def group_caps(user) -> set:
+    """The group pages (Overview, Config, Users & access…) the person may open: the main admin all of them."""
+    from .models import Permission
+    if not user.is_authenticated:
+        return set()
+    qs = Permission.objects.filter(kind=Permission.Kind.GROUP)
+    if not user.is_superuser:
+        qs = qs.filter(users=user)
+    return set(qs.values_list("code", flat=True))
 
 _money = ["day_close", "revenue", "revenue_month", "revenue_overall", "revenue_month_share", "revenue_month_report", "revenue_lock",
           "settle", "revenue_password"]
@@ -82,17 +132,23 @@ def caps(user, membership: Membership | None) -> set:
 def needed(request, url_name: str, kwargs: dict) -> set:
     post = request.method not in ("GET", "HEAD", "OPTIONS")
     if url_name == "stay_action" and post:
-        return STAY_ACTIONS.get(kwargs.get("action", ""), {"work"})
+        return _page(url_name, STAY_ACTIONS.get(kwargs.get("action", ""), {"work"}))
     if url_name == "pg_tenancy_action" and post:
-        return PG_TENANCY_ACTIONS.get(kwargs.get("action", ""), {"work"})
+        return _page("pg_tenancy", PG_TENANCY_ACTIONS.get(kwargs.get("action", ""), {"work"}))
     if url_name == "pg_rent_action" and post:
-        return PG_RENT_ACTIONS.get(kwargs.get("action", ""), {"work"})
+        return _page("pg_tenancy", PG_RENT_ACTIONS.get(kwargs.get("action", ""), {"work"}))
     if url_name == "pg_file" and kwargs.get("what") == "id":
         return {"ids"}
     if url_name == "export" and post and request.POST.get("include_full_ids"):
         return {"export", "ids"}
     get_caps, post_caps = RULES.get(url_name, ({"view"}, {"work"}))
-    return post_caps if post else get_caps
+    return _page(url_name, post_caps if post else get_caps)
+
+
+def _page(url_name: str, need: set) -> set:
+    """A side-menu page (or one of its own pages): its page permission instead of "view"."""
+    page = PAGE_OF.get(url_name)
+    return (set(need) - {"view"}) | {page} if page else set(need)
 RULES["pg_complaint_new"] = ({"work"}, {"work"})  # complaints list / actions: anyone may look, "work" to change
 
 # Money: anyone may open these pages; the pages themselves check money access / ownership (cluster/money.py).

@@ -5,14 +5,14 @@
   <div><h1>{{ cluster_name }}</h1><p class="muted">{% if user.is_superuser %}All properties.{% else %}The properties you can open.{% endif %} Today at a glance — money is inside each property.</p></div>
   {% if user.is_superuser %}<a class="btn btn-primary" href="{% url 'item_new' %}">+ Add property</a>{% endif %}
 </div>
-{% if user.is_superuser %}
+{% if group_caps %}
 <form class="filters group-tools" method="get" action="{% url 'cluster_search' %}">
-  <input type="search" name="q" placeholder="Find a guest or resident by phone or name" aria-label="Find a person" inputmode="search">
-  <button class="btn btn-outline">Find</button>
-  <a class="btn btn-ghost" href="{% url 'cluster_overview' %}">Overview</a>
-  <a class="btn btn-ghost" href="{% url 'users' %}">Users &amp; access</a>
-  <a class="btn btn-ghost" href="{% url 'cluster_config' %}">Config</a>
-  <a class="btn btn-ghost" href="{% url 'cluster_activity' %}">Activity log</a>
+  {% if 'group_find' in group_caps %}<input type="search" name="q" placeholder="Find a guest or resident by phone or name" aria-label="Find a person" inputmode="search">
+  <button class="btn btn-outline">Find</button>{% endif %}
+  {% if 'group_overview' in group_caps %}<a class="btn btn-ghost" href="{% url 'cluster_overview' %}">Overview</a>{% endif %}
+  {% if 'group_users' in group_caps %}<a class="btn btn-ghost" href="{% url 'users' %}">Users &amp; access</a>{% endif %}
+  {% if 'group_config' in group_caps %}<a class="btn btn-ghost" href="{% url 'cluster_config' %}">Config</a>{% endif %}
+  {% if 'group_activity' in group_caps %}<a class="btn btn-ghost" href="{% url 'cluster_activity' %}">Activity log</a>{% endif %}
 </form>
 {% endif %}
 
