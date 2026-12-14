@@ -1,45 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Users & access{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Users &amp; access</h1><p class="muted">One login per person for all the properties. Choose which properties each person can open, and their role there. Money pages still ask for each property’s money password.</p></div><a class="btn btn-ghost" href="{% url 'cluster_home' %}">Back</a></div>
+<div class="page-head"><div><h1>Users &amp; access</h1><p class="muted">One login per person for all the properties. Open a person to choose the properties they can open, their role at each, and any permissions given on top — even with no role.</p></div>
+  <div class="head-actions"><a class="btn btn-outline" href="{% url 'teams' %}">Teams{% if team_count %} ({{ team_count }}){% endif %}</a><a class="btn btn-ghost" href="{% url 'cluster_home' %}">Back</a></div></div>
 
 <section class="card">
   <h2>Logins</h2>
-  {% for u in users %}
-  <div class="user-row{% if not u.is_active %} is-inactive{% endif %}">
-    <div><b>{{ u.get_full_name|default:u.username }}</b> <small class="muted">{{ u.username }}{% if u.is_superuser %} · main admin (all properties){% else %} · {{ u.access_count }} propert{{ u.access_count|pluralize:'y,ies' }}{% endif %}{% if not u.is_active %} · switched off{% endif %}{% if u.last_login %} · last signed in {{ u.last_login|date:"d-m-Y H:i" }}{% endif %}</small></div>
-    {% if u != request.user and not u.is_superuser %}
-    <details class="user-actions"><summary class="btn btn-ghost btn-sm">Manage</summary>
-      <form method="post" class="access-form">{% csrf_token %}<input type="hidden" name="action" value="access"><input type="hidden" name="user" value="{{ u.pk }}">
-        <h3>Where they can work</h3>
-        <div class="table-wrap"><table class="table access-table">
-          <thead><tr><th>Property</th><th>Role</th>{% for p in permissions %}<th title="{{ p.description }}">{{ p.name }}</th>{% endfor %}</tr></thead>
-          <tbody>
-          {% for i, m in u.access %}
-            <tr>
-              <td data-label="Property"><span class="swatch" style="--sw: {{ i.colors.0 }}; display: inline-block"></span> {{ i.name }} <small class="muted">{{ i.get_kind_display }}</small></td>
-              <td data-label="Role">{% if i.pk in controlled and m.role == 'owner' %}<b>Owner</b> <small class="muted">(set by the owners)</small>{% else %}<select name="role-{{ i.pk }}" aria-label="Role at {{ i.name }}">
-                <option value="">No access</option>
-                {% for value, label in roles %}{% if value != 'owner' or i.pk not in controlled %}<option value="{{ value }}" {% if m and m.role == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
-              </select>{% endif %}</td>
-              {% for p in permissions %}<td data-label="{{ p.name }}">{% if p.owner_controlled and i.pk in controlled %}{% if m and p.code in m.perms %}<span class="ok" title="Given by the owner">✓</span>{% else %}<span class="muted" title="Not given. Only the property’s owner can give this — on that property: Settings &amp; log → Who can see the money">— <small>(owner gives)</small></span>{% endif %}{% else %}<input type="checkbox" name="perm-{{ i.pk }}-{{ p.code }}" value="1" {% if m and p.code in m.perms %}checked{% endif %} aria-label="{{ p.name }} at {{ i.name }}">{% endif %}</td>{% endfor %}
-            </tr>
-          {% endfor %}
-          </tbody>
-        </table></div>
-        <p class="muted small">Owner / partner: everything in that property. Manager: daily work, rooms. Front desk: bookings, check-in/out, payments, messages. Accountant: payments, exports. View only: looks, changes nothing. Tick a permission to add it to the role at that property: {% for p in permissions %}<b>{{ p.name }}</b> — {{ p.description|lower }}{% if not forloop.last %}; {% endif %}{% endfor %}. Once a property’s owner has set up their authenticator, <b>money</b> and its owners are given only by the owner, on its Money access page (shown here as ✓ / —).</p>
-        <button class="btn btn-primary btn-sm">Save access</button>
-      </form>
-      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="reset"><input type="hidden" name="user" value="{{ u.pk }}">
-        <input type="password" name="password" placeholder="New password" minlength="{{ min_length }}" autocomplete="new-password" aria-label="New password">
-        <input type="password" name="confirm" placeholder="Repeat" minlength="{{ min_length }}" autocomplete="new-password" aria-label="Repeat new password">
-        <button class="btn btn-outline btn-sm">Set password</button></form>
-      <form method="post" class="inline-form" data-confirm="{% if u.is_active %}Switch off this login? They can’t sign in until it’s switched on again.{% else %}Switch this login back on?{% endif %}">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="user" value="{{ u.pk }}">
-        <button class="btn btn-ghost btn-sm">{% if u.is_active %}Switch off{% else %}Switch on{% endif %}</button></form>
-    </details>
-    {% endif %}
-  </div>
-  {% endfor %}
+  <div class="table-wrap"><table class="table users-table">
+    <thead><tr><th>Name</th><th>Properties &amp; role</th><th>Teams</th><th>Last signed in</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr class="{% if not u.is_active %}is-inactive{% endif %}">
+        <td data-label="Name"><a href="{% url 'user_detail' u.pk %}"><b>{{ u.get_full_name|default:u.username }}</b></a><br><small class="muted">{{ u.username }}{% if not u.is_active %} · <span class="warn">switched off</span>{% endif %}</small></td>
+        <td data-label="Properties">{% if u.is_superuser %}<span class="tag">Main admin — all properties</span>{% else %}{% for i, role in u.places %}<span class="tag"><span class="swatch" style="--sw: {{ i.colors.0 }}"></span>{{ i.name }} · {{ role }}</span> {% empty %}<span class="muted">No access yet</span>{% endfor %}{% endif %}</td>
+        <td data-label="Teams">{% for t in u.teams.all %}{{ t.name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">—</span>{% endfor %}</td>
+        <td data-label="Last signed in">{% if u.last_login %}{{ u.last_login|date:"d-m-Y H:i" }}{% else %}<span class="muted">never</span>{% endif %}</td>
+        <td><a class="btn btn-outline btn-sm" href="{% url 'user_detail' u.pk %}">Open</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
 </section>
 
 <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="add">
@@ -50,7 +30,7 @@
     <div class="field"><label for="u-pass">Password <small class="muted">(at least {{ min_length }} characters)</small></label><input id="u-pass" type="password" name="password" minlength="{{ min_length }}" autocomplete="new-password" required></div>
     <div class="field"><label for="u-confirm">Repeat password</label><input id="u-confirm" type="password" name="confirm" minlength="{{ min_length }}" autocomplete="new-password" required></div>
   </div>
-  <p class="muted small">A new login can’t open anything until you give it access under <b>Manage</b>. Use the same name as in each property’s Hosts list (e.g. Satish) — payments they record are then marked as collected by them.</p>
+  <p class="muted small">A new login can’t open anything until you give it access — its page opens next. Use the same name as in each property’s Hosts list (e.g. Satish) — payments they record are then marked as collected by them.</p>
   <div class="form-actions"><button class="btn btn-primary">Create login</button></div>
 </form>
 {% endblock %}

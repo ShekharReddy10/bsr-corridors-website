@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ u.get_full_name|default:u.username }} — Users & access{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ u.get_full_name|default:u.username }}</h1>
+  <p class="muted">{{ u.username }}{% if u.is_superuser %} · main admin (everything at every property; money only where its owner gives it){% endif %}{% if not u.is_active %} · <span class="warn">switched off</span>{% endif %} · {% if u.last_login %}last signed in {{ u.last_login|date:"d-m-Y H:i" }}{% else %}never signed in{% endif %} · login made {{ u.date_joined|date:"d-m-Y" }}</p></div>
+  <a class="btn btn-ghost" href="{% url 'users' %}">All users</a></div>
+
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="details">
+  <h2>Details</h2>
+  <div class="form-grid">
+    <div class="field"><label for="d-name">Name</label><input id="d-name" name="first_name" value="{{ u.get_full_name }}" required></div>
+    <div class="field"><label for="d-email">Email <small class="muted">(optional)</small></label><input id="d-email" type="email" name="email" value="{{ u.email }}"></div>
+    <div class="field"><label>Username</label><input value="{{ u.username }}" disabled></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-outline btn-sm">Save details</button></div>
+</form>
+
+{% if not u.is_superuser %}
+<form method="post" class="card access-form">{% csrf_token %}<input type="hidden" name="action" value="access">
+  <h2>Property access</h2>
+  <p class="muted small">The properties they can open and their role there. A permission given below works even with no role.</p>
+  <div class="table-wrap"><table class="table access-table">
+    <thead><tr><th>Property</th><th>Role</th><th>From their teams</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr{% if r.item.archived %} class="is-inactive"{% endif %}>
+        <td data-label="Property"><span class="prop-name"><span class="swatch" style="--sw: {{ r.item.colors.0 }}"></span><b>{{ r.item.name }}</b></span> <small class="muted">{{ r.item.code }} · {{ r.item.get_kind_display }}{% if r.item.archived %} · archived{% endif %}</small></td>
+        <td data-label="Role">{% if r.owner_locked %}<b>Owner</b> <small class="muted">(set by the owners)</small>{% else %}<select name="role-{{ r.item.pk }}" aria-label="Role at {{ r.item.name }}">
+          <option value="none" {% if r.choice == 'none' %}selected{% endif %}>No access</option>
+          <option value="only" {% if r.choice == 'only' %}selected{% endif %}>No role — only the permissions given</option>
+          {% for value, label in roles %}{% if value != 'owner' or not r.controlled %}<option value="{{ value }}" {% if r.choice == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+        </select>{% endif %}</td>
+        <td data-label="From teams">{% if r.team %}<small>{{ r.team|join:", " }}</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+
+  <h3>Permissions <small class="muted">— on top of the role</small></h3>
+  <p class="muted small">Pick the property and what they may do there, then <b>→</b>. Picking one at a property they have no access to gives them access with no role.</p>
+  <select multiple name="perms" size="12" data-dual="permissions" aria-label="Permissions">
+    {% for i, options in groups %}<optgroup label="{{ i.name }}">{% for value, name, on in options %}<option value="{{ value }}" {% if on %}selected{% endif %}>{{ i.name }} · {{ name }}</option>{% endfor %}</optgroup>{% endfor %}
+  </select>
+  {% if fixed %}<p class="muted small">Given only by the property’s owner (its Money access page): {% for i, p, on in fixed %}<b>{{ i.name }} · {{ p.name }}</b> {% if on %}<span class="ok">✓ given</span>{% else %}— not given{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+
+  <h3>Teams</h3>
+  {% if teams %}
+  <p class="muted small">A team’s permissions apply at every property they can open. <a href="{% url 'teams' %}">Manage teams</a></p>
+  <select multiple name="teams" size="6" data-dual="teams" aria-label="Teams">
+    {% for t in teams %}<option value="{{ t.pk }}" {% if t.pk in mine %}selected{% endif %}>{{ t.name }}{% if t.description %} — {{ t.description }}{% endif %}</option>{% endfor %}
+  </select>
+  {% else %}<p class="muted small">No teams yet. <a href="{% url 'teams' %}">Make one</a> to give the same permissions to several people at once.</p>{% endif %}
+
+  <div class="form-actions"><button class="btn btn-primary">Save access</button></div>
+  <details class="role-help"><summary class="muted small">What each role gives</summary>
+    <ul class="small">{% for label, caps in role_caps %}<li><b>{{ label }}</b>: {{ caps|default:"—" }}</li>{% endfor %}</ul>
+    <p class="muted small">Permissions: {% for p in perms %}<b>{{ p.name }}</b> — {{ p.description|lower }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>
+  </details>
+</form>
+{% endif %}
+
+{% if u != request.user %}
+<section class="card">
+  <h2>Login</h2>
+  <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="action" value="reset">
+    <input type="password" name="password" placeholder="New password" minlength="{{ min_length }}" autocomplete="new-password" aria-label="New password" required>
+    <input type="password" name="confirm" placeholder="Repeat" minlength="{{ min_length }}" autocomplete="new-password" aria-label="Repeat new password" required>
+    <button class="btn btn-outline btn-sm">Set password</button></form>
+  <form method="post" class="inline-form" data-confirm="{% if u.is_active %}Switch off this login? They can’t sign in until it’s switched on again.{% else %}Switch this login back on?{% endif %}">{% csrf_token %}<input type="hidden" name="action" value="toggle">
+    <button class="btn btn-ghost btn-sm">{% if u.is_active %}Switch off this login{% else %}Switch this login on{% endif %}</button></form>
+</section>
+{% endif %}
+{% endblock %}

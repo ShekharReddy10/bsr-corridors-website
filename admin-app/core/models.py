@@ -139,7 +139,7 @@ class Stay(models.Model):
         DAILY = "daily", "Daily"
         MONTHLY = "monthly", "Monthly (open-ended)"
 
-    class Source(models.TextChoices):
+    class Source(models.TextChoices):  # the built-in values; the choices offered are per property (Config → BOOKED_VIA)
         WALK_IN = "walk_in", "Walk-in"
         DIRECT = "direct", "Direct (call / WhatsApp)"
         AIRBNB = "airbnb", "Airbnb"
@@ -160,7 +160,8 @@ class Stay(models.Model):
     check_in = models.DateField()
     check_out = models.DateField(null=True, blank=True, help_text="Leave empty for monthly guests until they leave")
     num_guests = models.PositiveSmallIntegerField("Number of guests", default=1)
-    source = models.CharField("Booked via", max_length=20, choices=Source.choices, default=Source.WALK_IN, db_index=True)
+    # Booked via: the choices are per property, set on Properties → Config (BOOKED_VIA) — cluster/live_config.py
+    source = models.CharField("Booked via", max_length=20, default=Source.WALK_IN, db_index=True)
     source_ref = models.CharField("Booking reference", max_length=60, blank=True,
                                   help_text="e.g. Airbnb / Booking.com confirmation code")
     # A platform booking (Airbnb, …) extended directly with us: the nights from direct_from (the platform booking's
@@ -260,6 +261,10 @@ class Stay(models.Model):
         return self.total - (self.amount_paid or Decimal(0))
 
     DIRECT_SOURCES = ("walk_in", "direct")
+
+    def get_source_display(self) -> str:
+        from cluster.live_config import source_label
+        return source_label(self.source)
 
     @property
     def is_direct_booking(self) -> bool:

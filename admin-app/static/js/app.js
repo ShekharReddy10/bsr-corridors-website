@@ -96,7 +96,7 @@
 
   // Confirm before submitting forms marked data-confirm="…"
   document.addEventListener("submit", (e) => {
-    const msg = e.target.dataset && e.target.dataset.confirm;
+    const msg = (e.submitter && e.submitter.dataset.confirm) || (e.target.dataset && e.target.dataset.confirm);
     if (msg && !window.confirm(msg)) { e.preventDefault(); return; }
     // Check in / out: open the welcome / departure message in WhatsApp in the same tap, in the "whatsapp"
     // tab (reused for every message, so WhatsApp Web isn't opened twice), while the form still goes through.
@@ -1622,4 +1622,77 @@ document.addEventListener("submit", (e) => {
     if (!input.matches || !input.matches('input[type="file"]') || input.matches("[data-stage-input]")) return;
     render(input);
   });
+})();
+
+
+// Two-box pickers, like Django admin's: <select multiple data-dual> becomes "Available" (with a filter) → "Chosen".
+// The original select stays in the form (hidden) and keeps which options are picked; without JavaScript it's a plain
+// multiple-choice list.
+(function () {
+  const build = (select) => {
+    const box = document.createElement("div");
+    box.className = "dual";
+    box.innerHTML =
+      '<div class="dual-col"><div class="dual-head">Available</div><input type="search" class="dual-filter" placeholder="Filter" aria-label="Filter">' +
+      '<select multiple class="dual-from"></select><button type="button" class="btn btn-ghost btn-sm dual-all">Choose all ⇉</button></div>' +
+      '<div class="dual-mid"><button type="button" class="btn btn-outline btn-sm dual-add" title="Choose">→</button>' +
+      '<button type="button" class="btn btn-outline btn-sm dual-remove" title="Remove">←</button></div>' +
+      '<div class="dual-col"><div class="dual-head">Chosen <span class="dual-count"></span></div>' +
+      '<input class="dual-spacer" tabindex="-1" aria-hidden="true" disabled><select multiple class="dual-to"></select><button type="button" class="btn btn-ghost btn-sm dual-none">⇇ Remove all</button></div>';
+    const [from, to] = box.querySelectorAll("select");
+    const filter = box.querySelector(".dual-filter");
+    const size = Math.max(6, Math.min(14, Number(select.getAttribute("size")) || 10));
+    from.size = to.size = size;
+    from.setAttribute("aria-label", "Available — " + (select.getAttribute("aria-label") || ""));
+    to.setAttribute("aria-label", "Chosen — " + (select.getAttribute("aria-label") || ""));
+    const opts = () => Array.from(select.options);
+    const render = () => {
+      const q = filter.value.trim().toLowerCase();
+      [from, to].forEach((list) => list.replaceChildren());
+      const groups = new Map();
+      opts().forEach((o) => {
+        const target = o.selected ? to : from;
+        if (!o.selected && q && !o.text.toLowerCase().includes(q)) return;
+        let parent = target;
+        const g = o.parentElement.tagName === "OPTGROUP" ? o.parentElement.label : "";
+        if (g) {
+          const k = (o.selected ? "to:" : "from:") + g;
+          if (!groups.has(k)) {
+            const og = document.createElement("optgroup");
+            og.label = g;
+            target.append(og);
+            groups.set(k, og);
+          }
+          parent = groups.get(k);
+        }
+        const copy = new Option(o.text, o.value);
+        copy.title = o.title || o.text;
+        parent.append(copy);
+      });
+      box.querySelector(".dual-count").textContent = "(" + opts().filter((o) => o.selected).length + ")";
+    };
+    const move = (list, on) => {
+      const values = new Set(Array.from(list.selectedOptions).map((o) => o.value));
+      opts().forEach((o) => { if (values.has(o.value)) o.selected = on; });
+      render();
+    };
+    box.querySelector(".dual-add").addEventListener("click", () => move(from, true));
+    box.querySelector(".dual-remove").addEventListener("click", () => move(to, false));
+    from.addEventListener("dblclick", () => move(from, true));
+    to.addEventListener("dblclick", () => move(to, false));
+    box.querySelector(".dual-all").addEventListener("click", () => {
+      Array.from(from.options).forEach((o) => { o.selected = true; });
+      move(from, true);
+    });
+    box.querySelector(".dual-none").addEventListener("click", () => {
+      opts().forEach((o) => { o.selected = false; });
+      render();
+    });
+    filter.addEventListener("input", render);
+    filter.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+    select.hidden = true;
+    select.after(box);
+    render();
+  };
+  document.querySelectorAll("select[multiple][data-dual]").forEach(build);
 })();

@@ -622,7 +622,11 @@ def archive_person(request, rid):
     from django.utils.dateparse import parse_date
     if p["model"] == "core.guest":
         from core.models import Stay
-        labels = {**dict(Stay.Status.choices), **dict(Stay.Source.choices)}
+        from .live_config import source_label
+        labels = dict(Stay.Status.choices)
+        for c in p["children"]:
+            if c["fields"].get("source"):
+                labels.setdefault(c["fields"]["source"], source_label(c["fields"]["source"]))
     else:
         from pg.models import Tenancy
         labels = {**dict(Tenancy.Status.choices), **dict(Tenancy.Cycle.choices)}
@@ -643,3 +647,46 @@ def archive_person(request, rid):
         return render(request, "cluster/archive_person.html", {"p": p, "cluster_name": settings.CLUSTER_NAME})
     finally:
         money.reset_visible(token)
+
+
+@admin_only
+def config_page(request):
+    """Live settings (Properties → Config): defined in cluster/live_config.py with a type and a default; changed here,
+    used at once — no release."""
+    import json
+    from . import live_config
+    from .models import Config
+    errors, raw_values = {}, {}
+    if request.method == "POST":
+        key = request.POST.get("key", "")
+        if key in live_config.CONFIG:
+            by = request.user.get_full_name() or request.user.username
+            if request.POST.get("action") == "reset":
+                live_config.reset(key)
+                Activity.record("config", f"{key} set back to its default")
+                messages.success(request, f"{key} is back to its default.")
+                return redirect("cluster_config")
+            raw = request.POST.get("value")
+            value, problem = live_config.parse(key, raw)
+            if problem:
+                errors[key], raw_values[key] = problem, raw
+            else:
+                old = live_config.get(key)
+                live_config.save(key, value, by=by)
+                if value != old:
+                    Activity.record("config", f"{key}: {json.dumps(old, ensure_ascii=False)} → "
+                                              f"{json.dumps(value, ensure_ascii=False)}")
+                messages.success(request, f"{key} saved — in use now.")
+                return redirect("cluster_config")
+    stored = {c.key: c for c in Config.objects.all()}
+    rows = []
+    for key, s in live_config.CONFIG.items():
+        value = live_config.get(key)
+        as_text = (json.dumps(value, indent=2, ensure_ascii=False) if s.type in {"list", "dict"} else
+                   "" if s.type == "bool" else str(value))
+        text = raw_values.get(key, as_text)
+        rows.append({"key": key, "s": s, "value": value, "text": text, "lines": min(max(text.count("\n") + 2, 4), 30),
+                     "row": stored.get(key),
+                     "default": json.dumps(s.default, indent=2, ensure_ascii=False), "error": errors.get(key, "")})
+    codes = list(Item.objects.order_by("sort_order", "name").values_list("code", "name"))
+    return render(request, "cluster/config.html", {"rows": rows, "codes": codes}, status=400 if errors else 200)

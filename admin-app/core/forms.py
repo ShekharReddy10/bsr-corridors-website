@@ -132,6 +132,10 @@ class StayForm(forms.ModelForm):
         self.fields["host"].help_text = ("Required for online bookings (Airbnb, Booking.com, …) — shown under the "
                                          "guest’s name in the calendar")
         self.hosts = names
+        # Booked via: this property's list (Properties → Config), plus the stay's own value if since taken off it.
+        from cluster.live_config import source_choices
+        self.fields["source"] = forms.ChoiceField(label="Booked via", required=False,
+                                                  choices=source_choices(keep=self.instance.source or ""))
         self.fields["total_amount"].help_text = "Agreed price for the whole stay (monthly: rent added so far)"
         self.fields["check_out"].required = False
         # Only room and dates are essential; empty amounts count as ₹0, stay type defaults to Daily.

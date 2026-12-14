@@ -122,6 +122,7 @@ class Membership(models.Model):
     """Who may open which cluster item, with which role. The main admin (superuser) may open everything."""
 
     class Role(models.TextChoices):
+        NONE = "", "No role — only the permissions given"
         OWNER = "owner", "Owner / partner"
         MANAGER = "manager", "Manager"
         DESK = "desk", "Front desk / Host"
@@ -131,7 +132,7 @@ class Membership(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="memberships")
-    role = models.CharField(max_length=12, choices=Role.choices, default=Role.DESK)
+    role = models.CharField(max_length=12, choices=Role.choices, default=Role.DESK, blank=True)
 
     class Meta:
         db_table = "cluster_memberships"
@@ -140,11 +141,22 @@ class Membership(models.Model):
     def __str__(self):
         return f"{self.user} @ {self.item}: {self.get_role_display()}"
 
-    # Permissions (on top of the role): rows in the Grant table, one per permission given at this property.
+    # Permissions (on top of the role): rows in the Grant table, one per permission given at this property, plus
+    # those of the person's teams (a team's permissions apply at every property the person can open).
+
+    def own_perms(self) -> set[str]:
+        """Only the permissions given to the person here (not through a team)."""
+        return set(self.grants.values_list("permission__code", flat=True)) if self.pk else set()
+
+    def team_perms(self) -> set[str]:
+        if not self.pk:
+            return set()
+        return set(Permission.objects.filter(teams__members=self.user_id, owner_controlled=False)
+                   .values_list("code", flat=True))
 
     def perms(self) -> set[str]:
         if not hasattr(self, "_perm_cache"):
-            self._perm_cache = (set(self.grants.values_list("permission__code", flat=True)) if self.pk else set())
+            self._perm_cache = self.own_perms() | self.team_perms()
         return self._perm_cache
 
     def has(self, code: str) -> bool:
@@ -204,6 +216,42 @@ class Grant(models.Model):
         return f"{self.membership}: {self.permission}"
 
 
+class Team(models.Model):
+    """A named set of permissions (like a Django group), e.g. "Night desk": its members get these permissions at
+    every property they can open, on top of their role there. Owner-given permissions (money) can't be in a team."""
+
+    name = models.CharField(max_length=60, unique=True)
+    description = models.CharField(max_length=200, blank=True)
+    permissions = models.ManyToManyField(Permission, blank=True, related_name="teams", db_table="cluster_team_permissions")
+    members = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="teams",
+                                     db_table="cluster_team_members")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "cluster_teams"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Config(models.Model):
+    """A value of a live setting, changed by the main admin on the Config page (no release needed). Which settings
+    there are, their type and their default are in the code: cluster/live_config.py. No row: the default is used."""
+
+    key = models.CharField(max_length=60, unique=True)
+    value = models.JSONField()
+    updated_at = models.DateTimeField(auto_now=True)
+    updated_by = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        db_table = "cluster_config"
+        ordering = ["key"]
+
+    def __str__(self):
+        return self.key
+
+
 class Activity(models.Model):
     """The group's own log (§11): properties added or changed, logins, access and permissions. Each property's
     day-to-day log (stays, rent, rooms…) stays in that property (Settings & log)."""
@@ -223,7 +271,7 @@ class Activity(models.Model):
 
     ACTIONS = {
         "property": "Properties", "access": "Logins & access", "drive": "Google Drive", "database": "Database",
-        "money_password": "Money password", "archive": "Archive",
+        "money_password": "Money password", "archive": "Archive", "config": "Config",
     }
 
     def get_action_label(self) -> str:

@@ -2144,7 +2144,7 @@ class LoginTests(TestCase):
         self.assertEqual(other.get("/stays/").status_code, 403)
         from cluster.models import Item, Membership
         bsr = Item.objects.get(is_default=True)
-        self.client.post("/properties/users/", {"action": "access", "user": satish.pk, f"role-{bsr.pk}": "owner"})
+        self.client.post(f"/properties/users/{satish.pk}/", {"action": "access", f"role-{bsr.pk}": "owner"})
         self.assertEqual(Membership.objects.get(user=satish).role, "owner")
         # Settings & log is the main admin's only — even an owner can't open or change it.
         self.assertEqual(other.post("/settings/", {"action": "hosts", "hosts": "Shekhar, Mounika, Satish"}).status_code, 403)
@@ -2160,10 +2160,10 @@ class LoginTests(TestCase):
         satish.refresh_from_db()
         self.assertTrue(satish.check_password("satish-pass-2"))
         # Switch off; deploys no longer switch other logins off.
-        self.client.post("/properties/users/", {"action": "toggle", "user": satish.pk})
+        self.client.post(f"/properties/users/{satish.pk}/", {"action": "toggle"})
         satish.refresh_from_db()
         self.assertFalse(satish.is_active)
-        self.client.post("/properties/users/", {"action": "toggle", "user": satish.pk})
+        self.client.post(f"/properties/users/{satish.pk}/", {"action": "toggle"})
         with override_settings():
             import os
             from unittest import mock
@@ -2597,10 +2597,10 @@ class MoneyPrivacyTests(TestCase):
         self.client.post("/money/access/", {"action": "add-me"})
         self.assertFalse(Membership.objects.filter(user=self.admin, item=self.bsr).exists())
         # Users & access can't give money, nor touch the owner.
-        self.client.post("/properties/users/", {"action": "access", "user": owner.pk, f"role-{self.bsr.pk}": "desk"})
+        self.client.post(f"/properties/users/{owner.pk}/", {"action": "access", f"role-{self.bsr.pk}": "desk"})
         self.assertEqual(Membership.objects.get(user=owner, item=self.bsr).role, Membership.Role.OWNER)
-        self.client.post("/properties/users/", {"action": "access", "user": self.desk.pk,
-                                                f"role-{self.bsr.pk}": "owner", f"money-{self.bsr.pk}": "1"})
+        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "owner",
+                                                                "perms": [f"{self.bsr.pk}:money"]})
         m = Membership.objects.get(user=self.desk, item=self.bsr)
         self.assertEqual((m.role, m.money_access), (Membership.Role.DESK, False))
         self.assertNotIn("5,678", self.client.get(f"/stays/{self.s.pk}/").content.decode())
@@ -2634,20 +2634,64 @@ class PermissionTableTests(TestCase):
     def test_a_new_permission_is_just_a_row(self):
         from cluster import access
         from cluster.models import Permission
-        self.assertEqual(list(Permission.objects.values_list("code", flat=True)), ["money", "ids", "delete"])
-        Permission.objects.create(code="reports", name="See reports", description="Monthly reports", sort_order=9)
+        self.assertEqual(list(Permission.objects.values_list("code", flat=True)),
+                         ["view", "work", "pay", "clean", "manage", "expenses", "export", "ids", "delete", "money"])
+        Permission.objects.create(code="reports", name="See reports", description="Monthly reports", sort_order=11)
         self.client.force_login(self.admin)
-        page = self.client.get("/properties/users/")
+        page = self.client.get(f"/properties/users/{self.desk.pk}/")
         self.assertContains(page, "See reports")
-        self.assertContains(page, f'name="perm-{self.bsr.pk}-reports"')
-        self.client.post("/properties/users/", {"action": "access", "user": self.desk.pk, f"role-{self.bsr.pk}": "desk",
-                                                f"perm-{self.bsr.pk}-reports": "1", f"perm-{self.bsr.pk}-ids": "1"})
+        self.assertContains(page, f'value="{self.bsr.pk}:reports"')
+        url = f"/properties/users/{self.desk.pk}/"
+        self.client.post(url, {"action": "access", f"role-{self.bsr.pk}": "desk",
+                               "perms": [f"{self.bsr.pk}:reports", f"{self.bsr.pk}:ids"]})
         self.m.refresh_from_db()
         self.assertEqual(self.m.perms(), {"reports", "ids"})
         self.assertTrue({"reports", "ids"} <= access.caps(self.desk, self.m))  # pages check it by its code
-        self.client.post("/properties/users/", {"action": "access", "user": self.desk.pk, f"role-{self.bsr.pk}": "desk"})
+        self.client.post(url, {"action": "access", f"role-{self.bsr.pk}": "desk"})
         self.m.refresh_from_db()
         self.assertEqual(self.m.perms(), set())
+
+    def test_a_permission_works_without_a_role(self):
+        """Given only "Open the property", with no role: they can look, not change anything."""
+        from cluster.models import Membership
+        self.client.force_login(self.admin)
+        url = f"/properties/users/{self.desk.pk}/"
+        self.client.post(url, {"action": "access", f"role-{self.bsr.pk}": "none",
+                               "perms": [f"{self.bsr.pk}:view"]})
+        m = Membership.objects.get(user=self.desk, item=self.bsr)
+        self.assertEqual((m.role, m.own_perms()), ("", {"view"}))  # access with no role
+        self.client.force_login(self.desk)
+        self.assertEqual(self.client.get("/stays/").status_code, 200)
+        self.assertEqual(self.client.post("/stays/new/", {}).status_code, 403)  # no "daily work"
+        self.client.force_login(self.admin)
+        self.client.post(url, {"action": "access", f"role-{self.bsr.pk}": "none"})  # nothing given: no access
+        self.assertFalse(Membership.objects.filter(user=self.desk, item=self.bsr).exists())
+
+    def test_a_team_gives_its_permissions_where_they_work(self):
+        from cluster import access
+        from cluster.models import Activity, Team
+        self.client.force_login(self.admin)
+        self.client.post("/properties/users/teams/", {"name": "Night desk"})
+        t = Team.objects.get(name="Night desk")
+        self.client.post(f"/properties/users/teams/{t.pk}/", {"name": "Night desk", "perms": ["export", "money"],
+                                                              "members": [self.desk.pk, self.admin.pk]})
+        self.assertEqual(set(t.permissions.values_list("code", flat=True)), {"export"})  # money: never by a team
+        self.assertEqual(list(t.members.all()), [self.desk])  # not the main admin
+        self.m.refresh_from_db()
+        self.assertIn("export", access.caps(self.desk, self.m))
+        self.assertEqual(self.m.own_perms(), set())
+        self.assertContains(self.client.get(f"/properties/users/{self.desk.pk}/"), "Export")
+        # Taken off the team on their page: gone.
+        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "desk"})
+        self.m.refresh_from_db()
+        self.assertNotIn("export", access.caps(self.desk, self.m))
+        self.assertTrue(Activity.objects.filter(summary__contains="Teams for desk").exists())
+
+    def test_only_the_main_admin_opens_users_teams_and_config(self):
+        self.client.force_login(self.desk)
+        for url in ("/properties/users/", f"/properties/users/{self.desk.pk}/", "/properties/users/teams/",
+                    "/properties/config/"):
+            self.assertRedirects(self.client.get(url), "/properties/", fetch_redirect_response=False)
 
     def test_money_closes_after_6_hours_even_for_owners_and_button_only_for_money(self):
         import time

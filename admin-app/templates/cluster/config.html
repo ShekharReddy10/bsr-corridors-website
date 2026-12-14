@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Config{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Config</h1><p class="muted">Settings used by the app, changed here without a release — in use as soon as you save. Each one is defined in the code with its type and default; a new one shows up here on its own.</p></div>
+  <a class="btn btn-ghost" href="{% url 'cluster_home' %}">Back</a></div>
+
+{% for r in rows %}
+<form method="post" class="card config-card{% if r.error %} has-error{% endif %}" id="cfg-{{ r.key }}">{% csrf_token %}<input type="hidden" name="key" value="{{ r.key }}">
+  <div class="card-head"><h2><code>{{ r.key }}</code></h2>
+    <span class="small"><span class="tag">{{ r.s.type }}</span> {% if r.row %}<span class="tag c-working">changed</span> <span class="muted">by {{ r.row.updated_by|default:"—" }}, {{ r.row.updated_at|date:"d-m-Y H:i" }}</span>{% else %}<span class="tag">default</span>{% endif %}</span></div>
+  {% if r.s.help %}<p class="muted small">{{ r.s.help }}</p>{% endif %}
+  <div class="field">
+    {% if r.s.type == 'bool' %}<label><input type="checkbox" name="value" value="1" {% if r.value %}checked{% endif %}> On</label>
+    {% elif r.s.type == 'int' %}<input type="number" step="1" name="value" value="{{ r.text }}" aria-label="{{ r.key }}">
+    {% elif r.s.type == 'float' %}<input type="number" step="any" name="value" value="{{ r.text }}" aria-label="{{ r.key }}">
+    {% elif r.s.type == 'str' %}<input name="value" value="{{ r.text }}" aria-label="{{ r.key }}">
+    {% else %}<textarea name="value" class="json-input" rows="{{ r.lines }}" spellcheck="false" aria-label="{{ r.key }} (JSON)" data-json-rows>{{ r.text }}</textarea>
+    <span class="help">JSON. Use double quotes, e.g. <code>{"default": ["Airbnb", "Agoda"], "bsrrs": ["Airbnb"]}</code></span>{% endif %}
+    {% if r.error %}<span class="error">{{ r.error }}</span>{% endif %}
+  </div>
+  {% if r.key == 'BOOKED_VIA' %}<p class="muted small">Property short codes: {% for code, name in codes %}<code>{{ code }}</code> {{ name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+  <div class="form-actions">
+    <button class="btn btn-primary btn-sm" name="action" value="save">Save</button>
+    {% if r.row %}<button class="btn btn-ghost btn-sm" name="action" value="reset" formnovalidate data-confirm="Set {{ r.key }} back to its default?">Back to default</button>{% endif %}
+  </div>
+  <details><summary class="muted small">Default in the code</summary><pre class="json-default">{{ r.default }}</pre></details>
+</form>
+{% endfor %}
+{% endblock %}

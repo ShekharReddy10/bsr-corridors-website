@@ -1538,3 +1538,48 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
 .pick-bar { flex-basis: 100%; display: flex; gap: 8px; }
 .stage-icon .pick-thumb { width: 48px; height: 48px; border-radius: 8px; font-size: 1.3rem; }
 .stage-item { grid-template-columns: 48px minmax(0, 1fr) auto auto; }
+
+/* Two-box pickers (Users & access, Teams) */
+.dual { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: start; margin: 8px 0 12px; }
+.dual-mid { align-self: center; }
+.dual-spacer { visibility: hidden; }
+.dual-col { display: grid; gap: 6px; min-width: 0; }
+.dual-head { font-size: .8rem; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .04em; }
+.dual select, .ui-glass .dual select { width: 100%; min-height: 200px; padding: 4px; background-image: none; cursor: default; }
+.dual select option, .ui-glass .dual select option, .ui-glass .dual select optgroup { padding: 4px 6px; border-radius: 4px; background: transparent; color: inherit; }
+.dual select option:checked { background: color-mix(in srgb, var(--gold, #b8893f) 35%, transparent); }
+.dual select optgroup { font-style: normal; font-weight: 700; color: var(--ink-soft); }
+.dual-mid { display: grid; gap: 8px; }
+.dual-mid .btn { min-width: 44px; }
+.dual-all, .dual-none { justify-self: start; }
+@media (max-width: 640px) {
+  .dual { grid-template-columns: 1fr; }
+  .dual-mid { grid-auto-flow: column; justify-content: center; }
+  .dual-add, .dual-remove { transform: rotate(90deg); }
+  .dual select { min-height: 150px; }
+  .dual-spacer { display: none; }
+  .access-table thead { display: none; }
+  .access-table tr { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .access-table td { display: block; border: 0; padding: 0; }
+  .access-table td select { width: 100%; }
+  .access-table td[data-label="From teams"]:has(> .muted) { display: none; }
+  .access-table td[data-label="From teams"]::before { content: "From their teams: "; color: var(--ink-soft); font-size: .8rem; }
+}
+.prop-name { display: inline-flex; align-items: center; gap: 6px; }
+.users-table .tag { display: inline-flex; align-items: center; gap: 4px; margin: 1px 0; font-size: .78rem; white-space: nowrap; }
+@media (max-width: 640px) {
+  .users-table thead { display: none; }
+  .users-table tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .users-table td { display: block; border: 0; padding: 0; }
+  .users-table td:last-child { grid-column: 2; grid-row: 1; align-self: start; }
+  .users-table td[data-label="Properties"], .users-table td[data-label="Teams"], .users-table td[data-label="Last signed in"] { grid-column: 1 / -1; font-size: .85rem; }
+  .users-table td[data-label="Teams"]:has(> .muted:only-child) { display: none; }
+  .users-table td[data-label="Teams"]::before { content: "Teams: "; color: var(--ink-soft); }
+  .users-table td[data-label="Last signed in"]::before { content: "Last signed in: "; color: var(--ink-soft); }
+  .users-table .tag { white-space: normal; }
+}
+.access-form h3 { margin-top: 18px; }
+.role-help { margin-top: 10px; }
+.json-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; min-height: 160px; }
+.json-default { background: var(--bg); padding: 8px; border-radius: 6px; font-size: .8rem; overflow-x: auto; }
+.config-card code { font-size: .95em; }

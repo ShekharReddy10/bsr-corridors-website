@@ -42,7 +42,11 @@ def stay_list(request):
     if room.isdigit():
         stays = stays.filter(room_id=int(room))
     source = request.GET.get("source", "")
-    if source in Stay.Source.values:
+    from cluster.live_config import source_choices, source_label
+    sources = source_choices()  # this property's list, plus any other value its stays have (e.g. taken off the list)
+    used = set(Stay.objects.order_by().values_list("source", flat=True).distinct()) - set(dict(sources))
+    sources += sorted(((c, source_label(c)) for c in used if c), key=lambda x: x[1].lower())
+    if source in dict(sources):
         stays = stays.filter(source=source)
     start, end = parse_date(request.GET.get("start") or ""), parse_date(request.GET.get("end") or "")
     if start:
@@ -52,7 +56,7 @@ def stay_list(request):
 
     page = Paginator(stays.order_by("-check_in", "room__number"), 25).get_page(request.GET.get("page"))
     context = {"page": page, "q": q, "book_btn": "work" in getattr(request, "caps", set()), "status": status, "room": room, "source": source, "start": start, "end": end,
-               "statuses": Stay.Status.choices, "sources": Stay.Source.choices, "rooms": Room.objects.all()}
+               "statuses": Stay.Status.choices, "sources": sources, "rooms": Room.objects.all()}
     template = "partials/stay_rows.html" if request.headers.get("HX-Request") else "core/stay_list.html"
     return render(request, template, context)
 
