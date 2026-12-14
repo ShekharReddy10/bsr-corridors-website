@@ -119,9 +119,10 @@ class Item(models.Model):
 
 
 class Membership(models.Model):
-    """Who may open which cluster item, with which role. The main admin (superuser) may open everything."""
+    """Who may open which cluster item, with which role (a row of the Role table: a named set of permissions), plus
+    permissions given on top. The main admin (superuser) may open everything."""
 
-    class Role(models.TextChoices):
+    class Role(models.TextChoices):  # the built-in roles' codes (the code relies on owner, manager, caretaker)
         NONE = "", "No role — only the permissions given"
         OWNER = "owner", "Owner / partner"
         MANAGER = "manager", "Manager"
@@ -132,7 +133,8 @@ class Membership(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships")
     item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="memberships")
-    role = models.CharField(max_length=12, choices=Role.choices, default=Role.DESK, blank=True)
+    # A Role's code ("" = no role: only the permissions given). Roles are edited on Users & access → Roles.
+    role = models.CharField(max_length=12, default=Role.DESK, blank=True)
 
     class Meta:
         db_table = "cluster_memberships"
@@ -141,22 +143,26 @@ class Membership(models.Model):
     def __str__(self):
         return f"{self.user} @ {self.item}: {self.get_role_display()}"
 
-    # Permissions (on top of the role): rows in the Grant table, one per permission given at this property, plus
-    # those of the person's teams (a team's permissions apply at every property the person can open).
+    def get_role_display(self) -> str:
+        if not self.role:
+            return "No role"
+        return Role.objects.filter(code=self.role).values_list("name", flat=True).first() or self.role
+
+    def role_perms(self) -> set[str]:
+        """What the role gives (its permissions in the Role table)."""
+        if not self.role:
+            return set()
+        return set(Permission.objects.filter(roles__code=self.role).values_list("code", flat=True))
+
+    # Permissions given on top of the role: rows in the Grant table, one per permission given at this property.
 
     def own_perms(self) -> set[str]:
-        """Only the permissions given to the person here (not through a team)."""
         return set(self.grants.values_list("permission__code", flat=True)) if self.pk else set()
 
-    def team_perms(self) -> set[str]:
-        if not self.pk:
-            return set()
-        return set(Permission.objects.filter(teams__members=self.user_id, owner_controlled=False)
-                   .values_list("code", flat=True))
-
     def perms(self) -> set[str]:
+        """The permissions given on top of the role (not the role's own)."""
         if not hasattr(self, "_perm_cache"):
-            self._perm_cache = self.own_perms() | self.team_perms()
+            self._perm_cache = self.own_perms()
         return self._perm_cache
 
     def has(self, code: str) -> bool:
@@ -216,20 +222,21 @@ class Grant(models.Model):
         return f"{self.membership}: {self.permission}"
 
 
-class Team(models.Model):
-    """A named set of permissions (like a Django group), e.g. "Night desk": its members get these permissions at
-    every property they can open, on top of their role there. Owner-given permissions (money) can't be in a team."""
+class Role(models.Model):
+    """A role: a named set of permissions (like a Django group), given to a person at a property. Edited by the main
+    admin on Users & access → Roles; new ones can be added. Built-in ones (owner, manager, …) can't be deleted —
+    the code relies on their codes. Owner-given permissions (money) are never part of a role."""
 
+    code = models.SlugField(max_length=12, unique=True, help_text="Stored on each person's access, e.g. desk")
     name = models.CharField(max_length=60, unique=True)
     description = models.CharField(max_length=200, blank=True)
-    permissions = models.ManyToManyField(Permission, blank=True, related_name="teams", db_table="cluster_team_permissions")
-    members = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="teams",
-                                     db_table="cluster_team_members")
-    created_at = models.DateTimeField(auto_now_add=True)
+    permissions = models.ManyToManyField(Permission, blank=True, related_name="roles", db_table="cluster_role_permissions")
+    built_in = models.BooleanField(default=False, editable=False)
+    sort_order = models.PositiveSmallIntegerField(default=50)
 
     class Meta:
-        db_table = "cluster_teams"
-        ordering = ["name"]
+        db_table = "cluster_roles"
+        ordering = ["sort_order", "name"]
 
     def __str__(self):
         return self.name

@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.shortcuts import get_object_or_404, redirect, render
 
-from cluster.models import Activity, Item, Membership, Permission, Team
+from cluster.models import Activity, Item, Membership, Permission, Role
 
 
 MIN_LENGTH = 10
@@ -35,8 +35,12 @@ def _name(u) -> str:
     return u.get_full_name() or u.username
 
 
-def _role_label(m) -> str:
-    return "No role" if m.role == Membership.Role.NONE else m.get_role_display()
+def _role_names() -> dict[str, str]:
+    return {"": "No role", **dict(Role.objects.values_list("code", "name"))}
+
+
+def _role_label(m, names: dict | None = None) -> str:
+    return (names or _role_names()).get(m.role, m.role)
 
 
 @admin_only
@@ -60,22 +64,26 @@ def users(request):
                                       "password with them privately.")
             return redirect("user_detail", pk=u.pk)
         return redirect("users")
-    people = list(User.objects.order_by("-is_superuser", "-is_active", "first_name", "username")
-                  .prefetch_related("teams"))
+    people = list(User.objects.order_by("-is_superuser", "-is_active", "first_name", "username"))
     held: dict = {}
     for m in Membership.objects.select_related("item").order_by("item__sort_order", "item__name"):
         held.setdefault(m.user_id, []).append(m)
+    names = _role_names()
+    extra: dict = {}
+    for m_id, perm in Membership.objects.values_list("pk", "grants__permission__name"):
+        if perm:
+            extra.setdefault(m_id, []).append(perm)
     for u in people:
-        u.places = [(m.item, _role_label(m)) for m in held.get(u.pk, [])]
+        u.places = [(m.item, _role_label(m, names), extra.get(m.pk, [])) for m in held.get(u.pk, [])]
     return render(request, "cluster/users.html", {"users": people, "min_length": MIN_LENGTH,
-                                                  "team_count": Team.objects.count()})
+                                                  "role_count": Role.objects.count()})
 
 
 @admin_only
 def user_detail(request, pk):
     """One person: their details, the properties they can open with their role there, the permissions given to
-    them (on top of the role — or with no role at all) and their teams. Pickers like Django admin's."""
-    from cluster import access, money
+    them (on top of the role — or with no role at all). A picker like Django admin's."""
+    from cluster import money
     User = get_user_model()
     u = get_object_or_404(User, pk=pk)
     by = _name(request.user)
@@ -93,7 +101,6 @@ def user_detail(request, pk):
                 messages.success(request, "Details saved.")
         elif action == "access" and not u.is_superuser:
             _save_access(u, request.POST, by=by)
-            _save_teams(u, request.POST.getlist("teams"))
             messages.success(request, f"Access saved for {_name(u)}.")
         elif action in {"reset", "toggle"} and u != request.user:
             if action == "reset":
@@ -117,19 +124,16 @@ def user_detail(request, pk):
     held = {m.item_id: m for m in Membership.objects.filter(user=u)}
     perms = list(Permission.objects.all())
     controlled = {i.pk for i in items if money.controlled(i)}
-    teams = list(Team.objects.prefetch_related("permissions"))
-    mine = set(u.teams.values_list("pk", flat=True))
-    team_codes = {p.code for t in teams if t.pk in mine for p in t.permissions.all() if not p.owner_controlled}
-    names = {p.code: p.name for p in perms}
+    roles = list(Role.objects.prefetch_related("permissions"))
+    gives = {r.code: [p.name for p in r.permissions.all()] for r in roles}
     rows, groups, fixed = [], [], []
     for i in items:
         m = held.get(i.pk)
         own = m.own_perms() if m else set()
         owner_locked = i.pk in controlled and m is not None and m.role == Membership.Role.OWNER
-        role_caps = access.ROLE_CAPS.get(m.role, set()) if m else set()
         rows.append({"item": i, "m": m, "owner_locked": owner_locked, "controlled": i.pk in controlled,
                      "choice": "none" if m is None else (m.role or "only"),
-                     "team": sorted(names.get(c, c) for c in team_codes - own - role_caps) if m else []})
+                     "gives": gives.get(m.role, []) if m else []})
         options = []
         for p in perms:
             if p.owner_controlled and i.pk in controlled:
@@ -137,22 +141,9 @@ def user_detail(request, pk):
                 continue
             options.append((f"{i.pk}:{p.code}", p.name, p.code in own))
         groups.append((i, options))
-    roles = [(v, label) for v, label in Membership.Role.choices if v]
     return render(request, "cluster/user_detail.html", {
         "u": u, "rows": rows, "roles": roles, "groups": groups, "fixed": fixed, "perms": perms,
-        "teams": teams, "mine": mine, "min_length": MIN_LENGTH, "role_caps": _role_caps_text(perms)})
-
-
-def _role_caps_text(perms) -> list[tuple[str, str]]:
-    """What each role gives, in the permissions' own names (for the help under the table)."""
-    from cluster import access
-    names = {p.code: p.name for p in perms}
-    out = []
-    for value, label in Membership.Role.choices:
-        if value:
-            caps = [names[c] for c in names if c in access.ROLE_CAPS.get(value, set())]
-            out.append((label, ", ".join(caps)))
-    return out
+        "min_length": MIN_LENGTH})
 
 
 def _access_text(m) -> str:
@@ -169,7 +160,7 @@ def _save_access(user, data, by: str = "") -> None:
     no access gives access with no role. Once a property's owner has an authenticator, its owners and owner-given
     permissions (money) are changed only by them (Money access page). The group's log says what changed."""
     from cluster import money
-    roles = {v for v, _ in Membership.Role.choices if v}
+    roles = set(Role.objects.values_list("code", flat=True))
     picked: dict[int, set] = {}
     for value in data.getlist("perms"):
         pk, _, code = value.partition(":")
@@ -212,71 +203,80 @@ def _save_access(user, data, by: str = "") -> None:
         Activity.record("access", f"Access for {_name(user)} — {'; '.join(changes)}")
 
 
-def _save_teams(user, picked: list[str]) -> None:
-    before = set(user.teams.all())
-    after = set(Team.objects.filter(pk__in=[p for p in picked if p.isdigit()]))
-    if before != after:
-        user.teams.set(after)
-        names = lambda ts: ", ".join(sorted(t.name for t in ts)) or "none"  # noqa: E731
-        Activity.record("access", f"Teams for {_name(user)}: {names(before)} → {names(after)}")
+def _new_code(name: str) -> str:
+    """A code for a new role, from its name: "Night desk" → night_desk (unique, at most 12 characters)."""
+    import re
+    base = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")[:12] or "role"
+    code, n = base, 2
+    while Role.objects.filter(code=code).exists() or code in {"none", "only"}:
+        suffix = str(n)
+        code, n = base[:12 - len(suffix)] + suffix, n + 1
+    return code
 
 
 @admin_only
-def teams(request):
-    """Teams: a named set of permissions; members get them at every property they can open."""
+def roles(request):
+    """Roles: each a named set of permissions, given to a person at a property (Users & access → a person)."""
     if request.method == "POST":
         name = " ".join(request.POST.get("name", "").split())[:60]
         if not name:
-            messages.error(request, "Give the team a name.")
-        elif Team.objects.filter(name__iexact=name).exists():
-            messages.error(request, f"There's already a team “{name}”.")
+            messages.error(request, "Give the role a name.")
+        elif Role.objects.filter(name__iexact=name).exists():
+            messages.error(request, f"There's already a role “{name}”.")
         else:
-            t = Team.objects.create(name=name, description=request.POST.get("description", "").strip()[:200])
-            Activity.record("access", f"Team “{name}” created")
-            messages.success(request, f"Team “{name}” created. Choose its permissions and members.")
-            return redirect("team_edit", pk=t.pk)
-        return redirect("teams")
-    return render(request, "cluster/teams.html", {
-        "teams": Team.objects.prefetch_related("permissions", "members")})
+            r = Role.objects.create(code=_new_code(name), name=name,
+                                    description=request.POST.get("description", "").strip()[:200])
+            Activity.record("access", f"Role “{name}” created")
+            messages.success(request, f"Role “{name}” created. Choose its permissions.")
+            return redirect("role_edit", pk=r.pk)
+        return redirect("roles")
+    rows = list(Role.objects.prefetch_related("permissions"))
+    counts: dict = {}
+    for code in Membership.objects.values_list("role", flat=True):
+        counts[code] = counts.get(code, 0) + 1
+    for r in rows:
+        r.people = counts.get(r.code, 0)
+    return render(request, "cluster/roles.html", {"roles": rows})
 
 
 @admin_only
-def team_edit(request, pk):
-    t = get_object_or_404(Team, pk=pk)
-    User = get_user_model()
+def role_edit(request, pk):
+    r = get_object_or_404(Role, pk=pk)
+    in_use = Membership.objects.filter(role=r.code).select_related("user", "item").order_by("item__name")
     if request.method == "POST":
         if request.POST.get("action") == "delete":
-            Activity.record("access", f"Team “{t.name}” deleted (members: "
-                                      f"{', '.join(_name(u) for u in t.members.all()) or 'none'})")
-            t.delete()
-            messages.success(request, f"Team “{t.name}” deleted.")
-            return redirect("teams")
+            if r.built_in:
+                messages.error(request, f"“{r.name}” is built in — the app relies on it. Change its permissions instead.")
+            elif in_use.exists():
+                messages.error(request, f"{in_use.count()} people have this role. Give them another role first.")
+            else:
+                Activity.record("access", f"Role “{r.name}” deleted")
+                r.delete()
+                messages.success(request, f"Role “{r.name}” deleted.")
+                return redirect("roles")
+            return redirect("role_edit", pk=r.pk)
         name = " ".join(request.POST.get("name", "").split())[:60]
         if not name:
-            messages.error(request, "Give the team a name.")
-            return redirect("team_edit", pk=t.pk)
-        if Team.objects.filter(name__iexact=name).exclude(pk=t.pk).exists():
-            messages.error(request, f"There's already a team “{name}”.")
-            return redirect("team_edit", pk=t.pk)
-        before = (t.name, set(t.permissions.values_list("code", flat=True)), set(t.members.values_list("pk", flat=True)))
-        t.name, t.description = name, request.POST.get("description", "").strip()[:200]
-        t.save()
-        t.permissions.set(Permission.objects.filter(owner_controlled=False, code__in=request.POST.getlist("perms")))
-        ids = [p for p in request.POST.getlist("members") if p.isdigit()]
-        t.members.set(User.objects.filter(pk__in=ids, is_superuser=False))
-        after = (t.name, set(t.permissions.values_list("code", flat=True)), set(t.members.values_list("pk", flat=True)))
+            messages.error(request, "Give the role a name.")
+            return redirect("role_edit", pk=r.pk)
+        if Role.objects.filter(name__iexact=name).exclude(pk=r.pk).exists():
+            messages.error(request, f"There's already a role “{name}”.")
+            return redirect("role_edit", pk=r.pk)
+        listed = lambda codes: ", ".join(sorted(codes)) or "none"  # noqa: E731
+        before = (r.name, set(r.permissions.values_list("code", flat=True)))
+        r.name, r.description = name, request.POST.get("description", "").strip()[:200]
+        r.save()
+        r.permissions.set(Permission.objects.filter(owner_controlled=False, code__in=request.POST.getlist("perms")))
+        after = (r.name, set(r.permissions.values_list("code", flat=True)))
         if after != before:
-            who = ", ".join(_name(u) for u in t.members.all()) or "none"
-            Activity.record("access", f"Team “{t.name}”: permissions {', '.join(sorted(after[1])) or 'none'}; "
-                                      f"members {who}")
-        messages.success(request, f"Team “{t.name}” saved.")
-        return redirect("team_edit", pk=t.pk)
-    chosen_perms = set(t.permissions.values_list("code", flat=True))
-    chosen_users = set(t.members.values_list("pk", flat=True))
-    return render(request, "cluster/team_edit.html", {
-        "t": t, "perms": [(p, p.code in chosen_perms) for p in Permission.objects.filter(owner_controlled=False)],
-        "people": [(u, u.pk in chosen_users) for u in User.objects.filter(is_superuser=False)
-                   .order_by("-is_active", "first_name", "username")]})
+            was = f" (was {before[0]})" if before[0] != r.name else ""
+            Activity.record("access", f"Role “{r.name}”{was}: permissions {listed(before[1])} → {listed(after[1])}")
+        messages.success(request, f"Role “{r.name}” saved — in use now for everyone who has it.")
+        return redirect("role_edit", pk=r.pk)
+    chosen = set(r.permissions.values_list("code", flat=True))
+    return render(request, "cluster/role_edit.html", {
+        "r": r, "in_use": in_use,
+        "perms": [(p, p.code in chosen) for p in Permission.objects.filter(owner_controlled=False)]})
 
 
 def my_password(request):

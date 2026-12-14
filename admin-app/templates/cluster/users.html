@@ -1,19 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Users & access{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Users &amp; access</h1><p class="muted">One login per person for all the properties. Open a person to choose the properties they can open, their role at each, and any permissions given on top — even with no role.</p></div>
-  <div class="head-actions"><a class="btn btn-outline" href="{% url 'teams' %}">Teams{% if team_count %} ({{ team_count }}){% endif %}</a><a class="btn btn-ghost" href="{% url 'cluster_home' %}">Back</a></div></div>
+<div class="page-head"><div><h1>Users &amp; access</h1><p class="muted">One login per person for all the properties. Open a person to choose the properties they can open, their role at each (a role is a set of permissions), and any permissions given on top — even with no role.</p></div>
+  <div class="head-actions"><a class="btn btn-outline" href="{% url 'roles' %}">Roles ({{ role_count }})</a><a class="btn btn-ghost" href="{% url 'cluster_home' %}">Back</a></div></div>
 
 <section class="card">
   <h2>Logins</h2>
   <div class="table-wrap"><table class="table users-table">
-    <thead><tr><th>Name</th><th>Properties &amp; role</th><th>Teams</th><th>Last signed in</th><th></th></tr></thead>
+    <thead><tr><th>Name</th><th>Properties, role &amp; extra permissions</th><th>Last signed in</th><th></th></tr></thead>
     <tbody>
     {% for u in users %}
       <tr class="{% if not u.is_active %}is-inactive{% endif %}">
         <td data-label="Name"><a href="{% url 'user_detail' u.pk %}"><b>{{ u.get_full_name|default:u.username }}</b></a><br><small class="muted">{{ u.username }}{% if not u.is_active %} · <span class="warn">switched off</span>{% endif %}</small></td>
-        <td data-label="Properties">{% if u.is_superuser %}<span class="tag">Main admin — all properties</span>{% else %}{% for i, role in u.places %}<span class="tag"><span class="swatch" style="--sw: {{ i.colors.0 }}"></span>{{ i.name }} · {{ role }}</span> {% empty %}<span class="muted">No access yet</span>{% endfor %}{% endif %}</td>
-        <td data-label="Teams">{% for t in u.teams.all %}{{ t.name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">—</span>{% endfor %}</td>
+        <td data-label="Properties">{% if u.is_superuser %}<span class="tag">Main admin — all properties</span>{% else %}{% for i, role, extra in u.places %}<span class="tag"><span class="swatch" style="--sw: {{ i.colors.0 }}"></span>{{ i.name }} · {{ role }}{% if extra %} + {{ extra|join:", " }}{% endif %}</span> {% empty %}<span class="muted">No access yet</span>{% endfor %}{% endif %}</td>
         <td data-label="Last signed in">{% if u.last_login %}{{ u.last_login|date:"d-m-Y H:i" }}{% else %}<span class="muted">never</span>{% endif %}</td>
         <td><a class="btn btn-outline btn-sm" href="{% url 'user_detail' u.pk %}">Open</a></td>
       </tr>

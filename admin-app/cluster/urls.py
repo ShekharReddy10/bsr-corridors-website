@@ -8,8 +8,8 @@ from . import views
 urlpatterns = [
     path("properties/", views.home, name="cluster_home"),
     path("properties/users/", users.users, name="users"),
-    path("properties/users/teams/", users.teams, name="teams"),
-    path("properties/users/teams/<int:pk>/", users.team_edit, name="team_edit"),
+    path("properties/users/roles/", users.roles, name="roles"),
+    path("properties/users/roles/<int:pk>/", users.role_edit, name="role_edit"),
     path("properties/users/<int:pk>/", users.user_detail, name="user_detail"),
     path("properties/config/", views.config_page, name="cluster_config"),
     path("properties/overview/", views.overview, name="cluster_overview"),

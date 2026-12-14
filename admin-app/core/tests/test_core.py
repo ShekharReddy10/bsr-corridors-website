@@ -2667,29 +2667,47 @@ class PermissionTableTests(TestCase):
         self.client.post(url, {"action": "access", f"role-{self.bsr.pk}": "none"})  # nothing given: no access
         self.assertFalse(Membership.objects.filter(user=self.desk, item=self.bsr).exists())
 
-    def test_a_team_gives_its_permissions_where_they_work(self):
+    def test_roles_are_rows_the_admin_edits(self):
+        """A role is a set of permissions: changing it changes everyone who has it; new roles can be made."""
         from cluster import access
-        from cluster.models import Activity, Team
+        from cluster.models import Activity, Membership, Role
         self.client.force_login(self.admin)
-        self.client.post("/properties/users/teams/", {"name": "Night desk"})
-        t = Team.objects.get(name="Night desk")
-        self.client.post(f"/properties/users/teams/{t.pk}/", {"name": "Night desk", "perms": ["export", "money"],
-                                                              "members": [self.desk.pk, self.admin.pk]})
-        self.assertEqual(set(t.permissions.values_list("code", flat=True)), {"export"})  # money: never by a team
-        self.assertEqual(list(t.members.all()), [self.desk])  # not the main admin
+        desk = Role.objects.get(code="desk")
+        self.assertEqual(set(desk.permissions.values_list("code", flat=True)), {"view", "work", "pay", "clean"})
+        self.assertNotIn("export", access.caps(self.desk, self.m))
+        self.client.post(f"/properties/users/roles/{desk.pk}/", {"name": "Front desk",
+                                                                 "perms": ["view", "work", "pay", "clean", "export", "money"]})
+        self.assertEqual(set(desk.permissions.values_list("code", flat=True)),
+                         {"view", "work", "pay", "clean", "export"})  # money: never by a role
         self.m.refresh_from_db()
         self.assertIn("export", access.caps(self.desk, self.m))
-        self.assertEqual(self.m.own_perms(), set())
-        self.assertContains(self.client.get(f"/properties/users/{self.desk.pk}/"), "Export")
-        # Taken off the team on their page: gone.
-        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "desk"})
+        self.assertTrue(Activity.objects.filter(summary__contains="Role “Front desk” (was Front desk / Host)").exists())
+        # A new role, given at the property on the person's page.
+        self.client.post("/properties/users/roles/", {"name": "Night desk"})
+        night = Role.objects.get(name="Night desk")
+        self.assertEqual((night.code, night.built_in), ("night_desk", False))
+        self.client.post(f"/properties/users/roles/{night.pk}/", {"name": "Night desk", "perms": ["view", "pay"]})
+        self.assertContains(self.client.get(f"/properties/users/{self.desk.pk}/"), 'value="night_desk"')
+        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "night_desk"})
         self.m.refresh_from_db()
-        self.assertNotIn("export", access.caps(self.desk, self.m))
-        self.assertTrue(Activity.objects.filter(summary__contains="Teams for desk").exists())
+        self.assertEqual((self.m.role, self.m.get_role_display()), ("night_desk", "Night desk"))
+        self.assertEqual(access.caps(self.desk, self.m), {"view", "pay"})
+        # In use: not deleted; built in: never deleted.
+        self.client.post(f"/properties/users/roles/{night.pk}/", {"action": "delete"})
+        self.assertTrue(Role.objects.filter(pk=night.pk).exists())
+        self.client.post(f"/properties/users/roles/{desk.pk}/", {"action": "delete"})
+        self.assertTrue(Role.objects.filter(pk=desk.pk).exists())
+        Membership.objects.filter(pk=self.m.pk).update(role="desk")
+        self.client.post(f"/properties/users/roles/{night.pk}/", {"action": "delete"})
+        self.assertFalse(Role.objects.filter(pk=night.pk).exists())
+        # A made-up role code is ignored.
+        self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "access", f"role-{self.bsr.pk}": "boss"})
+        self.m.refresh_from_db()
+        self.assertEqual(self.m.role, "desk")
 
-    def test_only_the_main_admin_opens_users_teams_and_config(self):
+    def test_only_the_main_admin_opens_users_roles_and_config(self):
         self.client.force_login(self.desk)
-        for url in ("/properties/users/", f"/properties/users/{self.desk.pk}/", "/properties/users/teams/",
+        for url in ("/properties/users/", f"/properties/users/{self.desk.pk}/", "/properties/users/roles/",
                     "/properties/config/"):
             self.assertRedirects(self.client.get(url), "/properties/", fetch_redirect_response=False)
 

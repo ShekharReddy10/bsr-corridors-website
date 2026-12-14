@@ -18,9 +18,9 @@
 {% if not u.is_superuser %}
 <form method="post" class="card access-form">{% csrf_token %}<input type="hidden" name="action" value="access">
   <h2>Property access</h2>
-  <p class="muted small">The properties they can open and their role there. A permission given below works even with no role.</p>
+  <p class="muted small">The properties they can open and their role there — a role is a set of permissions (<a href="{% url 'roles' %}">edit roles</a>). A permission given below works even with no role.</p>
   <div class="table-wrap"><table class="table access-table">
-    <thead><tr><th>Property</th><th>Role</th><th>From their teams</th></tr></thead>
+    <thead><tr><th>Property</th><th>Role</th><th>The role gives</th></tr></thead>
     <tbody>
     {% for r in rows %}
       <tr{% if r.item.archived %} class="is-inactive"{% endif %}>
@@ -28,9 +28,9 @@
         <td data-label="Role">{% if r.owner_locked %}<b>Owner</b> <small class="muted">(set by the owners)</small>{% else %}<select name="role-{{ r.item.pk }}" aria-label="Role at {{ r.item.name }}">
           <option value="none" {% if r.choice == 'none' %}selected{% endif %}>No access</option>
           <option value="only" {% if r.choice == 'only' %}selected{% endif %}>No role — only the permissions given</option>
-          {% for value, label in roles %}{% if value != 'owner' or not r.controlled %}<option value="{{ value }}" {% if r.choice == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+          {% for role in roles %}{% if role.code != 'owner' or not r.controlled %}<option value="{{ role.code }}" {% if r.choice == role.code %}selected{% endif %}>{{ role.name }}</option>{% endif %}{% endfor %}
         </select>{% endif %}</td>
-        <td data-label="From teams">{% if r.team %}<small>{{ r.team|join:", " }}</small>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td data-label="Role gives">{% if r.gives %}<small>{{ r.gives|join:", " }}</small>{% else %}<span class="muted">—</span>{% endif %}</td>
       </tr>
     {% endfor %}
     </tbody>
@@ -43,17 +43,9 @@
   </select>
   {% if fixed %}<p class="muted small">Given only by the property’s owner (its Money access page): {% for i, p, on in fixed %}<b>{{ i.name }} · {{ p.name }}</b> {% if on %}<span class="ok">✓ given</span>{% else %}— not given{% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
 
-  <h3>Teams</h3>
-  {% if teams %}
-  <p class="muted small">A team’s permissions apply at every property they can open. <a href="{% url 'teams' %}">Manage teams</a></p>
-  <select multiple name="teams" size="6" data-dual="teams" aria-label="Teams">
-    {% for t in teams %}<option value="{{ t.pk }}" {% if t.pk in mine %}selected{% endif %}>{{ t.name }}{% if t.description %} — {{ t.description }}{% endif %}</option>{% endfor %}
-  </select>
-  {% else %}<p class="muted small">No teams yet. <a href="{% url 'teams' %}">Make one</a> to give the same permissions to several people at once.</p>{% endif %}
-
   <div class="form-actions"><button class="btn btn-primary">Save access</button></div>
-  <details class="role-help"><summary class="muted small">What each role gives</summary>
-    <ul class="small">{% for label, caps in role_caps %}<li><b>{{ label }}</b>: {{ caps|default:"—" }}</li>{% endfor %}</ul>
+  <details class="role-help"><summary class="muted small">What each role and permission gives</summary>
+    <ul class="small">{% for role in roles %}<li><b>{{ role.name }}</b>: {% for p in role.permissions.all %}{{ p.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</li>{% endfor %}</ul>
     <p class="muted small">Permissions: {% for p in perms %}<b>{{ p.name }}</b> — {{ p.description|lower }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>
   </details>
 </form>

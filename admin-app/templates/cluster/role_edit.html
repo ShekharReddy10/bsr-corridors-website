@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}{{ r.name }} — Roles{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ r.name }}</h1><p class="muted">{% if r.built_in %}Built in — rename it or change its permissions; it can’t be deleted. {% endif %}A change here applies at once to everyone with this role.</p></div>
+  <a class="btn btn-ghost" href="{% url 'roles' %}">All roles</a></div>
+
+<form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="save">
+  <div class="form-grid">
+    <div class="field"><label for="r-name">Name</label><input id="r-name" name="name" value="{{ r.name }}" maxlength="60" required></div>
+    <div class="field"><label for="r-desc">What it’s for <small class="muted">(optional)</small></label><input id="r-desc" name="description" value="{{ r.description }}" maxlength="200"></div>
+  </div>
+  <h3>Permissions</h3>
+  <select multiple name="perms" size="10" data-dual="permissions" aria-label="Permissions">
+    {% for p, on in perms %}<option value="{{ p.code }}" {% if on %}selected{% endif %} title="{{ p.description }}">{{ p.name }}</option>{% endfor %}
+  </select>
+  <details class="role-help"><summary class="muted small">What each permission allows</summary>
+    <ul class="small">{% for p, on in perms %}<li><b>{{ p.name }}</b> — {{ p.description }}</li>{% endfor %}</ul></details>
+  <div class="form-actions"><button class="btn btn-primary">Save role</button></div>
+</form>
+
+<section class="card">
+  <h2>Who has this role</h2>
+  {% for m in in_use %}<p class="user-line"><a href="{% url 'user_detail' m.user.pk %}">{{ m.user.get_full_name|default:m.user.username }}</a> <span class="muted">at {{ m.item.name }}</span></p>
+  {% empty %}<p class="muted">Nobody yet. Give it to a person on their page (Users &amp; access → Open).</p>{% endfor %}
+</section>
+
+{% if not r.built_in %}
+<form method="post" class="card" data-confirm="Delete the role “{{ r.name }}”?">{% csrf_token %}<input type="hidden" name="action" value="delete">
+  <button class="btn btn-ghost btn-sm">Delete this role</button>{% if in_use %} <small class="muted">— give its {{ in_use|length }} people another role first</small>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

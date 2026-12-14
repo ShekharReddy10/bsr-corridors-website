@@ -8,19 +8,17 @@ from .models import Membership
 
 R = Membership.Role
 
-# Capabilities: view · work (bookings, check-in/out, guests, messages) · pay (record payments) · manage (rooms,
-# WhatsApp texts, backups, testing) · settings (hosts, partners, purge) · money · expenses · export · ids · delete
-# "money" is never part of a role: it comes only from the person's Money access switch, which the property's owner
-# gives (cluster/money.py) — for the main admin too.
-ROLE_CAPS = {
-    R.OWNER: {"view", "work", "pay", "manage", "settings", "expenses", "export", "ids", "delete", "clean"},
-    R.MANAGER: {"view", "work", "pay", "manage", "expenses", "export", "clean"},
-    R.DESK: {"view", "work", "pay", "clean"},
-    R.ACCOUNTANT: {"view", "pay", "expenses", "export"},
-    R.VIEWER: {"view"},
-    R.CARETAKER: {"clean"},  # only the caretaker pages (room cleaning, room problems, their history)
-}
-ALL = set().union(*ROLE_CAPS.values())
+# Capabilities = the Permission table's codes: view · work (bookings, check-in/out, guests, messages) · pay · clean ·
+# manage (rooms, WhatsApp texts, backups) · expenses · export · ids · delete · money. A role (Role table, edited on
+# Users & access → Roles) is a set of them. "money" is never part of a role: it comes only from the person's Money
+# access, which the property's owner gives (cluster/money.py) — for the main admin too. "settings" (Settings & log) is
+# the main admin's only.
+
+
+def all_caps() -> set:
+    """Everything the main admin may do (all but money)."""
+    from .models import Permission
+    return (set(Permission.objects.values_list("code", flat=True)) - {"money"}) | {"settings"}
 
 _money = ["day_close", "revenue", "revenue_month", "revenue_overall", "revenue_month_share", "revenue_month_report", "revenue_lock",
           "settle", "revenue_password"]
@@ -71,14 +69,14 @@ STAY_ACTIONS = {"no-cleaning": {"manage"}, "sc-verify": {"work"}, "sc-reopen": {
 
 
 def caps(user, membership: Membership | None) -> set:
-    """What the person may do at the item: their role's set, plus each permission given to them there (permissions
-    table — a permission's code is the capability the pages check, e.g. money, ids, delete)."""
+    """What the person may do at the item: their role's permissions (Role table), plus each permission given to them
+    there on top (a permission's code is the capability the pages check, e.g. money, ids, delete)."""
     perms = membership.perms() if membership is not None else set()
     if user.is_superuser:
-        return ALL | ({"money"} & perms)  # the main admin: everything but money, unless it's been given to him
+        return all_caps() | ({"money"} & perms)  # the main admin: everything but money, unless it's been given to him
     if membership is None:
         return set()
-    return set(ROLE_CAPS.get(membership.role, set())) | perms
+    return (membership.role_perms() - {"money"}) | perms
 
 
 def needed(request, url_name: str, kwargs: dict) -> set:

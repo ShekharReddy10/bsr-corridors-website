@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Roles — Users & access{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Roles</h1><p class="muted">A role is a named set of permissions. Give a person a role at each property (on their page); change a role here and it changes for everyone who has it. Money is never part of a role — each property’s owner gives it.</p></div>
+  <a class="btn btn-ghost" href="{% url 'users' %}">Users &amp; access</a></div>
+
+<section class="card">
+  <div class="table-wrap"><table class="table roles-table">
+    <thead><tr><th>Role</th><th>Permissions</th><th>People</th><th></th></tr></thead>
+    <tbody>
+    {% for r in roles %}
+      <tr>
+        <td data-label="Role"><a href="{% url 'role_edit' r.pk %}"><b>{{ r.name }}</b></a>{% if r.built_in %} <span class="tag">built in</span>{% endif %}{% if r.description %}<br><small class="muted">{{ r.description }}</small>{% endif %}</td>
+        <td data-label="Permissions">{% for p in r.permissions.all %}<span class="tag">{{ p.name }}</span> {% empty %}<span class="muted">none yet</span>{% endfor %}</td>
+        <td data-label="People">{{ r.people }}</td>
+        <td><a class="btn btn-outline btn-sm" href="{% url 'role_edit' r.pk %}">Edit</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<form method="post" class="card">{% csrf_token %}
+  <h2>New role</h2>
+  <div class="form-grid">
+    <div class="field"><label for="r-name">Name</label><input id="r-name" name="name" placeholder="e.g. Night desk" maxlength="60" required></div>
+    <div class="field"><label for="r-desc">What it’s for <small class="muted">(optional)</small></label><input id="r-desc" name="description" maxlength="200"></div>
+  </div>
+  <div class="form-actions"><button class="btn btn-primary">Create role</button></div>
+</form>
+{% endblock %}

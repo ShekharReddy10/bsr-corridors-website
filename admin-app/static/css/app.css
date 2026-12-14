@@ -1539,7 +1539,7 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
 .stage-icon .pick-thumb { width: 48px; height: 48px; border-radius: 8px; font-size: 1.3rem; }
 .stage-item { grid-template-columns: 48px minmax(0, 1fr) auto auto; }
 
-/* Two-box pickers (Users & access, Teams) */
+/* Two-box pickers (Users & access, Roles) */
 .dual { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: start; margin: 8px 0 12px; }
 .dual-mid { align-self: center; }
 .dual-spacer { visibility: hidden; }
@@ -1562,8 +1562,8 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
   .access-table tr { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .access-table td { display: block; border: 0; padding: 0; }
   .access-table td select { width: 100%; }
-  .access-table td[data-label="From teams"]:has(> .muted) { display: none; }
-  .access-table td[data-label="From teams"]::before { content: "From their teams: "; color: var(--ink-soft); font-size: .8rem; }
+  .access-table td[data-label="Role gives"]:has(> .muted) { display: none; }
+  .access-table td[data-label="Role gives"]::before { content: "The role gives: "; color: var(--ink-soft); font-size: .8rem; }
 }
 .prop-name { display: inline-flex; align-items: center; gap: 6px; }
 .users-table .tag { display: inline-flex; align-items: center; gap: 4px; margin: 1px 0; font-size: .78rem; white-space: nowrap; }
@@ -1572,14 +1572,22 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
   .users-table tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .users-table td { display: block; border: 0; padding: 0; }
   .users-table td:last-child { grid-column: 2; grid-row: 1; align-self: start; }
-  .users-table td[data-label="Properties"], .users-table td[data-label="Teams"], .users-table td[data-label="Last signed in"] { grid-column: 1 / -1; font-size: .85rem; }
-  .users-table td[data-label="Teams"]:has(> .muted:only-child) { display: none; }
-  .users-table td[data-label="Teams"]::before { content: "Teams: "; color: var(--ink-soft); }
+  .users-table td[data-label="Properties"], .users-table td[data-label="Last signed in"] { grid-column: 1 / -1; font-size: .85rem; }
   .users-table td[data-label="Last signed in"]::before { content: "Last signed in: "; color: var(--ink-soft); }
   .users-table .tag { white-space: normal; }
 }
 .access-form h3 { margin-top: 18px; }
 .role-help { margin-top: 10px; }
+.user-line { margin: 4px 0; }
+@media (max-width: 640px) {
+  .roles-table thead { display: none; }
+  .roles-table tr { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .roles-table td { display: block; border: 0; padding: 0; }
+  .roles-table td:last-child { grid-column: 2; grid-row: 1; }
+  .roles-table td[data-label="Permissions"] { grid-column: 1 / -1; }
+  .roles-table td[data-label="People"] { grid-column: 1 / -1; font-size: .85rem; }
+  .roles-table td[data-label="People"]::before { content: "People with this role: "; color: var(--ink-soft); }
+}
 .json-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; min-height: 160px; }
 .json-default { background: var(--bg); padding: 8px; border-radius: 6px; font-size: .8rem; overflow-x: auto; }
 .config-card code { font-size: .95em; }
