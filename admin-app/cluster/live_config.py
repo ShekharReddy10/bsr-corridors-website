@@ -46,7 +46,7 @@ def _check_booked_via(value) -> str:
 CONFIG: dict[str, Setting] = {
     "BOOKED_VIA": Setting(
         "dict",
-        {"default": ["Airbnb", "Agoda", "Booking.com", "Other"], "bsrrs": ["Airbnb", "Agoda"]},
+        {"default": ["Airbnb", "Agoda", "Booking.com", "Other"]},
         "“Booked via” choices on the booking form, per property: its short code → the list. Properties not named "
         "here use “default”. Walk-in and Direct are always offered too.",
         _check_booked_via,

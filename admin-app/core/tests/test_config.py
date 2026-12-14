@@ -19,19 +19,23 @@ class ConfigTests(TestCase):
         self.admin = get_user_model().objects.create_superuser("boss", password="boss-password-1")
         self.client.force_login(self.admin)
         self.bsr = Item.objects.get(is_default=True)
-        self.rs = Item.objects.create(code="bsrrs", name="BSR RS", kind=Item.Kind.HOTEL)
+        self.h2 = Item.objects.create(code="h2", name="Hotel two", kind=Item.Kind.HOTEL)
 
     def _save(self, value, key="BOOKED_VIA"):
         return self.client.post("/properties/config/", {"key": key, "action": "save", "value": value})
 
     def test_default_list_and_a_property_of_its_own(self):
-        self.assertEqual([c for c, _ in live_config.source_choices("bsrc")],
-                         ["walk_in", "direct", "airbnb", "agoda", "booking_com", "other"])
-        self.assertEqual([c for c, _ in live_config.source_choices("bsrrs")], ["walk_in", "direct", "airbnb", "agoda"])
+        everyone = ["walk_in", "direct", "airbnb", "agoda", "booking_com", "other"]
+        self.assertEqual(live_config.get("BOOKED_VIA"), {"default": ["Airbnb", "Agoda", "Booking.com", "Other"]})
+        self.assertEqual([c for c, _ in live_config.source_choices("bsrc")], everyone)
+        self.assertEqual([c for c, _ in live_config.source_choices("h2")], everyone)  # not named: the default
+        self._save(json.dumps({"default": ["Airbnb", "Agoda", "Booking.com", "Other"], "h2": ["Airbnb", "Agoda"]}))
+        self.assertEqual([c for c, _ in live_config.source_choices("h2")], ["walk_in", "direct", "airbnb", "agoda"])
+        self.assertEqual([c for c, _ in live_config.source_choices("bsrc")], everyone)
         self.assertContains(self.client.get("/properties/config/"), "BOOKED_VIA")
 
     def test_saved_at_once_and_back_to_default(self):
-        r = self._save(json.dumps({"default": ["Airbnb", "Goibibo"], "bsrrs": ["Agoda"]}))
+        r = self._save(json.dumps({"default": ["Airbnb", "Goibibo"], "h2": ["Agoda"]}))
         self.assertRedirects(r, "/properties/config/", fetch_redirect_response=False)
         self.assertEqual([c for c, _ in live_config.source_choices("bsrc")], ["walk_in", "direct", "airbnb", "goibibo"])
         self.assertEqual(Config.objects.get(key="BOOKED_VIA").updated_by, "boss")
@@ -42,7 +46,7 @@ class ConfigTests(TestCase):
 
     def test_wrong_values_are_refused(self):
         for value, says in [("{not json", "Not valid JSON"), ('["Airbnb"]', "Expected dict"),
-                            ('{"bsrrs": ["Airbnb"]}', "default"), ('{"default": ["A"], "zzz": ["B"]}', "short code"),
+                            ('{"h2": ["Airbnb"]}', "default"), ('{"default": ["A"], "zzz": ["B"]}', "short code"),
                             ('{"default": []}', "list of names")]:
             r = self._save(value)
             self.assertEqual(r.status_code, 400, value)

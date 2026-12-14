@@ -15,7 +15,7 @@
     {% elif r.s.type == 'float' %}<input type="number" step="any" name="value" value="{{ r.text }}" aria-label="{{ r.key }}">
     {% elif r.s.type == 'str' %}<input name="value" value="{{ r.text }}" aria-label="{{ r.key }}">
     {% else %}<textarea name="value" class="json-input" rows="{{ r.lines }}" spellcheck="false" aria-label="{{ r.key }} (JSON)" data-json-rows>{{ r.text }}</textarea>
-    <span class="help">JSON. Use double quotes, e.g. <code>{"default": ["Airbnb", "Agoda"], "bsrrs": ["Airbnb"]}</code></span>{% endif %}
+    <span class="help">JSON. Use double quotes, e.g. <code>{"default": ["Airbnb", "Agoda"], "&lt;short code&gt;": ["Airbnb"]}</code> — a property not named uses “default”</span>{% endif %}
     {% if r.error %}<span class="error">{{ r.error }}</span>{% endif %}
   </div>
   {% if r.key == 'BOOKED_VIA' %}<p class="muted small">Property short codes: {% for code, name in codes %}<code>{{ code }}</code> {{ name }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
