@@ -62,6 +62,21 @@
 </fieldset></form>
 {% endif %}
 
+<section class="card" id="authenticator">
+  <h2>Authenticator</h2>
+  <p class="muted small">Opens the amounts at a property; each property has its own. Lost phone: reset it{% if not request.user.is_superuser %} (the main admin can){% endif %}, and they set it up again at their next unlock. A second phone needs no reset: they add it themselves under <b>My name &amp; password</b>.</p>
+  {% if authenticators %}<div class="table-wrap"><table class="table table-cards">
+    <thead><tr><th>Property</th><th>Authenticator</th><th></th></tr></thead>
+    <tbody>{% for r in authenticators %}
+      <tr>
+        <td data-label="Property"><b>{{ r.item.name }}</b></td>
+        <td data-label="Authenticator"><span>{% if r.auth.ready %}<span class="ok">✓</span> set up {{ r.auth.confirmed_at|date:"d M Y" }}{% elif r.auth.reset_at %}<span class="warn">Reset</span> {{ r.auth.reset_at|date:"d M" }}{% else %}<span class="muted">Not set up yet</span>{% endif %}{% if not r.has_money %} <small class="muted">(no money access now)</small>{% endif %}</span></td>
+        <td class="row-action">{% if r.auth.ready and request.user.is_superuser %}<form method="post" data-confirm="Reset {{ u.get_full_name|default:u.username }}’s authenticator for {{ r.item.name }}? It stops working on all their devices, and they set it up again at their next unlock. This is written in the property’s log.">{% csrf_token %}<input type="hidden" name="action" value="reset-auth"><input type="hidden" name="auth" value="{{ r.auth.pk }}"><button class="btn btn-outline btn-sm">Reset authenticator</button></form>{% endif %}</td>
+      </tr>{% endfor %}
+    </tbody>
+  </table></div>{% else %}<p class="muted">No money access at any property, so no authenticator.</p>{% endif %}
+</section>
+
 {% if u != request.user and not u.is_superuser or u != request.user and request.user.is_superuser %}
 <section class="card">
   <h2>Login</h2>

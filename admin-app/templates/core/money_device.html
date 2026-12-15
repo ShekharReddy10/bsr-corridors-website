@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Add another device{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Add another device — {{ HOTEL_NAME }}</h1><p class="muted">Use your authenticator for {{ HOTEL_NAME }} on a second phone or tablet.</p></div>
+  <a class="btn btn-ghost" href="{% url 'my_password' %}">Back</a></div>
+<section class="card lock-card">
+{% if shown %}
+  <h2>Scan this on the new device</h2>
+  <ol class="setup-steps">
+    <li>On the new device, open <b>Google Authenticator</b> or <b>Microsoft Authenticator</b>.</li>
+    <li>Tap <b>+</b> → <b>Scan a QR code</b>, and scan this:
+      <div class="totp-qr"><img src="{{ qr }}" alt="QR code for your authenticator app" width="200" height="200"></div>
+      <small class="muted">Can’t scan? Choose “Enter a setup key” and type: <code class="totp-key">{{ secret }}</code></small></li>
+    <li>Check that both devices show the same 6-digit code. Your first device keeps working.</li>
+  </ol>
+  <div class="msg msg-warning">Don’t share or photograph this: whoever has it can make your codes.</div>
+  <p><a class="btn btn-primary" href="{% url 'my_password' %}">Done</a></p>
+{% else %}
+  <h2>First, a code from the device you have</h2>
+  <form method="post">{% csrf_token %}
+    <div class="field"><label for="m-code">Code from your authenticator app <small class="muted">({{ HOTEL_NAME }})</small></label><input id="m-code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required autofocus></div>
+    <div class="form-actions"><button class="btn btn-primary">Show my QR code</button></div>
+  </form>
+  <p class="muted small">Each code works once: if you just used one, wait for the next. Don’t have the old device any more? Ask the main admin to reset your authenticator.</p>
+{% endif %}
+</section>
+{% endblock %}

@@ -77,6 +77,7 @@ urlpatterns = [
     path("rooms/<str:kind>/<int:pk>/delete/", rooms.delete, name="room_delete"),
     path("money/unlock/", money.unlock, name="money_unlock"),
     path("money/lock/", money.lock, name="money_lock"),
+    path("money/device/", money.device, name="money_device"),
     path("money/access/", money.access, name="money_access"),
     path("day/", dayclose.day_close, name="day_close"),
     path("revenue/", revenue.revenue_page, name="revenue"),

@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest import skipUnless
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import IntegrityError, connection, transaction
@@ -2619,6 +2620,65 @@ class MoneyPrivacyTests(TestCase):
         self.assertTrue(AuditLog.objects.filter(summary__contains="reset by the main admin").exists())
         self.client.force_login(owner)
         self.assertContains(self.client.get("/money/unlock/"), "was reset by")
+
+    def test_authenticator_reset_from_users_and_access(self):
+        from cluster.models import Activity, MoneyAuth, Permission
+        from cluster.testing import open_money
+        owner = get_user_model().objects.create_user("owner", password="owner-password-1")
+        self.client.force_login(owner)
+        open_money(self.client, self.bsr)
+        auth = MoneyAuth.objects.get(user=owner, item=self.bsr)
+        url = f"/properties/users/{owner.pk}/"
+        # Someone given Users & access sees it, but can't reset.
+        self.desk.group_permissions.add(Permission.objects.get(code="group_users"))
+        self.client.force_login(self.desk)
+        page = self.client.get(url)
+        self.assertContains(page, 'id="authenticator"')
+        self.assertNotContains(page, 'value="reset-auth"')
+        self.client.post(url, {"action": "reset-auth", "auth": auth.pk})
+        auth.refresh_from_db()
+        self.assertTrue(auth.ready)
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(url), 'value="reset-auth"')
+        # Only an authenticator of the person whose page it is.
+        r = self.client.post(f"/properties/users/{self.desk.pk}/", {"action": "reset-auth", "auth": auth.pk})
+        self.assertEqual(r.status_code, 404)
+        self.client.post(url, {"action": "reset-auth", "auth": auth.pk})
+        auth.refresh_from_db()
+        self.assertFalse(auth.ready)
+        self.assertTrue(AuditLog.objects.filter(summary__contains="reset by the main admin").exists())
+        self.assertTrue(Activity.objects.filter(summary__contains="authenticator of owner reset").exists())
+
+    def test_qr_shown_again_for_another_device_only_with_a_current_code(self):
+        from cluster.models import MoneyAuth
+        from cluster.testing import code_now, open_money
+        self.client.force_login(self.desk)
+        self.assertRedirects(self.client.get("/money/device/"), "/money/unlock/")  # no money access
+        open_money(self.client, self.bsr)
+        auth = MoneyAuth.objects.get(user=self.desk, item=self.bsr)
+        key = " ".join(auth.secret[i:i + 4] for i in range(0, 32, 4))
+        self.assertContains(self.client.get("/settings/password/"), "/money/device/")
+        self.assertNotContains(self.client.get("/money/device/"), key)  # money open isn't enough: the code is asked
+        good = code_now(self.desk, self.bsr)
+        wrong = f"{(int(good) + 1) % 1_000_000:06d}"
+        self.assertNotContains(self.client.post("/money/device/", {"code": wrong}, follow=True), key)
+        good = code_now(self.desk, self.bsr)
+        page = self.client.post("/money/device/", {"code": good})
+        self.assertContains(page, key)
+        self.assertIn("no-store", page["Cache-Control"])
+        self.assertNotContains(self.client.get("/money/device/"), key)  # coming back asks again
+        self.assertNotContains(self.client.post("/money/device/", {"code": good}, follow=True), key)  # used once
+        auth.refresh_from_db()
+        self.assertTrue(auth.ready)  # the first device keeps working
+        self.assertTrue(AuditLog.objects.filter(summary__contains="to add a device").exists())
+        # Too many wrong tries: even a right code is refused.
+        cache.clear()
+        for _ in range(settings.LOGIN_MAX_ATTEMPTS):
+            self.client.post("/money/device/", {"code": "12"})
+        MoneyAuth.objects.filter(pk=auth.pk).update(last_step=0)
+        page = self.client.post("/money/device/", {"code": code_now(self.desk, self.bsr)}, follow=True)
+        self.assertNotContains(page, key)
+        self.assertContains(page, "Too many wrong tries")
 
 
 class PermissionTableTests(TestCase):

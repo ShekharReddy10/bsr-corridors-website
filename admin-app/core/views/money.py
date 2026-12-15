@@ -7,10 +7,11 @@ from django.core.cache import cache
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from cluster import money
-from cluster.current import local
+from cluster.current import local, using
 from cluster.models import Activity, Membership, MoneyAuth
 
 from ..models import AuditLog
@@ -30,6 +31,25 @@ def _next(request) -> str:
     return local("/pg/revenue/" if request.item.kind != "hotel" else "/revenue/")
 
 
+def _code_problem(request, auth, hint: str = "") -> str:
+    """Check the typed code; what's wrong with it, or "". Wrong tries are counted together for every page that asks."""
+    fail_key = f"money-fail:{_client_ip(request)}:{auth.item.code}:{auth.user_id}"
+    problem = ""
+    if cache.get(fail_key, 0) >= settings.LOGIN_MAX_ATTEMPTS:
+        problem = f"Too many wrong tries. Try again in {settings.LOGIN_LOCKOUT_SECONDS // 60} minutes."
+    elif not money.check_code(auth, request.POST.get("code", "")):
+        problem = f"That code isn’t right — type the current one from your authenticator app.{hint}"
+    if problem:
+        cache.set(fail_key, cache.get(fail_key, 0) + 1, settings.LOGIN_LOCKOUT_SECONDS)
+    else:
+        cache.delete(fail_key)
+    return problem
+
+
+def _key_text(auth) -> str:
+    return " ".join(auth.secret[i:i + 4] for i in range(0, len(auth.secret), 4))
+
+
 def unlock(request):
     """Ask for the person's 6-digit authenticator code (setting the authenticator up the first time). No separate
     money password: the login plus their own phone's code is enough (decided with the user, 2026-11-29)."""
@@ -47,17 +67,10 @@ def unlock(request):
         auth.secret = money.new_secret()
         auth.save(update_fields=["secret"])
     if request.method == "POST":
-        fail_key = f"money-fail:{_client_ip(request)}:{item.code}:{user.pk}"
-        problem = ""
-        if cache.get(fail_key, 0) >= settings.LOGIN_MAX_ATTEMPTS:
-            problem = f"Too many wrong tries. Try again in {settings.LOGIN_LOCKOUT_SECONDS // 60} minutes."
-        elif not money.check_code(auth, request.POST.get("code", "")):
-            problem = "That code isn’t right — type the current one from your authenticator app."
+        problem = _code_problem(request, auth)
         if problem:
-            cache.set(fail_key, cache.get(fail_key, 0) + 1, settings.LOGIN_LOCKOUT_SECONDS)
             messages.error(request, problem)
             return redirect(request.get_full_path())
-        cache.delete(fail_key)
         if setting_up:
             auth.confirmed_at, auth.reset_by, auth.reset_at = timezone.now(), "", None
             auth.save(update_fields=["confirmed_at", "reset_by", "reset_at"])
@@ -68,10 +81,40 @@ def unlock(request):
     uri = money.setup_uri(auth) if setting_up else ""
     return render(request, "core/money_unlock.html", {
         "setting_up": setting_up,
-        "qr": money.qr_svg(uri) if uri else "", "secret": " ".join(auth.secret[i:i + 4] for i in range(0, len(auth.secret), 4)),
+        "qr": money.qr_svg(uri) if uri else "", "secret": _key_text(auth) if setting_up else "",
         "reset": auth if auth.reset_at else None, "next": _next(request),
         "hours": money.UNLOCK_SECONDS // 3600,
     })
+
+
+@never_cache
+def device(request):
+    """Put the person's own authenticator on another phone or tablet: their QR code again, only after a current code
+    from a device that already has it (decided with the user, 2026-12-15). Only ever their own — nobody can show
+    someone else's. The QR code is in the answer to the code itself: reloading or coming back asks again."""
+    item, user = request.item, request.user
+    auth = money.auth_for(user, item)
+    if not money.has_access(user, item) or auth is None or not auth.ready:
+        return redirect("money_unlock")  # no access, or not set up yet: that page says what to do
+    shown = False
+    if request.method == "POST":
+        problem = _code_problem(request, auth, " Each code works once: if you just used it, wait for the next one.")
+        if problem:
+            messages.error(request, problem)
+            return redirect("money_device")
+        shown = True
+        AuditLog.record("money_access", f"{_name(user)} showed their authenticator’s QR code again, to add a device")
+    return render(request, "core/money_device.html", {
+        "shown": shown, "qr": money.qr_svg(money.setup_uri(auth)) if shown else "",
+        "secret": _key_text(auth) if shown else ""})
+
+
+def reset_auth(auth, by) -> None:
+    """The main admin resets someone's authenticator at a property; it's in the property's log and the group's."""
+    money.reset(auth, _name(by))
+    with using(auth.item):  # the property's own log, also when done from Users & access
+        AuditLog.record("money_access", f"Authenticator of {_name(auth.user)} reset by the main admin ({_name(by)})")
+    Activity.record("access", f"{auth.item.name}: authenticator of {_name(auth.user)} reset", auth.item)
 
 
 @require_POST
@@ -102,9 +145,7 @@ def access(request):
                 messages.error(request, "Only the main admin can reset an authenticator.")
                 return redirect("money_access")
             a = get_object_or_404(MoneyAuth, pk=request.POST.get("auth"), item=item)
-            money.reset(a, _name(user))
-            AuditLog.record("money_access", f"Authenticator of {_name(a.user)} reset by the main admin ({_name(user)})")
-            Activity.record("access", f"{item.name}: authenticator of {_name(a.user)} reset", item)
+            reset_auth(a, user)
             messages.success(request, f"{_name(a.user)}’s authenticator is reset — they set it up again at their next "
                                       "unlock. This is in the property’s log.")
             return redirect("money_access")

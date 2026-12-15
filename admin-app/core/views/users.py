@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model, update_session_auth_hash
 from django.shortcuts import get_object_or_404, redirect, render
 
-from cluster.models import Activity, Item, Membership, Permission, Role
+from cluster.models import Activity, Item, Membership, MoneyAuth, Permission, Role
 from cluster.views import group_page
 
 
@@ -80,6 +80,19 @@ def users(request):
                                                   "role_count": Role.objects.count()})
 
 
+def _authenticators(u) -> list[dict]:
+    """The person's authenticator at each property where they have money access (or still have one set up)."""
+    auths = {a.item_id: a for a in MoneyAuth.objects.filter(user=u)}
+    held = {m.item_id: m for m in Membership.objects.filter(user=u)}
+    rows = []
+    for i in Item.objects.filter(archived=False).order_by("sort_order", "name"):
+        a, m = auths.get(i.pk), held.get(i.pk)
+        has_money = bool(m and m.money_access)
+        if has_money or (a and a.ready):
+            rows.append({"item": i, "auth": a, "has_money": has_money})
+    return rows
+
+
 @group_page("group_users")
 def user_detail(request, pk):
     """One person: their details, the properties they can open with their role there, the permissions given to
@@ -95,6 +108,17 @@ def user_detail(request, pk):
             return redirect("user_detail", pk=u.pk)
         if action == "access" and u == request.user and not request.user.is_superuser:
             messages.error(request, "You can’t change your own access — ask the main admin.")
+            return redirect("user_detail", pk=u.pk)
+        if action == "reset-auth":  # the main admin only, as on the property's Money access page
+            if not request.user.is_superuser:
+                messages.error(request, "Only the main admin can reset an authenticator.")
+                return redirect("user_detail", pk=u.pk)
+            from .money import reset_auth
+            a = get_object_or_404(MoneyAuth.objects.select_related("item", "user"), pk=request.POST.get("auth"),
+                                  user=u, item__archived=False)
+            reset_auth(a, request.user)
+            messages.success(request, f"{_name(u)}’s authenticator for {a.item.name} is reset — they set it up again "
+                                      "at their next unlock. This is in the property’s log.")
             return redirect("user_detail", pk=u.pk)
         if action == "details":
             name = " ".join(request.POST.get("first_name", "").split())[:150]
@@ -154,6 +178,7 @@ def user_detail(request, pk):
         groups.append((i, options))
     return render(request, "cluster/user_detail.html", {
         "u": u, "rows": rows, "roles": roles, "groups": groups, "fixed": fixed, "perms": perms, "group": group,
+        "authenticators": _authenticators(u),
         "can_edit": request.user.is_superuser or (not u.is_superuser and u != request.user),
         "min_length": MIN_LENGTH})
 
@@ -332,4 +357,5 @@ def my_password(request):
             messages.success(request, "Your password is changed.")
             return redirect("cluster_home")
         return redirect("my_password")
-    return render(request, "core/my_password.html", {"min_length": MIN_LENGTH})
+    return render(request, "core/my_password.html", {
+        "min_length": MIN_LENGTH, "authenticators": [r for r in _authenticators(request.user) if r["has_money"]]})

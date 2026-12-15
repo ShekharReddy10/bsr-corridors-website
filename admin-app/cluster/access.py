@@ -152,7 +152,7 @@ def _page(url_name: str, need: set) -> set:
 RULES["pg_complaint_new"] = ({"work"}, {"work"})  # complaints list / actions: anyone may look, "work" to change
 
 # Money: anyone may open these pages; the pages themselves check money access / ownership (cluster/money.py).
-RULES.update({n: ({"view"}, {"view"}) for n in ("money_unlock", "money_lock", "money_access")})
+RULES.update({n: ({"view"}, {"view"}) for n in ("money_unlock", "money_lock", "money_access", "money_device")})
 
 # Tickets: anyone who works at the property may raise one, add notes and move it on (the maintenance person may have
 # a "view only" role); editing is checked on the page (whoever raised it, whoever has it, or a manager).
