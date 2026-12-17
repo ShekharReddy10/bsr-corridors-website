@@ -489,6 +489,19 @@ def rooms_for_month(r: Report, month: date) -> list[dict]:
     return sorted(rows.values(), key=lambda x: (x["room"].sort_order, x["room"].floor, x["room"].number))
 
 
+def received_by_room(month: date) -> dict[int, Decimal]:
+    """{room id: money received in that month so far}: the Revenue page's "Received", without building the whole
+    report. Their sum is that page's total for the month."""
+    t, next_month = today(), _add_months(month, 1)
+    out = defaultdict(Decimal)
+    stays = Stay.objects.live().filter(check_in__lt=next_month).filter(Q(check_out__gte=month) | Q(check_out__isnull=True))
+    for s in stays:
+        for x in received_on(s, t):
+            if month <= x.day < next_month:  # each item is within one month
+                out[s.room_id] += x.amount
+    return out
+
+
 def collected(start: date | None = None, end: date | None = None) -> dict:
     """Money actually collected, by payment date (cash flow — not the "received" rule above): total, per mode and per
     person who collected it. Payments on cancelled / transferred stays are left out (treated as refunded)."""

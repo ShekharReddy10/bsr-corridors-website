@@ -460,6 +460,26 @@ class ViewTests(TestCase):
         self.assertEqual(html.count(">₹800<"), nights_this_month)  # ₹4,000 paid ÷ 5 nights, on each night
         self.assertGreaterEqual(html.count("Kiran Rao"), nights_this_month)
 
+    def test_room_month_totals_match_the_revenue_page(self):
+        from core import revenue
+        last = (T.replace(day=1) - timedelta(days=1)).replace(day=1)  # a finished month: the same on any test day
+        start = (last - T).days
+        a = stay(make_guest("Total One", "+91 90000 10011"), self.rooms["101"], start - 2, 5)  # 2 nights before it
+        b = stay(make_guest("Total Two", "+91 90000 10012"), self.rooms["102"], start + 3, 2)
+        for s, paid in ((a, 5000), (b, 1500)):
+            services.add_payment(s, Decimal(paid), "cash", day=last)
+            Stay.objects.filter(pk=s.pk).update(status=Stay.Status.CHECKED_OUT, total_amount=5000)
+        got = revenue.received_by_room(last)
+        self.assertEqual(got[self.rooms["101"].pk], Decimal(3000))  # 3 of the 5 nights are in the month
+        self.assertEqual(got[self.rooms["102"].pk], Decimal(1500))  # only what was paid
+        self.assertEqual(sum(got.values()), revenue.build(month=last).ledger[last].received)
+        url = f"/calendar/room/{self.rooms['101'].pk}/?month={last:%Y-%m}"
+        self.assertNotContains(self.client.get(url), "₹4,500")  # money locked
+        open_money(self.client)
+        r = self.client.get(url)
+        self.assertContains(r, "<b>₹3,000</b>")
+        self.assertContains(r, "<b>₹4,500</b>")
+
     def test_room_ready_button_next_to_check_in(self):
         ready = MessageTemplate.objects.get(shortcut="arriving")
         self.assertEqual(ready.name, "Room is ready")

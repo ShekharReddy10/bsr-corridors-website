@@ -15,6 +15,12 @@
   <a class="btn btn-ghost btn-sm" href="{% url 'calendar' %}">All rooms</a>
 </div>
 
+<div class="stats stats-pair">
+  <div class="stat"><span>Room {{ room.number }} · received</span><b>{{ room_received|inr }}</b></div>
+  <div class="stat"><span>All rooms · received</span><b>{{ all_received|inr }}</b></div>
+</div>
+<p class="muted small">Received in {{ month|date:"F" }}{% if is_current %} so far{% endif %}, the same way as the Revenue page: what guests paid for nights already stayed. Money paid for tonight and later nights is added as those nights pass.</p>
+
 <div class="month">
   {% for wd in "MTWTFSS" %}<div class="month-wd">{{ wd }}</div>{% endfor %}
   {% for week in weeks %}{% for c in week %}

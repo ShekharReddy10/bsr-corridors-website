@@ -1592,3 +1592,8 @@ dialog::backdrop, .busy-overlay, .tk-overlay, .steps-sheet, .page-scrim {
 .json-input { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; min-height: 160px; }
 .json-default { background: var(--bg); padding: 8px; border-radius: 6px; font-size: .8rem; overflow-x: auto; }
 .config-card code { font-size: .95em; }
+
+/* Room month page: two money cards side by side on every screen */
+.stats.stats-pair { grid-template-columns: repeat(2, 1fr); margin-bottom: 8px; }
+.stats.stats-pair .stat:last-child { grid-column: auto; }
+@media (max-width: 480px) { .ui-glass .stats.stats-pair .stat b { font-size: 1.5rem; } }

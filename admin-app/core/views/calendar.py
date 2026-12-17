@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
 
+from .. import revenue
 from ..models import Room, RoomType, Stay
 from ..services import today
 
@@ -131,9 +132,13 @@ def room_month(request, pk):
 
     prev_month = (first - timedelta(days=1)).replace(day=1)
     next_month = (first + timedelta(days=32)).replace(day=1)
+    received = revenue.received_by_room(first)
     context = {
         "room": room,
         "month": first,
+        "is_current": first == t.replace(day=1),
+        "room_received": received.get(room.pk, 0),
+        "all_received": sum(received.values()),
         "weeks": [
             [{"date": d, "in_month": d.month == first.month, "is_today": d == t, "stay": stay_on(d),
               "starts": (s := stay_on(d)) is not None and s.check_in == d, "freed": d in freed} for d in week]
