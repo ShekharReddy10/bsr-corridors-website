@@ -100,13 +100,10 @@ class StayForm(forms.ModelForm):
     class Meta:
         model = Stay
         fields = ["source", "kind", "room", "check_in", "check_out", "num_guests",
-                  "total_amount", "amount_paid", "payment_mode", "monthly_rent", "deposit_amount", "direct_from",
-                  "direct_amount", "host", "notes", "bill_company", "bill_gstin", "bill_address"]
+                  "total_amount", "amount_paid", "payment_mode", "monthly_rent", "deposit_amount", "host", "notes", "bill_company", "bill_gstin", "bill_address"]
         widgets = {
             "check_in": DATE,
             "check_out": DATE,
-            "direct_from": DATE,
-            "direct_amount": forms.NumberInput(attrs={"inputmode": "decimal", "step": "1", "min": "0"}),
             "notes": forms.Textarea(attrs={"rows": 2}),
             "total_amount": forms.NumberInput(attrs={"inputmode": "decimal", "step": "1", "min": "0"}),
             "monthly_rent": forms.NumberInput(attrs={"inputmode": "decimal", "step": "1", "min": "0"}),
@@ -116,7 +113,6 @@ class StayForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["direct_amount"].required = False
         rooms = Room.objects.filter(is_active=True).select_related("room_type")
         if self.instance.pk:
             rooms = rooms | Room.objects.filter(pk=self.instance.room_id)
@@ -158,9 +154,6 @@ class StayForm(forms.ModelForm):
     def clean_deposit_amount(self):
         return self._zero("deposit_amount")
 
-    def clean_direct_amount(self):
-        return self._zero("direct_amount")
-
     def clean_kind(self):
         return self.cleaned_data.get("kind") or Stay.Kind.DAILY
 
@@ -183,12 +176,6 @@ class StayForm(forms.ModelForm):
             self.add_error("room", "This room is under maintenance.")
         if data.get("source") not in Stay.DIRECT_SOURCES and not data.get("host") and self.hosts:
             self.add_error("host", "Choose the host — required for online bookings (Airbnb, Booking.com, …).")
-        direct_from = data.get("direct_from")
-        if data.get("source") in Stay.DIRECT_SOURCES or not direct_from:
-            data["direct_from"], data["direct_amount"] = None, Decimal(0)  # the whole stay is ours / nothing extended
-        elif check_in and (direct_from <= check_in or (check_out and direct_from >= check_out)):
-            self.add_error("direct_from", "Pick a date after check-in and before check-out (the first night paid "
-                                          "to us).")
         return data
 
 

@@ -591,6 +591,22 @@ class ViewTests(TestCase):
         r = self.client.post(f"/stays/{s.pk}/edit/", {**self._post_data(), "s-num_guests": 1})
         self.assertFalse(StayGuest.objects.exists())
 
+    def test_edit_form_has_no_direct_with_us_fields_and_keeps_them(self):
+        open_money(self.client)
+        s = stay(make_guest("Ravi Kumar", "+91 98765 43210"), self.rooms["101"], 0, 2)
+        Stay.objects.filter(pk=s.pk).update(direct_from=T + timedelta(days=1), direct_amount=1500)  # set by Extend
+        page = self.client.get(f"/stays/{s.pk}/edit/").content.decode()
+        self.assertNotIn("direct_from", page)
+        self.assertNotIn("Extended directly with us", page)
+        self.assertIn('id="nights-change"', page)  # amount for nights added / taken off when the dates change
+        r = self.client.post(f"/stays/{s.pk}/edit/", {**self._post_data(), "s-check_out": (T + timedelta(days=3)).isoformat(),
+                                                      "s-total_amount": "4500", "s-direct_from": "", "s-direct_amount": "0"})
+        self.assertRedirects(r, f"/stays/{s.pk}/")
+        s.refresh_from_db()
+        self.assertEqual((s.nights, s.total_amount), (3, Decimal(4500)))
+        self.assertEqual((s.direct_from, s.direct_amount), (T + timedelta(days=1), Decimal(1500)))  # left as it was
+        self.assertIn('id="extend-nights"', self.client.get(f"/stays/{s.pk}/extend/").content.decode())
+
     def test_dashboard_tomorrow(self):
         leaving = stay(make_guest(), self.rooms["101"], -1, 2)           # leaves tomorrow → 101 free tomorrow night
         stay(make_guest("Anita", "+91 90000 00021"), self.rooms["102"], 0, 3)   # stays through tomorrow

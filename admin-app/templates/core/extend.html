@@ -8,7 +8,7 @@
 </div>
 
 {% if not plan %}
-<form method="post" class="card extend-form" novalidate data-extend-wa data-total="{{ stay.total|amt }}" data-paid="{{ stay.amount_paid|amt }}">{% csrf_token %}
+<form method="post" class="card extend-form" novalidate data-extend-wa data-total="{{ stay.total|amt }}" data-paid="{{ stay.amount_paid|amt }}" data-check-out="{{ stay.check_out|date:'Y-m-d' }}">{% csrf_token %}
   <h2>New check-out</h2>
   <div class="quick">
     {% for n, d in quick %}
@@ -17,6 +17,7 @@
   </div>
   <div class="form-grid">
     {% field form.new_check_out "span-2" %}
+    <p class="span-2 nights-line" id="extend-nights" aria-live="polite"></p>
     {% field form.amount %}
     {% field form.paid_now %}
     {% field form.payment_mode %}

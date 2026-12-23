@@ -564,7 +564,18 @@
       ext.elements["amount"].focus();
       summary();
     }));
+    const nightsLine = () => {  // "+2 nights · until Fri 25-12" as soon as the date is picked
+      const out = $("#extend-nights"), from = ext.dataset.checkOut;
+      if (!out) return;
+      const n = date.value && from ? Math.round((new Date(date.value) - new Date(from)) / 86400000) : 0;
+      out.textContent = !date.value ? "" : n > 0
+        ? `+${n} night${n === 1 ? "" : "s"} · until ${new Date(date.value).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).replace(",", "").replace("/", "-")}`
+        : "Pick a date after the current check-out";
+    };
+    ["input", "change"].forEach((ev) => date.addEventListener(ev, nightsLine));
+    nightsLine();
     const summary = () => {
+      nightsLine();
       if (ext.dataset.total === "") { $("#extend-summary").textContent = "Amounts are hidden — unlock money to see the new total."; return; }
       const total = parseFloat(ext.dataset.total) + (parseFloat(ext.elements["amount"].value) || 0);
       const paid = parseFloat(ext.dataset.paid) + (parseFloat(ext.elements["paid_now"].value) || 0);
@@ -690,10 +701,9 @@
   });
   syncKind();
 
-  // ── Airbnb etc.: nights extended directly with us (invoiced) ──
+  // ── Online bookings (Airbnb etc.) need a host ──
   const source = f("s-source");
-  const direct = $("#direct-fields");
-  if (source && direct) {
+  if (source) {
     // Online bookings need a host: mark the Host label required.
     const hostLabel = form.querySelector('label[for="id_s-host"]');
     const star = document.createElement("span");
@@ -702,7 +712,6 @@
     star.textContent = " *";
     const syncSource = () => {
       const online = !["walk_in", "direct", ""].includes(source.value);
-      direct.hidden = !online;
       if (hostLabel) { if (online) hostLabel.append(star); else star.remove(); }
     };
     source.addEventListener("change", syncSource);
@@ -739,6 +748,40 @@
     update();
   });
   ["s-check_out", "s-total_amount", "s-amount_paid"].forEach((n) => f(n).addEventListener("input", update));
+
+  // ── Editing a stay's dates: type the amount for the nights added (or taken off); the total follows ──
+  const change = $("#nights-change");
+  if (change) {
+    const amountIn = $("#nights-change-amount"), totalIn = f("s-total_amount");
+    const base = parseFloat(change.dataset.total) || 0;
+    const days = (x, y) => Math.round((new Date(y) - new Date(x)) / 86400000);
+    const was = days(change.dataset.in, change.dataset.out);
+    let applied = false;
+    const sync = () => {
+      const now = ci.value && co.value && kind.value !== "monthly" ? days(ci.value, co.value) : 0;
+      const diff = now > 0 ? now - was : 0;
+      change.hidden = diff === 0;
+      if (diff === 0) {
+        if (applied) { totalIn.value = Math.round(base); applied = false; update(); }
+        return;
+      }
+      const n = Math.abs(diff), nights = `${n} night${n === 1 ? "" : "s"}`;
+      $("#nights-change-label").textContent = diff > 0 ? `Amount for the ${nights} added ₹` : `Amount to take off for the ${nights} removed ₹`;
+      const perNight = was > 0 ? base / was : 0;
+      amountIn.placeholder = perNight ? String(Math.round(perNight * n)) : "0";
+      $("#nights-change-note").textContent = `${was} → ${now} nights. Was ${inr(base)}` + (perNight ? ` (${inr(perNight)} a night)` : "") + " — the total below is filled in.";
+      if (amountIn.value === "" && applied) { totalIn.value = Math.round(base); applied = false; update(); }
+      if (amountIn.value !== "") {
+        totalIn.value = Math.max(0, Math.round(base + Math.sign(diff) * (parseFloat(amountIn.value) || 0)));
+        applied = true;
+        update();
+      }
+    };
+    amountIn.addEventListener("input", sync);
+    ["change", "input"].forEach((ev) => [ci, co].forEach((x) => x.addEventListener(ev, () => setTimeout(sync, 0))));
+    totalIn.addEventListener("input", () => { applied = false; });  // typed by hand: leave it
+    sync();
+  }
 
   // ── Rate per room type (new bookings): total = nights × rate (Fri/Sat rate, extra guests), until typed by hand ──
   const ratesEl = $("#room-rates");
