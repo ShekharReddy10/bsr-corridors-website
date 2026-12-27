@@ -890,63 +890,89 @@
     showFree();
   }
 
-  // ── Returning guest autofill (new stays only) ──
+  // ── Returning guest, by phone number ──
+  // New stay: their details fill in straight away. An existing stay (or a number already typed when the page opens):
+  // nothing is overwritten — a "Use saved details" button puts the stay under them.
   const guestId = f("g-guest_id");
-  if (guestId.value) return; // editing an existing stay's guest
   const box = $("#returning");
   const phone = f("g-phone");
-  let timer, lastLookup = "";
+  const ownId = guestId.value;  // the guest this stay already has
+  const FILLED = ["g-name", "g-address", "g-nationality", "g-visa_number", "g-visa_type", "g-arrival_in_india"];
+  const passport = f("g-passport_number");
+  const ownPassport = passport.placeholder;
+  let timer, lastLookup = "", before = null;  // before: what the fields held until the saved details filled them
 
   const clearReturning = () => {
-    guestId.value = "";
+    if (before) {  // another number after all: back to what was there
+      FILLED.forEach((n) => { f(n).value = before[n]; });
+      before = null;
+      passport.placeholder = ownPassport;
+      toggleForeign();
+    }
+    guestId.value = ownId;
     box.hidden = true;
   };
 
-  const lookup = async () => {
+  const show = (message, label, onClick, cls) => {
+    const text = document.createElement("span");
+    text.textContent = message + " ";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `btn btn-sm ${cls}`;
+    btn.textContent = label;
+    btn.addEventListener("click", onClick);
+    box.replaceChildren(text, btn);
+    box.hidden = false;
+  };
+
+  const useSaved = (g) => {
+    if (!before) before = Object.fromEntries(FILLED.map((n) => [n, f(n).value]));
+    // The room and dates already picked (from the calendar or Today) stay as they are.
+    guestId.value = g.guest_id;
+    f("g-name").value = g.name;
+    f("g-address").value = g.address || (ownId ? before["g-address"] : "");
+    f("g-nationality").value = g.nationality;
+    f("g-visa_number").value = g.visa_number;
+    f("g-visa_type").value = g.visa_type;
+    f("g-arrival_in_india").value = g.arrival_in_india;
+    passport.placeholder = g.passport_masked ? `Saved: ${g.passport_masked} — leave blank to keep` : "";
+    toggleForeign();
+    phone.closest(".field").classList.remove("has-error");
+    phone.closest(".field").querySelectorAll(".error").forEach((e) => e.remove());
+    const room = f("s-room") && f("s-room").value ? f("s-room").selectedOptions[0].textContent.split(" — ")[0] : "";
+    show(`Returning guest: ${about(g)}. Details filled in${room ? ` — booking Room ${room}` : ""}. Edit anything that has changed.`,
+      "Not them? Clear", () => {
+        if (ownId) { clearReturning(); offer(g); return; }
+        before = null;
+        guestId.value = "";
+        ["g-name", "g-address", "g-visa_number", "g-visa_type", "g-arrival_in_india"].forEach((n) => { f(n).value = ""; });
+        f("g-name").focus();
+        box.hidden = true;
+      }, "btn-ghost");
+  };
+  const about = (g) => `${g.name} — ${g.stays} previous stay${g.stays === 1 ? "" : "s"}${g.last_stay ? ", last on " + g.last_stay : ""}`;
+  const offer = (g) => show(`This number is already saved for ${about(g)}.`, "Use saved details", () => useSaved(g), "btn-primary");
+
+  const lookup = async (ask) => {
     const digits = phone.value.replace(/\D/g, "");
-    if (digits.length < 10) { clearReturning(); return; }
+    if (digits.length < 10) { clearReturning(); lastLookup = ""; return; }
     if (digits === lastLookup) return;
     lastLookup = digits;
     try {
       const res = await fetch(`${document.body.dataset.base || "/"}guests/lookup/?phone=${encodeURIComponent(phone.value)}`, { headers: { Accept: "application/json" } });
       const g = await res.json();
-      if (!g.found) { clearReturning(); return; }
-      // A past guest: their details fill in straight away; the room and dates already picked (from the calendar
-      // or Today) stay as they are.
-      guestId.value = g.guest_id;
-      f("g-name").value = g.name;
-      f("g-address").value = g.address;
-      f("g-nationality").value = g.nationality;
-      f("g-visa_number").value = g.visa_number;
-      f("g-visa_type").value = g.visa_type;
-      f("g-arrival_in_india").value = g.arrival_in_india;
-      if (g.passport_masked) f("g-passport_number").placeholder = `Saved: ${g.passport_masked} — leave blank to keep`;
-      toggleForeign();
-      box.innerHTML = "";
-      const text = document.createElement("span");
-      const room = f("s-room") && f("s-room").value ? f("s-room").selectedOptions[0].textContent.split(" — ")[0] : "";
-      text.textContent = `Returning guest: ${g.name} — ${g.stays} previous stay${g.stays === 1 ? "" : "s"}${g.last_stay ? ", last on " + g.last_stay : ""}. ` +
-        `Details filled in${room ? ` — booking Room ${room}` : ""}. Edit anything that has changed. `;
-      const use = document.createElement("button");
-      use.type = "button";
-      use.className = "btn btn-sm btn-ghost";
-      use.textContent = "Not them? Clear";
-      use.addEventListener("click", () => {
-        guestId.value = "";
-        ["g-name", "g-address", "g-visa_number", "g-visa_type", "g-arrival_in_india"].forEach((n) => { if (f(n)) f(n).value = ""; });
-        f("g-name").focus();
-        box.hidden = true;
-      });
-      box.append(text, use);
-      box.hidden = false;
-    } catch (_) { /* offline: just type the details */ }
+      if (digits !== lastLookup) return;  // the number changed meanwhile
+      if (!g.found || String(g.guest_id) === ownId) { clearReturning(); return; }
+      if (ownId || ask) offer(g); else useSaved(g);
+    } catch (_) { lastLookup = ""; /* offline: just type the details */ }
   };
   phone.addEventListener("input", () => {
-    if (guestId.value && phone.value.replace(/\D/g, "") !== lastLookup) clearReturning();
+    if (phone.value.replace(/\D/g, "") !== lastLookup) clearReturning();
     clearTimeout(timer);
-    timer = setTimeout(lookup, 350);
+    timer = setTimeout(() => lookup(false), 350);
   });
-  phone.addEventListener("blur", lookup);
+  if (phone.value) lookup(true);  // e.g. the page came back with "already saved for …"
+  phone.addEventListener("blur", () => lookup(false));
 })();
 
 // Share invoice PDF (phones): the share sheet sends the file itself, e.g. to the guest on WhatsApp.
@@ -1248,11 +1274,21 @@ document.addEventListener("click", (e) => {
   update();
 })();
 
+// Phones and tablets (no mouse): putting the focus on a field opens the device's own picker or keyboard there
+const touchOnly = () => window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+
+// The field a tap is for: itself, or the one its label belongs to (a tap on a label puts the focus on its field)
+const fieldAt = (el) => {
+  const label = el.closest && !el.closest("input, select, button, a") && el.closest("label");
+  return label ? label.control : el.closest ? el.closest("select") || el : el;
+};
+
 // Date / time fields: tapping anywhere in the field opens the calendar, not only the small icon
 document.addEventListener("click", (e) => {
   const el = e.target;
   if (!(el instanceof HTMLInputElement) || !/^(date|time|datetime-local|month|week)$/.test(el.type) || el.readOnly || el.disabled) return;
   if (el.type === "date" && document.documentElement.classList.contains("ui-glass")) return;  // glass: our own calendar
+  if (touchOnly()) return;  // phones and tablets open theirs on the tap itself: asking again would open it twice
   try { el.showPicker(); } catch (_) { /* older browsers: the icon still opens it */ }
 });
 
@@ -1269,7 +1305,8 @@ document.addEventListener("click", (e) => {
     if (!pop) return;
     pop.remove();
     document.removeEventListener("keydown", onKey, true);
-    if (refocus && owner) owner.focus({ preventScroll: true });
+    // back to the field for the keyboard — not on touch, where iOS would open its own picker on top
+    if (refocus && owner && !touchOnly()) owner.focus({ preventScroll: true });
     pop = owner = null;
   }
   function choose(opt) {
@@ -1360,10 +1397,11 @@ document.addEventListener("click", (e) => {
   let touchY = null;
   document.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
   document.addEventListener("touchend", (e) => {
-    const s = e.target.closest && e.target.closest("select");
+    const s = fieldAt(e.target);
     if (!usable(s)) return;
     if (touchY !== null && Math.abs(e.changedTouches[0].clientY - touchY) > 10) return;  // it was a scroll
     e.preventDefault();
+    if (document.activeElement) document.activeElement.blur();  // a keyboard left open goes away
     if (owner === s) { close(true); return; }
     open(s);
   }, { passive: false });
@@ -1394,7 +1432,8 @@ document.addEventListener("click", (e) => {
     if (!pop) return;
     pop.remove();
     document.removeEventListener("keydown", onKey, true);
-    if (refocus && owner) owner.focus({ preventScroll: true });
+    // back to the field for the keyboard — not on touch, where iOS would open its own picker on top
+    if (refocus && owner && !touchOnly()) owner.focus({ preventScroll: true });
     pop = owner = null;
   }
   function pick(v) {
@@ -1478,10 +1517,14 @@ document.addEventListener("click", (e) => {
     open(el);
   });
   // phones: only our calendar (not the phone's own date wheel as well)
+  let touchY = null;
+  document.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
   document.addEventListener("touchend", (e) => {
-    const el = e.target;
+    const el = fieldAt(e.target);
     if (!(el instanceof HTMLInputElement) || el.type !== "date" || el.readOnly || el.disabled) return;
+    if (touchY !== null && Math.abs(e.changedTouches[0].clientY - touchY) > 10) return;  // it was a scroll
     e.preventDefault();
+    if (document.activeElement) document.activeElement.blur();  // a keyboard left open goes away
     if (owner !== el) open(el);
   }, { passive: false });
   document.addEventListener("keydown", (e) => {

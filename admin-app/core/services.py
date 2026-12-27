@@ -10,7 +10,7 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 
 from .db import atomic
-from .models import AppSetting, AuditLog, Payment, Room, Stay
+from .models import AppSetting, AuditLog, Guest, IdPhoto, Payment, Room, Stay
 
 HOSTS_KEY = "hosts"
 DEFAULT_HOSTS = "Shekhar, Mounika, Satish"
@@ -189,6 +189,27 @@ def save_stay(stay: Stay, *, action: str, summary: str) -> Stay:
         _record_paid_change(stay, action)
         AuditLog.record(action, summary, stay)
     return stay
+
+
+def switch_guest(stay: Stay, old: Guest) -> None:
+    """The stay was just saved under another, already saved guest ("Use saved details"). Its linked parts (room moves)
+    and the ID photos added for it follow; a booking-only entry (name, no phone) left without stays is removed."""
+    new, ids = stay.guest, [s.pk for s in stay.chain()]
+    Stay.objects.filter(pk__in=ids, guest=old).update(guest=new)
+    photos = IdPhoto.objects.filter(guest=old)
+    if old.stays.exists():  # their other stays keep their photos
+        photos = photos.filter(stay__in=ids).exclude(pk__in=IdPhoto.objects.filter(stays__in=old.stays.all()))
+    photo_ids = list(photos.values_list("pk", flat=True))
+    IdPhoto.objects.filter(pk__in=photo_ids, person=old.name).update(person=new.name)
+    IdPhoto.objects.filter(pk__in=photo_ids).update(guest=new)
+    if not old.phone_key and not old.stays.exists():
+        if old.id_number and not new.id_number:
+            new.id_type, new.id_number = old.id_type, old.id_number
+        new.passport_number = new.passport_number or old.passport_number
+        new.dob = new.dob or old.dob
+        new.save()
+        old.delete()
+    AuditLog.record("update", f"Guest changed from {old.name} to {new.name} (saved details used)", stay)
 
 
 def _record_paid_change(stay: Stay, action: str) -> None:

@@ -106,10 +106,14 @@ def _room_order(room):
 
 
 def _guest_instance(request, stay: Stay | None):
-    """Edit the stay's guest, or a returning guest picked by phone autofill, or a new guest."""
-    if stay:
-        return stay.guest
+    """Edit the stay's guest, or a returning guest picked by phone, or a new guest."""
     guest_id = request.POST.get("g-guest_id", "")
+    if stay:
+        # "Use saved details" on an existing stay: the guest already saved under the number now typed in
+        key = Guest.key_for(request.POST.get("g-phone", ""))
+        if guest_id.isdigit() and int(guest_id) != stay.guest_id and len(key) == 10:
+            return Guest.objects.filter(pk=int(guest_id), phone_key=key).first() or stay.guest
+        return stay.guest
     if guest_id.isdigit():
         return Guest.objects.filter(pk=int(guest_id)).first()
     return None
@@ -133,6 +137,7 @@ def stay_form(request, pk=None):
         parts = resolve.split(":")
         if not stay and len(parts) == 3 and parts[0] == "split" and parts[1].isdigit() and parse_date(parts[2]):
             split = (get_object_or_404(Room, pk=parts[1]), parse_date(parts[2]))
+        old_guest = stay.guest if stay else None
         guest = _guest_instance(request, stay)
         gform = GuestForm(data, instance=guest, prefix="g", require_contact=require_contact)
         sform = StayForm(data, instance=stay or Stay(), prefix="s")
@@ -161,6 +166,8 @@ def stay_form(request, pk=None):
                     services.save_stay(new, action="update" if stay else "create",
                                        summary=f"{'Updated' if stay else 'Created'} stay: {new.room}, "
                                                f"{new.dates_label}, ₹{new.amount_paid:,.0f} paid")
+                    if old_guest and old_guest.pk != guest.pk:
+                        services.switch_guest(new, old_guest)
                     _save_other_guests(new, others.forms if others.management_form.is_valid() else [], wanted)
                     if checking_in and new.status == Stay.Status.UPCOMING:
                         services.check_in(new)

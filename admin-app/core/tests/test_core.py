@@ -339,6 +339,41 @@ class ViewTests(TestCase):
         self.assertEqual(Guest.objects.count(), 1)
         self.assertEqual(Guest.objects.get().id_number, "123412341234")
 
+    def test_use_saved_details_on_existing_stay(self):
+        """A booking made with only a name; its phone number turns out to be a guest already saved."""
+        saved = make_guest()
+        quick = Guest.objects.create(name="Ravi")
+        s = stay(quick, self.rooms["101"], 0, 2, source="walk_in")
+        part = Stay.objects.create(guest=quick, room=self.rooms["102"], check_in=s.check_out, linked_to=s,
+                                   check_out=s.check_out + timedelta(days=1), total_amount=0)
+        photo = IdPhoto.objects.create(guest=quick, stay=s, person="Ravi", file_id="x", name="x.jpg")
+        url = f"/stays/{s.pk}/edit/"
+        # Not picked: still asked. Picked, but the number isn't theirs: not moved to them.
+        data = self._post_data()
+        self.assertContains(self.client.post(url, {**data, "g-guest_id": quick.pk}), "already saved for Ravi Kumar")
+        self.client.post(url, {**data, "g-guest_id": saved.pk, "g-phone": "+91 90000 00077"})
+        s.refresh_from_db()
+        self.assertEqual(s.guest_id, quick.pk)
+        Guest.objects.filter(pk=quick.pk).update(name="Ravi", phone="", phone_key=None)
+
+        r = self.client.post(url, {**data, "g-guest_id": saved.pk})
+        self.assertRedirects(r, f"/stays/{s.pk}/")
+        for obj in (s, part, photo):
+            obj.refresh_from_db()
+            self.assertEqual(obj.guest_id, saved.pk)
+        self.assertEqual(photo.person, "Ravi Kumar")
+        self.assertFalse(Guest.objects.filter(pk=quick.pk).exists())
+
+    def test_use_saved_details_keeps_the_other_guest_and_their_photos(self):
+        saved, other = make_guest(), make_guest("Asha", "+91 90000 00005")
+        past, s = stay(other, self.rooms["102"], -5, 2), stay(other, self.rooms["101"], 0, 2)
+        shared = IdPhoto.objects.create(guest=other, stay=s, person="Asha", file_id="x", name="x.jpg")
+        StayIdPhoto.objects.create(stay=past, photo=shared)
+        self.client.post(f"/stays/{s.pk}/edit/", {**self._post_data(), "g-guest_id": saved.pk})
+        for obj in (past, s, shared):
+            obj.refresh_from_db()
+        self.assertEqual((s.guest_id, past.guest_id, shared.guest_id), (saved.pk, other.pk, other.pk))
+
     def test_conflict_shows_error(self):
         self._new_stay_post()
         r = self._new_stay_post(**{"g-phone": "+91 90000 00009", "g-name": "Other"})
